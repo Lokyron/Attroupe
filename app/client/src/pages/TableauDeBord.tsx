@@ -42,8 +42,8 @@ import { formaterDateEvenement } from './tableau/formats';
 export function TableauDeBord({ moi }: { moi: Moi }) {
   const jourActuel = aujourdhui();
   const [filtreCalendrier, setFiltreCalendrier] = useState<FiltreCalendrier>('tous');
-  const [vueCalendrier, setVueCalendrier] = useState<VueCalendrier>('liste');
-  const [jourSelectionne, setJourSelectionne] = useState<string | null>(jourActuel);
+  const [vueCalendrier, setVueCalendrier] = useState<VueCalendrier>('semaine');
+  const [jourSelectionne, setJourSelectionne] = useState<string | null>(null);
   const [envoiRsvpId, setEnvoiRsvpId] = useState<string | null>(null);
   const [apercu, setApercu] = useState<ApercuCible | null>(null);
   const navigation = useNavigationCalendrier(vueCalendrier);

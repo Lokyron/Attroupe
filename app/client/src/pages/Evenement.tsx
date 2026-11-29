@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   ajouterOrganisateur,
   annulerEvenement,
@@ -23,19 +23,33 @@ import { FormulaireEvenement } from '../components/FormulaireEvenement';
 import { IconeCalendrier, IconeLieu, IconeMessage } from '../components/Icones';
 import { TachesEvenement } from '../components/TachesEvenement';
 import { TexteAvecLiens } from '../components/TexteAvecLiens';
+import { useFragment } from '../hooks/useFragment';
 import { useLecture } from '../hooks/useLecture';
 import { useSoumission } from '../hooks/useSoumission';
 import { SectionDepenses } from './Depenses';
 import { creerAlbum } from '../api/immich';
+import { separerFragment } from '../lib/fragment-route';
 import { lienAlbum, lienCarte } from '../lib/liens';
 import { cleAccord } from '../lib/pluriel';
 import { t } from '../i18n';
 
 const REPONSES: readonly ReponsePresence[] = ['yes', 'maybe', 'no'];
+const FORMAT_CHAMP_DATE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/;
 
 /** Création d'un événement : le formulaire, puis le détail du nouvel événement. */
 export function NouvelEvenement({ groupId }: { groupId: string }) {
   const { groupe, etat, erreur, rechargerGroupe } = useGroupe();
+  const fragment = useFragment();
+  const preRemplissage = useMemo(() => {
+    const params = new URLSearchParams(separerFragment(fragment).requete);
+    const journee = params.get('journee') === '1';
+    const debutBrut = params.get('debut');
+    const finBrut = params.get('fin');
+    const debut = debutBrut !== null && FORMAT_CHAMP_DATE.test(debutBrut) ? debutBrut : undefined;
+    const fin = finBrut !== null && FORMAT_CHAMP_DATE.test(finBrut) ? finBrut : undefined;
+    if (debut === undefined && fin === undefined && !journee) return undefined;
+    return { journee, ...(debut !== undefined ? { debut } : {}), ...(fin !== undefined ? { fin } : {}) };
+  }, [fragment]);
   const agenda = `#/groupe/${encodeURIComponent(groupId)}/agenda`;
   return (
     <section className="page-groupe-pile">
@@ -48,8 +62,10 @@ export function NouvelEvenement({ groupId }: { groupId: string }) {
         {groupe !== null && (
       <div className="carte">
         <FormulaireEvenement
+          key={`${preRemplissage?.journee ? '1' : '0'}-${preRemplissage?.debut ?? ''}-${preRemplissage?.fin ?? ''}`}
           groupId={groupId}
           fuseauParDefaut={groupe.time_zone}
+          preRemplissage={preRemplissage}
           onEnregistre={(e) => {
             window.location.hash = `#/groupe/${encodeURIComponent(groupId)}/evenement/${encodeURIComponent(e.id)}`;
           }}

@@ -2344,6 +2344,10 @@ dialog.dialogue-confirmation .dialogue-definitif {
   color: var(--texte-doux);
 }
 
+.grille-jour-creatable {
+  cursor: pointer;
+}
+
 .grille-jour.aujourdhui {
   background: var(--primaire-clair);
 }
@@ -2541,6 +2545,35 @@ dialog.dialogue-confirmation .dialogue-definitif {
 
 .semaine-heures .semaine-corps {
   background-image: none;
+}
+
+.semaine-corps-creatable {
+  cursor: crosshair;
+}
+
+.semaine-corps-selection {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.semaine-bloc-creation {
+  position: absolute;
+  top: calc(var(--decalage) / 60 * var(--grille-hauteur-heure));
+  height: max(1rem, calc(var(--hauteur) / 60 * var(--grille-hauteur-heure)));
+  left: 2px;
+  right: 2px;
+  z-index: calc(var(--z-grille-bloc) + 1);
+  box-sizing: border-box;
+  padding: 2px var(--espace-2);
+  overflow: hidden;
+  border: 2px dashed var(--primaire);
+  border-radius: var(--rayon-s);
+  background: color-mix(in srgb, var(--primaire) 18%, transparent);
+  color: var(--primaire-texte);
+  font-size: var(--taille-xs);
+  font-weight: 600;
+  line-height: 1.25;
+  pointer-events: none;
 }
 
 .semaine-heure-ligne {

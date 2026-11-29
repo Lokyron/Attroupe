@@ -1,4 +1,5 @@
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
+import { ajouterJours } from '../agenda/dates';
 import { libelleHeure, libelleHoraire, libelleJour, libelleJourCourt } from '../agenda/format';
 import {
   MINUTES_PAR_JOUR,
@@ -18,6 +19,34 @@ import { t } from '../i18n';
 type StyleVariables = CSSProperties & Record<`--${string}`, string | number>;
 
 const HEURES = Array.from({ length: 24 }, (_, h) => h);
+const PAS_MINUTES = 15;
+const DUREE_CLIC_DEFAUT = 60;
+
+interface SelectionCreneau {
+  jour: string;
+  ancreMinute: number;
+  debutMinute: number;
+  finMinute: number;
+  aGlisse: boolean;
+}
+
+function formaterMinute(minute: number): string {
+  const h = Math.floor(minute / 60);
+  const m = minute % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+function formaterChampDateHeure(jour: string, minute: number): string {
+  if (minute >= MINUTES_PAR_JOUR) return `${ajouterJours(jour, 1)}T00:00`;
+  return `${jour}T${formaterMinute(minute)}`;
+}
+
+function minuteDepuisPointeur(clientY: number, element: HTMLElement): number {
+  const rect = element.getBoundingClientRect();
+  if (rect.height <= 0) return 0;
+  const ratio = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
+  return ratio * MINUTES_PAR_JOUR;
+}
 
 function ContenuEntree({ entree, masquerHoraire }: { entree: EntreeGrille; masquerHoraire: boolean }) {
   return (
@@ -82,6 +111,7 @@ export function GrilleSemaine({
   jourActuel,
   periode,
   onChoisir,
+  onCreerCreneau,
 }: {
   semaine: readonly string[];
   entrees: readonly EntreeGrille[];
@@ -89,6 +119,7 @@ export function GrilleSemaine({
   /** Libellé de la période (« Semaine du 16 mars »), repris dans le nom de la région. */
   periode: string;
   onChoisir?: ((entree: EntreeGrille) => void) | undefined;
+  onCreerCreneau?: ((debut: string, fin: string) => void) | undefined;
 }) {
   const placee = useMemo(() => composerSemaine(semaine, entrees), [semaine, entrees]);
   const zone = useRef<HTMLDivElement>(null);
@@ -98,6 +129,8 @@ export function GrilleSemaine({
   // La semaine s'ouvre sur aujourd'hui si elle le contient, sinon sur son lundi.
   const indexInitial = Math.max(0, semaine.indexOf(jourActuel));
   const [indexVisible, setIndexVisible] = useState(indexInitial);
+  const [selection, setSelection] = useState<SelectionCreneau | null>(null);
+  const traiteParPointeurRef = useRef(false);
 
   // Mode « un jour à la fois » = l'aimantation horizontale est active. On lit le style calculé plutôt que de redupliquer le
   // seuil du `@container` en JS : les deux ne peuvent pas se désynchroniser (le seuil se règle à un seul endroit, le CSS).
@@ -145,6 +178,73 @@ export function GrilleSemaine({
       behavior: reduit ? 'auto' : 'smooth',
     });
     setIndexVisible(index);
+  };
+
+  const clicSurBloc = (target: EventTarget | null): boolean =>
+    target instanceof Element && target.closest('.semaine-bloc') !== null;
+
+  const surPointerDown = (jour: string, e: PointerEvent<HTMLDivElement>): void => {
+    if (onCreerCreneau === undefined || e.pointerType === 'touch' || e.button !== 0 || clicSurBloc(e.target)) return;
+    const debut = Math.min(
+      MINUTES_PAR_JOUR - PAS_MINUTES,
+      Math.floor(minuteDepuisPointeur(e.clientY, e.currentTarget) / PAS_MINUTES) * PAS_MINUTES,
+    );
+    e.currentTarget.setPointerCapture(e.pointerId);
+    traiteParPointeurRef.current = false;
+    setSelection({
+      jour,
+      ancreMinute: debut,
+      debutMinute: debut,
+      finMinute: debut + PAS_MINUTES,
+      aGlisse: false,
+    });
+  };
+
+  const surPointerMove = (e: PointerEvent<HTMLDivElement>): void => {
+    if (selection === null) return;
+    const courante = Math.max(
+      0,
+      Math.min(MINUTES_PAR_JOUR, Math.round(minuteDepuisPointeur(e.clientY, e.currentTarget) / PAS_MINUTES) * PAS_MINUTES),
+    );
+    const debutMinute = courante >= selection.ancreMinute ? selection.ancreMinute : courante;
+    const finMinute =
+      courante >= selection.ancreMinute
+        ? Math.max(selection.ancreMinute + PAS_MINUTES, courante)
+        : Math.min(MINUTES_PAR_JOUR, selection.ancreMinute + PAS_MINUTES);
+    const aGlisse = selection.aGlisse || finMinute - debutMinute > PAS_MINUTES || debutMinute !== selection.ancreMinute;
+    if (debutMinute !== selection.debutMinute || finMinute !== selection.finMinute || aGlisse !== selection.aGlisse) {
+      setSelection({ ...selection, debutMinute, finMinute, aGlisse });
+    }
+  };
+
+  const surPointerUp = (e: PointerEvent<HTMLDivElement>): void => {
+    if (selection === null || onCreerCreneau === undefined) return;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    const { jour, debutMinute, finMinute, aGlisse } = selection;
+    setSelection(null);
+    traiteParPointeurRef.current = true;
+    const finEffective = aGlisse ? finMinute : Math.min(MINUTES_PAR_JOUR, debutMinute + DUREE_CLIC_DEFAUT);
+    onCreerCreneau(formaterChampDateHeure(jour, debutMinute), formaterChampDateHeure(jour, finEffective));
+  };
+
+  const surPointerCancel = (): void => {
+    if (selection !== null) setSelection(null);
+  };
+
+  const surClicCorps = (jour: string, e: MouseEvent<HTMLDivElement>): void => {
+    if (traiteParPointeurRef.current) {
+      traiteParPointeurRef.current = false;
+      return;
+    }
+    if (onCreerCreneau === undefined || clicSurBloc(e.target)) return;
+    const debut = Math.min(
+      MINUTES_PAR_JOUR - PAS_MINUTES,
+      Math.floor(minuteDepuisPointeur(e.clientY, e.currentTarget) / PAS_MINUTES) * PAS_MINUTES,
+    );
+    const fin = Math.min(MINUTES_PAR_JOUR, debut + DUREE_CLIC_DEFAUT);
+    onCreerCreneau(formaterChampDateHeure(jour, debut), formaterChampDateHeure(jour, fin));
   };
 
   const style: StyleVariables = {
@@ -228,7 +328,28 @@ export function GrilleSemaine({
                 ))}
               </div>
             )}
-            <div className="semaine-corps">
+            <div
+              className={`semaine-corps${onCreerCreneau !== undefined ? ' semaine-corps-creatable' : ''}${selection !== null ? ' semaine-corps-selection' : ''}`}
+              onPointerDown={(e) => surPointerDown(j.jour, e)}
+              onPointerMove={surPointerMove}
+              onPointerUp={surPointerUp}
+              onPointerCancel={surPointerCancel}
+              onClick={(e) => surClicCorps(j.jour, e)}
+            >
+              {selection !== null && selection.jour === j.jour && (
+                <div
+                  className="semaine-bloc-creation"
+                  style={
+                    {
+                      '--decalage': selection.debutMinute,
+                      '--hauteur': selection.finMinute - selection.debutMinute,
+                    } as StyleVariables
+                  }
+                  aria-hidden="true"
+                >
+                  {`${formaterMinute(selection.debutMinute)} – ${formaterMinute(selection.finMinute)}`}
+                </div>
+              )}
               {j.blocs.map((b) => (
                 <Bloc
                   key={b.entree.cle}

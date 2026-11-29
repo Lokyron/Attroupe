@@ -78,7 +78,7 @@ export function Agenda({ groupId }: { groupId: string }) {
   const { vue, ancre, joursListe } = useMemo(
     () =>
       lireEtatAgenda(separerFragment(fragment).requete, {
-        vue: window.innerWidth < 640 ? 'liste' : 'mois',
+        vue: 'semaine',
         ancre: aujourdhui(),
         joursListe: JOURS_LISTE_DEFAUT,
       }),
@@ -110,6 +110,13 @@ export function Agenda({ groupId }: { groupId: string }) {
   const ouvrirEntreeGrille = (entree: EntreeGrille): void => {
     const trouve = evenements.find((e) => lienEvenement(groupId, e.id) === entree.lien);
     if (trouve !== undefined) ouvrirEvenement(trouve);
+  };
+
+  const ouvrirCreation = (debut: string, fin?: string, journee?: boolean): void => {
+    const params = new URLSearchParams({ debut });
+    if (fin !== undefined) params.set('fin', fin);
+    if (journee === true) params.set('journee', '1');
+    window.location.hash = `#/groupe/${encodeURIComponent(groupId)}/evenement-nouveau?${params.toString()}`;
   };
 
   useEffect(() => {
@@ -238,7 +245,11 @@ export function Agenda({ groupId }: { groupId: string }) {
                     <div
                       key={jour}
                       role="cell"
-                      className={`grille-jour${jour.slice(0, 7) === ancre.slice(0, 7) ? '' : ' hors-mois'}${jour === aujourdhui() ? ' aujourdhui' : ''}`}
+                      className={`grille-jour grille-jour-creatable${jour.slice(0, 7) === ancre.slice(0, 7) ? '' : ' hors-mois'}${jour === aujourdhui() ? ' aujourdhui' : ''}`}
+                      onClick={(e) => {
+                        if (e.target instanceof Element && e.target.closest('a') !== null) return;
+                        ouvrirCreation(jour, jour, true);
+                      }}
                     >
                       <time className="numero" dateTime={jour}>
                         {Number(jour.slice(8))}
@@ -261,7 +272,14 @@ export function Agenda({ groupId }: { groupId: string }) {
         )}
 
         {vue === 'semaine' && (
-          <GrilleSemaine semaine={semaine} entrees={entreesGrille} jourActuel={aujourdhui()} periode={titre} onChoisir={ouvrirEntreeGrille} />
+          <GrilleSemaine
+            semaine={semaine}
+            entrees={entreesGrille}
+            jourActuel={aujourdhui()}
+            periode={titre}
+            onChoisir={ouvrirEntreeGrille}
+            onCreerCreneau={(debut, fin) => ouvrirCreation(debut, fin)}
+          />
         )}
 
         {vue === 'liste' && (

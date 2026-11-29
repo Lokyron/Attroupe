@@ -19,20 +19,26 @@ export function FormulaireEvenement({
   groupId,
   fuseauParDefaut,
   initial,
+  preRemplissage,
   onEnregistre,
   onAnnule,
 }: {
   groupId: string;
   fuseauParDefaut: string;
   initial?: DetailEvenement;
+  preRemplissage?: { debut?: string; fin?: string; journee?: boolean } | undefined;
   onEnregistre: (evenement: DetailEvenement) => void;
   onAnnule: () => void;
 }) {
   const [titre, setTitre] = useState(initial?.title ?? '');
-  const [journee, setJournee] = useState(initial?.all_day ?? false);
+  const [journee, setJournee] = useState(initial?.all_day ?? preRemplissage?.journee ?? false);
   const [fuseau, setFuseau] = useState(initial?.time_zone ?? fuseauParDefaut);
-  const [debut, setDebut] = useState(initial === undefined ? '' : versChamp(initial.starts_at, initial.all_day, initial.time_zone));
-  const [fin, setFin] = useState(initial === undefined ? '' : versChamp(initial.ends_at, initial.all_day, initial.time_zone));
+  const [debut, setDebut] = useState(
+    initial === undefined ? (preRemplissage?.debut ?? '') : versChamp(initial.starts_at, initial.all_day, initial.time_zone),
+  );
+  const [fin, setFin] = useState(
+    initial === undefined ? (preRemplissage?.fin ?? '') : versChamp(initial.ends_at, initial.all_day, initial.time_zone),
+  );
   const [lieu, setLieu] = useState(initial?.location_name ?? '');
   const [adresse, setAdresse] = useState(initial?.location_address ?? '');
   const [description, setDescription] = useState(initial?.description ?? '');
