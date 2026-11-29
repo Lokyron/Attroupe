@@ -16,6 +16,7 @@ export function CarteProchain({
   aucunGroupe,
   envoiEnCours = false,
   onRepondre,
+  onOuvrir,
 }: {
   prochain: ElementCalendrier | null;
   jourActuel: string;
@@ -24,6 +25,7 @@ export function CarteProchain({
   aucunGroupe: boolean;
   envoiEnCours?: boolean;
   onRepondre?: (groupId: string, eventId: string, statut: ReponsePresence) => void;
+  onOuvrir?: (() => void) | undefined;
 }) {
   if (prochain === null) {
     return (
@@ -88,7 +90,16 @@ export function CarteProchain({
             ))}
           </div>
         )}
-        <a href={lienElementCalendrier(prochain)} className="bouton bouton-primaire prochain-action">
+        <a
+          href={lienElementCalendrier(prochain)}
+          className="bouton bouton-primaire prochain-action"
+          onClick={(e) => {
+            if (onOuvrir !== undefined && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+              e.preventDefault();
+              onOuvrir();
+            }
+          }}
+        >
           {reponseAttendue ? t('tableau.prochain_repondre') : t('tableau.prochain_voir')}
         </a>
       </div>

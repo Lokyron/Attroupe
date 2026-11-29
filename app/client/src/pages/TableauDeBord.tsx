@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { aujourdhui } from '../agenda/dates';
 import { repondre, type ReponsePresence } from '../api/evenements';
 import type { Moi } from '../api/groupes';
+import { ApercuEvenementDialog, type ApercuCible } from '../components/ApercuEvenementDialog';
 import { ChargementPage, SqueletteCarte } from '../components/ChargementPage';
 import { Erreur } from '../components/Erreur';
 import { IconeCamera } from '../components/Icones';
@@ -21,12 +22,15 @@ import {
   couleursParGroupe,
   elementsCalendrier,
   groupeDesPhotos,
+  lienElementCalendrier,
   nonTermines,
   prochainEvenement,
   soldesParGroupe,
+  type ElementCalendrier,
   type FiltreCalendrier,
   type VueCalendrier,
 } from './tableau/selecteurs';
+import { formaterDateEvenement } from './tableau/formats';
 
 /**
  * Tableau de bord d'accueil de l'utilisateur connecté, pensé pour le téléphone. Ordre de lecture (= ordre du DOM) :
@@ -41,6 +45,7 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
   const [vueCalendrier, setVueCalendrier] = useState<VueCalendrier>('liste');
   const [jourSelectionne, setJourSelectionne] = useState<string | null>(jourActuel);
   const [envoiRsvpId, setEnvoiRsvpId] = useState<string | null>(null);
+  const [apercu, setApercu] = useState<ApercuCible | null>(null);
   const navigation = useNavigationCalendrier(vueCalendrier);
   const tableau = useTableauDeBord();
   const fenetre = useFenetreCalendrier(vueCalendrier, navigation.ancre);
@@ -59,6 +64,31 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
       await Promise.all([tableau.rafraichir(), fenetre.recharger()]);
     } finally {
       setEnvoiRsvpId(null);
+    }
+  };
+
+  const ouvrirElement = (el: ElementCalendrier): void => {
+    const horaire = formaterDateEvenement(el.starts_at, el.all_day, el.time_zone);
+    const lienComplet = lienElementCalendrier(el);
+    if (el.sorte === 'groupe') {
+      setApercu({
+        sorte: 'groupe',
+        groupId: el.group_id,
+        eventId: el.id,
+        titre: el.title,
+        nomGroupe: el.group_name,
+        horaire,
+        lieu: el.location_name,
+        lienComplet,
+      });
+    } else {
+      setApercu({
+        sorte: 'perso',
+        titre: el.title,
+        horaire,
+        lieu: el.location_name,
+        lienComplet,
+      });
     }
   };
   // Tant que la lecture n'a pas abouti (ou a échoué), les groupes de `moi` tiennent lieu de repli.
@@ -129,11 +159,13 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
                 aucunGroupe={donnees.groupes.length === 0}
                 envoiEnCours={prochain !== null && prochain.sorte === 'groupe' && envoiRsvpId === prochain.id}
                 onRepondre={(groupId, id, statut) => void repondreDirectement(groupId, id, statut)}
+                onOuvrir={prochain !== null ? () => ouvrirElement(prochain) : undefined}
               />
               <BlocAFaire
                 actions={aFaire}
                 envoiRsvpId={envoiRsvpId}
                 onRepondre={(groupId, id, statut) => void repondreDirectement(groupId, id, statut)}
+                onOuvrir={ouvrirElement}
               />
             </div>
 
@@ -181,6 +213,11 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
           </>
         )}
       </ChargementPage>
+      <ApercuEvenementDialog
+        cible={apercu}
+        onFermer={() => setApercu(null)}
+        onRsvpChange={() => void Promise.all([tableau.rafraichir(), fenetre.recharger()])}
+      />
     </div>
   );
 }

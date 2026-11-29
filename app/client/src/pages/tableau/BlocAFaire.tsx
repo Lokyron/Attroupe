@@ -2,17 +2,19 @@ import type { ReponsePresence } from '../../api/evenements';
 import { t } from '../../i18n';
 import { cleAccord } from '../../lib/pluriel';
 import { formaterDateEvenement } from './formats';
-import { lienElementCalendrier, type ActionsAttendues } from './selecteurs';
+import { lienElementCalendrier, type ActionsAttendues, type ElementCalendrier } from './selecteurs';
 
 /** Ce qui attend une réponse de l'utilisateur. Rendu `null` quand il n'y a rien : le bloc ne reste pas en place à vide. */
 export function BlocAFaire({
   actions,
   envoiRsvpId = null,
   onRepondre,
+  onOuvrir,
 }: {
   actions: ActionsAttendues;
   envoiRsvpId?: string | null;
   onRepondre?: (groupId: string, eventId: string, statut: ReponsePresence) => void;
+  onOuvrir?: ((el: ElementCalendrier) => void) | undefined;
 }) {
   if (actions.total === 0) return null;
   return (
@@ -34,7 +36,16 @@ export function BlocAFaire({
         )}
         {actions.reponses.map((el) => (
           <li key={el.id} className="ligne-a-faire-boite">
-            <a href={lienElementCalendrier(el)} className="ligne-a-faire-lien">
+            <a
+              href={lienElementCalendrier(el)}
+              className="ligne-a-faire-lien"
+              onClick={(e) => {
+                if (onOuvrir !== undefined && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                  e.preventDefault();
+                  onOuvrir(el);
+                }
+              }}
+            >
               <span className="ligne-a-faire-texte">
                 <strong>{el.title}</strong>
                 <span className="discret">

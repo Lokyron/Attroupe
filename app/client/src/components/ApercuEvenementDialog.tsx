@@ -10,6 +10,7 @@ import {
 import { t } from '../i18n';
 import { cleAccord } from '../lib/pluriel';
 import { Erreur, messageDe } from './Erreur';
+import { FormulaireEvenement } from './FormulaireEvenement';
 import { IconeCalendrier, IconeLieu } from './Icones';
 import { TexteAvecLiens } from './TexteAvecLiens';
 
@@ -35,8 +36,9 @@ export type ApercuCible =
 const REPONSES: readonly ReponsePresence[] = ['yes', 'maybe', 'no'];
 
 /**
- * Aperçu rapide d'un événement en superposition (`<dialog>`), pour consulter les détails
- * et répondre en 1 clic sans quitter le calendrier (vues mois, semaine ou liste).
+ * Aperçu rapide d'un événement en superposition (`<dialog>`), utilisable depuis n'importe quel endroit
+ * (accueil, agenda semaine/mois/liste) : consultation complète, réponse en 1 clic, modification sur place
+ * et accès à la page complète. Gère le bouton Retour du navigateur pour rester à l'endroit d'origine.
  */
 export function ApercuEvenementDialog({
   cible,
@@ -48,26 +50,54 @@ export function ApercuEvenementDialog({
   onRsvpChange?: (() => void) | undefined;
 }) {
   const dialogue = useRef<HTMLDialogElement>(null);
+  const entreeHistoriquePosee = useRef(false);
+  const fermeParPopstate = useRef(false);
   const idTitre = useId();
   const [detail, setDetail] = useState<DetailEvenement | null>(null);
   const [presences, setPresences] = useState<Presences | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoiRsvp, setEnvoiRsvp] = useState(false);
+  const [edition, setEdition] = useState(false);
 
   useEffect(() => {
     const el = dialogue.current;
     if (el === null) return;
     if (cible !== null && !el.open) {
+      fermeParPopstate.current = false;
       el.showModal();
+      window.history.pushState({ apercuEvenement: true }, '');
+      entreeHistoriquePosee.current = true;
     } else if (cible === null && el.open) {
       el.close();
+      if (entreeHistoriquePosee.current && !fermeParPopstate.current) {
+        const etat = window.history.state as { apercuEvenement?: boolean } | null;
+        if (etat?.apercuEvenement === true) {
+          window.history.back();
+        }
+      }
+      entreeHistoriquePosee.current = false;
+      fermeParPopstate.current = false;
     }
   }, [cible]);
+
+  useEffect(() => {
+    if (cible === null) return;
+    const surPopstate = (): void => {
+      if (entreeHistoriquePosee.current) {
+        fermeParPopstate.current = true;
+        entreeHistoriquePosee.current = false;
+        onFermer();
+      }
+    };
+    window.addEventListener('popstate', surPopstate);
+    return () => window.removeEventListener('popstate', surPopstate);
+  }, [cible, onFermer]);
 
   useEffect(() => {
     setDetail(null);
     setPresences(null);
     setErreur(null);
+    setEdition(false);
     if (cible === null || cible.sorte !== 'groupe') return;
     let abandonne = false;
     Promise.all([lireEvenement(cible.groupId, cible.eventId), lirePresences(cible.groupId, cible.eventId)])
@@ -105,9 +135,20 @@ export function ApercuEvenementDialog({
     }
   };
 
+  const ouvrirPageComplete = (): void => {
+    if (cible === null) return;
+    // Navigation directe vers la page complète : on ne déclenche pas `history.back()`, sinon cela annulerait le changement de hash.
+    entreeHistoriquePosee.current = false;
+    const lien = cible.lienComplet;
+    onFermer();
+    window.location.hash = lien;
+  };
+
   const titre = detail?.title ?? cible?.titre ?? '';
   const lieu = detail?.location_name ?? cible?.lieu ?? null;
   const adresse = detail?.location_address ?? null;
+  const arrivee = detail?.arrival_note ?? null;
+  const capacite = detail?.capacity ?? null;
   const description = detail?.description ?? null;
   const annule = detail?.status === 'cancelled';
   const monStatut = detail?.ma_presence?.status ?? null;
@@ -140,70 +181,112 @@ export function ApercuEvenementDialog({
               )}
               {annule && <span className="pilule pilule-statut-no">{t('agenda.annule')}</span>}
             </div>
-            <button type="button" className="bouton-icone-discret" aria-label={t('apercu.fermer')} onClick={onFermer}>
-              {t('liste.croix')}
-            </button>
+            <div className="barre-compacte">
+              {cible.sorte === 'groupe' && detail?.peut_modifier === true && !edition && (
+                <button type="button" className="bouton-compact" onClick={() => setEdition(true)}>
+                  {t('evenement.modifier')}
+                </button>
+              )}
+              <button type="button" className="bouton-icone-discret" aria-label={t('apercu.fermer')} onClick={onFermer}>
+                {t('liste.croix')}
+              </button>
+            </div>
           </div>
 
-          <h2 id={idTitre} className="apercu-evenement-titre">
-            {titre}
-          </h2>
+          {edition && cible.sorte === 'groupe' && detail !== null ? (
+            <>
+              <h2 id={idTitre} className="apercu-evenement-titre">
+                {t('evenement_form.titre_modification')}
+              </h2>
+              <FormulaireEvenement
+                groupId={cible.groupId}
+                fuseauParDefaut={detail.time_zone}
+                initial={detail}
+                onEnregistre={(maj) => {
+                  setDetail(maj);
+                  setEdition(false);
+                  onRsvpChange?.();
+                }}
+                onAnnule={() => setEdition(false)}
+              />
+            </>
+          ) : (
+            <>
+              <h2 id={idTitre} className="apercu-evenement-titre">
+                {titre}
+              </h2>
 
-          <div className="apercu-evenement-infos">
-            <p className="apercu-evenement-ligne">
-              <IconeCalendrier className="icone-mini" />
-              <span>{cible.horaire}</span>
-            </p>
-            {lieu !== null && (
-              <p className="apercu-evenement-ligne">
-                <IconeLieu className="icone-mini" />
-                <span>{lieu}{adresse !== null ? ` — ${adresse}` : ''}</span>
-              </p>
-            )}
-          </div>
-
-          {description !== null && (
-            <p className="description apercu-evenement-desc">
-              <TexteAvecLiens texte={description} />
-            </p>
-          )}
-
-          <Erreur message={erreur} />
-
-          {cible.sorte === 'groupe' && !annule && (
-            <div className="apercu-evenement-rsvp">
-              <div className="prochain-rsvp-rapide" role="group" aria-label={t('presence.titre')}>
-                {REPONSES.map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    disabled={envoiRsvp}
-                    className={`bouton-rsvp-rapide rsvp-${r}${monStatut === r ? ' actif' : ''}`}
-                    onClick={() => void envoyerReponse(r)}
-                  >
-                    {t(`presence.${r}`)}
-                  </button>
-                ))}
+              <div className="apercu-evenement-infos">
+                <p className="apercu-evenement-ligne">
+                  <IconeCalendrier className="icone-mini" />
+                  <span>{cible.horaire}</span>
+                </p>
+                {lieu !== null && (
+                  <p className="apercu-evenement-ligne">
+                    <IconeLieu className="icone-mini" />
+                    <span>
+                      {lieu}
+                      {adresse !== null ? ` — ${adresse}` : ''}
+                    </span>
+                  </p>
+                )}
+                {arrivee !== null && <p className="discret ligne-meta">{t('evenement.arrivee', { note: arrivee })}</p>}
+                {capacite !== null && (
+                  <p className="discret ligne-meta">{t(cleAccord('evenement.capacite', capacite), { n: String(capacite) })}</p>
+                )}
               </div>
-              {presences !== null && (
-                <p className="discret ligne-meta">
-                  {t(cleAccord('presence.n_attendus', presences.compteurs.attendus), {
-                    n: String(presences.compteurs.attendus),
-                  })}
-                  {` · ${t('presence.n_yes', { n: String(presences.compteurs.yes) })} · ${t('presence.n_maybe', { n: String(presences.compteurs.maybe) })} · ${t('presence.n_no', { n: String(presences.compteurs.no) })}`}
+
+              {description !== null && (
+                <p className="description apercu-evenement-desc">
+                  <TexteAvecLiens texte={description} />
                 </p>
               )}
-            </div>
-          )}
 
-          <div className="apercu-evenement-actions">
-            <a href={cible.lienComplet} className="bouton-secondaire" onClick={onFermer}>
-              {t('apercu.ouvrir_complet')}
-            </a>
-            <button type="button" className="bouton-primaire" onClick={onFermer}>
-              {t('apercu.fermer')}
-            </button>
-          </div>
+              <Erreur message={erreur} />
+
+              {cible.sorte === 'groupe' && !annule && (
+                <div className="apercu-evenement-rsvp">
+                  <div className="prochain-rsvp-rapide" role="group" aria-label={t('presence.titre')}>
+                    {REPONSES.map((r) => (
+                      <button
+                        key={r}
+                        type="button"
+                        disabled={envoiRsvp}
+                        className={`bouton-rsvp-rapide rsvp-${r}${monStatut === r ? ' actif' : ''}`}
+                        onClick={() => void envoyerReponse(r)}
+                      >
+                        {t(`presence.${r}`)}
+                      </button>
+                    ))}
+                  </div>
+                  {presences !== null && (
+                    <p className="discret ligne-meta">
+                      {t(cleAccord('presence.n_attendus', presences.compteurs.attendus), {
+                        n: String(presences.compteurs.attendus),
+                      })}
+                      {` · ${t('presence.n_yes', { n: String(presences.compteurs.yes) })} · ${t('presence.n_maybe', { n: String(presences.compteurs.maybe) })} · ${t('presence.n_no', { n: String(presences.compteurs.no) })}`}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <div className="apercu-evenement-actions">
+                <a
+                  href={cible.lienComplet}
+                  className="bouton-secondaire"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    ouvrirPageComplete();
+                  }}
+                >
+                  {t('apercu.ouvrir_complet')}
+                </a>
+                <button type="button" className="bouton-primaire" onClick={onFermer}>
+                  {t('apercu.fermer')}
+                </button>
+              </div>
+            </>
+          )}
         </div>
       )}
     </dialog>
