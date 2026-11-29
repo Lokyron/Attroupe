@@ -1,6 +1,8 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { joursDeSemaine } from '../../agenda/dates';
 import { libelleJour, libelleMois } from '../../agenda/format';
+import type { EntreeGrille } from '../../agenda/grille-semaine';
+import { ApercuEvenementDialog, type ApercuCible } from '../../components/ApercuEvenementDialog';
 import { ChargementPage, SqueletteListe } from '../../components/ChargementPage';
 import { Erreur } from '../../components/Erreur';
 import { GrilleSemaine } from '../../components/GrilleSemaine';
@@ -8,7 +10,7 @@ import type { EtatLecture } from '../../hooks/useLecture';
 import { t } from '../../i18n';
 import { cleAccord } from '../../lib/pluriel';
 import { BarreOutilsCalendrier } from './BarreOutilsCalendrier';
-import { libellePastilleCalendrier } from './formats';
+import { formaterDateEvenement, libellePastilleCalendrier } from './formats';
 import { GrilleMois } from './GrilleMois';
 import { ListeAgenda } from './ListeAgenda';
 import { RubanHebdoMobile } from './RubanHebdoMobile';
@@ -16,6 +18,7 @@ import {
   compterSurJours,
   entreesGrilleDepuisElements,
   grouperParJour,
+  lienElementCalendrier,
   type CouleurGroupe,
   type ElementCalendrier,
   type FiltreCalendrier,
@@ -43,6 +46,7 @@ export function WidgetAgenda({
   onPrecedent,
   onAujourdhui,
   onSuivant,
+  onRsvpChange,
 }: {
   elements: readonly ElementCalendrier[];
   lecture: { etat: EtatLecture; erreur: string | null; recharger: () => void; enCours: boolean };
@@ -58,7 +62,39 @@ export function WidgetAgenda({
   onPrecedent: () => void;
   onAujourdhui: () => void;
   onSuivant: () => void;
+  onRsvpChange?: () => void;
 }) {
+  const [apercu, setApercu] = useState<ApercuCible | null>(null);
+
+  const ouvrirElement = (el: ElementCalendrier): void => {
+    const horaire = formaterDateEvenement(el.starts_at, el.all_day, el.time_zone);
+    const lienComplet = lienElementCalendrier(el);
+    if (el.sorte === 'groupe') {
+      setApercu({
+        sorte: 'groupe',
+        groupId: el.group_id,
+        eventId: el.id,
+        titre: el.title,
+        nomGroupe: el.group_name,
+        horaire,
+        lieu: el.location_name,
+        lienComplet,
+      });
+    } else {
+      setApercu({
+        sorte: 'perso',
+        titre: el.title,
+        horaire,
+        lieu: el.location_name,
+        lienComplet,
+      });
+    }
+  };
+
+  const ouvrirEntreeGrille = (entree: EntreeGrille): void => {
+    const trouve = elements.find((el) => lienElementCalendrier(el) === entree.lien);
+    if (trouve !== undefined) ouvrirElement(trouve);
+  };
   // `elements` est stable tant que la fenêtre et les filtres ne changent pas (mémoïsé par l'appelant) :
   // basculer de vue ou sélectionner un jour ne regroupe donc pas les événements à nouveau.
   const parJour = useMemo(() => grouperParJour(elements), [elements]);
@@ -115,7 +151,7 @@ export function WidgetAgenda({
               jourSelectionne={jourSelectionne}
               onJour={onJour}
             />
-            {jourSelectionne !== null && <ListeAgenda elements={duJour} />}
+            {jourSelectionne !== null && <ListeAgenda elements={duJour} onChoisir={ouvrirElement} />}
           </>
         )}
         {vue === 'mois' && (
@@ -125,10 +161,21 @@ export function WidgetAgenda({
             couleurParGroupe={couleurParGroupe}
             jourActuel={jourActuel}
             libellePeriode={libellePeriode}
+            onChoisir={ouvrirElement}
           />
         )}
-        {vue === 'semaine' && <GrilleSemaine semaine={semaine} entrees={entreesGrille} jourActuel={jourActuel} periode={libellePeriode} />}
+        {vue === 'semaine' && (
+          <GrilleSemaine
+            semaine={semaine}
+            entrees={entreesGrille}
+            jourActuel={jourActuel}
+            periode={libellePeriode}
+            onChoisir={ouvrirEntreeGrille}
+          />
+        )}
       </ChargementPage>
+
+      <ApercuEvenementDialog cible={apercu} onFermer={() => setApercu(null)} onRsvpChange={onRsvpChange} />
 
       {vue !== 'mois' && (
         <div className="widget-agenda-liens">

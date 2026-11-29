@@ -1012,5 +1012,7 @@
   "liste.vider_coches": "Vider les cochés",
   "photos.precedent": "Photo précédente",
   "photos.suivant": "Photo suivante",
-  "notifications.groupe_filtre": "Réglages pour"
+  "notifications.groupe_filtre": "Réglages pour",
+  "apercu.ouvrir_complet": "Ouvrir la page complète",
+  "apercu.fermer": "Fermer"
 }

@@ -4232,3 +4232,76 @@ a.feuille-creation-entree:hover {
   color: var(--primaire-texte-survol);
   border-bottom-color: var(--primaire);
 }
+
+/* Aperçu rapide d'un événement en superposition depuis le calendrier */
+dialog.apercu-evenement-dialog {
+  margin: auto;
+  padding: 0;
+  width: min(32rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-l);
+  background: var(--surface);
+  color: var(--texte);
+  box-shadow: 0 20px 44px color-mix(in srgb, var(--teinte-ombre) 22%, transparent);
+}
+
+dialog.apercu-evenement-dialog::backdrop {
+  background: color-mix(in srgb, var(--teinte-ombre) 50%, transparent);
+  backdrop-filter: blur(var(--flou-s));
+}
+
+.apercu-evenement-corps {
+  display: grid;
+  gap: var(--espace-3);
+  padding: var(--espace-5);
+}
+
+.apercu-evenement-haut {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-2);
+}
+
+.apercu-evenement-titre {
+  margin: 0;
+  font-size: var(--taille-xl, 1.3rem);
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.apercu-evenement-infos {
+  display: grid;
+  gap: var(--espace-1-5, 0.375rem);
+}
+
+.apercu-evenement-ligne {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--espace-2);
+  color: var(--texte-doux);
+}
+
+.apercu-evenement-desc {
+  margin: 0;
+  max-height: 8rem;
+  overflow-y: auto;
+}
+
+.apercu-evenement-rsvp {
+  display: grid;
+  gap: var(--espace-2);
+  padding-top: var(--espace-2);
+  border-top: 1px solid var(--bordure);
+}
+
+.apercu-evenement-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--espace-2);
+  padding-top: var(--espace-2);
+  border-top: 1px solid var(--bordure);
+}

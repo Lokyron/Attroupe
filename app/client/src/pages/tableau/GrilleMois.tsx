@@ -13,12 +13,14 @@ export function GrilleMois({
   couleurParGroupe,
   jourActuel,
   libellePeriode,
+  onChoisir,
 }: {
   ancre: string;
   parJour: ReadonlyMap<string, readonly ElementCalendrier[]>;
   couleurParGroupe: ReadonlyMap<string, CouleurGroupe>;
   jourActuel: string;
   libellePeriode: string;
+  onChoisir?: ((el: ElementCalendrier) => void) | undefined;
 }) {
   const lignes = grilleMois(ancre);
   return (
@@ -55,6 +57,12 @@ export function GrilleMois({
                           href={lienElementCalendrier(el)}
                           className={`evenement ${el.sorte === 'groupe' ? 'evenement-groupe' : 'evenement-perso'} bordure-${couleur}`}
                           title={libelle}
+                          onClick={(e) => {
+                            if (onChoisir !== undefined && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                              e.preventDefault();
+                              onChoisir(el);
+                            }
+                          }}
                         >
                           {libelle}
                         </a>

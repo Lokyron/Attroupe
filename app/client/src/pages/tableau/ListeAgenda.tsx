@@ -2,13 +2,28 @@ import { t } from '../../i18n';
 import { cleStatutCompact, formaterDateEvenement } from './formats';
 import { lienElementCalendrier, type ElementCalendrier } from './selecteurs';
 
-export function ListeAgenda({ elements }: { elements: readonly ElementCalendrier[] }) {
+export function ListeAgenda({
+  elements,
+  onChoisir,
+}: {
+  elements: readonly ElementCalendrier[];
+  onChoisir?: ((el: ElementCalendrier) => void) | undefined;
+}) {
   if (elements.length === 0) return <p className="discret">{t('tableau.calendrier_vide')}</p>;
   return (
     <ul className="liste-elements">
       {elements.map((el) => (
         <li key={`${el.sorte}-${el.id}`}>
-          <a href={lienElementCalendrier(el)} className="ligne-interactive">
+          <a
+            href={lienElementCalendrier(el)}
+            className="ligne-interactive"
+            onClick={(e) => {
+              if (onChoisir !== undefined && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                e.preventDefault();
+                onChoisir(el);
+              }
+            }}
+          >
             <div className="ligne-principale">
               <div className="ligne-badges">
                 {el.sorte === 'groupe' ? (

@@ -33,7 +33,17 @@ function ContenuEntree({ entree, masquerHoraire }: { entree: EntreeGrille; masqu
   );
 }
 
-function Bloc({ entree, style, masquerHoraire = false }: { entree: EntreeGrille; style?: StyleVariables; masquerHoraire?: boolean }) {
+function Bloc({
+  entree,
+  style,
+  masquerHoraire = false,
+  onChoisir,
+}: {
+  entree: EntreeGrille;
+  style?: StyleVariables;
+  masquerHoraire?: boolean;
+  onChoisir?: ((entree: EntreeGrille) => void) | undefined;
+}) {
   const classe = `semaine-bloc ${entree.genre === 'occupe' ? 'semaine-occupe' : `bordure-${entree.couleur}`}${entree.annule ? ' evenement-annule' : ''}`;
   const titre = `${libelleHoraire(entree)} — ${entree.titre}`;
   const contenu = <ContenuEntree entree={entree} masquerHoraire={masquerHoraire} />;
@@ -42,7 +52,18 @@ function Bloc({ entree, style, masquerHoraire = false }: { entree: EntreeGrille;
       {contenu}
     </div>
   ) : (
-    <a className={classe} style={style} href={entree.lien} title={titre}>
+    <a
+      className={classe}
+      style={style}
+      href={entree.lien}
+      title={titre}
+      onClick={(e) => {
+        if (onChoisir !== undefined && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+          e.preventDefault();
+          onChoisir(entree);
+        }
+      }}
+    >
       {contenu}
     </a>
   );
@@ -60,12 +81,14 @@ export function GrilleSemaine({
   entrees,
   jourActuel,
   periode,
+  onChoisir,
 }: {
   semaine: readonly string[];
   entrees: readonly EntreeGrille[];
   jourActuel: string;
   /** Libellé de la période (« Semaine du 16 mars »), repris dans le nom de la région. */
   periode: string;
+  onChoisir?: ((entree: EntreeGrille) => void) | undefined;
 }) {
   const placee = useMemo(() => composerSemaine(semaine, entrees), [semaine, entrees]);
   const zone = useRef<HTMLDivElement>(null);
@@ -201,7 +224,7 @@ export function GrilleSemaine({
             {placee.lignesBande > 0 && (
               <div className="semaine-bande">
                 {j.journee.map((entree) => (
-                  <Bloc key={entree.cle} entree={entree} masquerHoraire />
+                  <Bloc key={entree.cle} entree={entree} masquerHoraire onChoisir={onChoisir} />
                 ))}
               </div>
             )}
@@ -210,6 +233,7 @@ export function GrilleSemaine({
                 <Bloc
                   key={b.entree.cle}
                   entree={b.entree}
+                  onChoisir={onChoisir}
                   style={{
                     '--decalage': b.decalage,
                     '--hauteur': b.hauteur,

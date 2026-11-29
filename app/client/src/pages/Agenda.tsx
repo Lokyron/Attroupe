@@ -4,6 +4,8 @@ import { listerEvenements, type Evenement } from '../api/evenements';
 import { ajouterJours, aujourdhui, grilleMois, jourDeDebut, joursDe, joursDeSemaine, moisVoisin } from '../agenda/dates';
 import { libelleHoraire, libelleJour, libelleJourCourt, libelleMois } from '../agenda/format';
 import { entreesDepuisGroupe } from '../agenda/grille-semaine-groupe';
+import type { EntreeGrille } from '../agenda/grille-semaine';
+import { ApercuEvenementDialog, type ApercuCible } from '../components/ApercuEvenementDialog';
 import { EnteteGroupe } from '../components/EnteteGroupe';
 import { Erreur, messageDe } from '../components/Erreur';
 import { useGroupe } from '../components/FournisseurGroupe';
@@ -28,9 +30,28 @@ function fenetre(vue: Vue, ancre: string, joursListe: number): { du: string; au?
   return { du: ajouterJours(jours[0] ?? ancre, -1), au: ajouterJours(jours[jours.length - 1] ?? ancre, 1) };
 }
 
-function LigneEvenement({ groupId, e, court }: { groupId: string; e: Evenement; court?: boolean }) {
+function LigneEvenement({
+  groupId,
+  e,
+  court,
+  onChoisir,
+}: {
+  groupId: string;
+  e: Evenement;
+  court?: boolean;
+  onChoisir?: ((e: Evenement) => void) | undefined;
+}) {
   return (
-    <a className={`evenement${e.status === 'cancelled' ? ' evenement-annule' : ''}`} href={lienEvenement(groupId, e.id)}>
+    <a
+      className={`evenement${e.status === 'cancelled' ? ' evenement-annule' : ''}`}
+      href={lienEvenement(groupId, e.id)}
+      onClick={(evt) => {
+        if (onChoisir !== undefined && !evt.metaKey && !evt.ctrlKey && !evt.shiftKey && !evt.altKey && evt.button === 0) {
+          evt.preventDefault();
+          onChoisir(e);
+        }
+      }}
+    >
       <time className="evenement-heure" dateTime={e.starts_at}>
         {libelleHoraire(e)}
       </time>{' '}
@@ -70,7 +91,26 @@ export function Agenda({ groupId }: { groupId: string }) {
   const [evenements, setEvenements] = useState<Evenement[]>([]);
   const [disponibilites, setDisponibilites] = useState<DisponibiliteMembre[]>([]);
   const [erreur, setErreur] = useState<string | null>(null);
-  const { erreur: erreurGroupe } = useGroupe();
+  const [apercu, setApercu] = useState<ApercuCible | null>(null);
+  const { erreur: erreurGroupe, nom: nomGroupe } = useGroupe();
+
+  const ouvrirEvenement = (e: Evenement): void => {
+    setApercu({
+      sorte: 'groupe',
+      groupId,
+      eventId: e.id,
+      titre: e.title,
+      nomGroupe: nomGroupe !== '' ? nomGroupe : undefined,
+      horaire: `${libelleJour(jourDeDebut(e))} · ${libelleHoraire(e)}`,
+      lieu: e.location_name,
+      lienComplet: lienEvenement(groupId, e.id),
+    });
+  };
+
+  const ouvrirEntreeGrille = (entree: EntreeGrille): void => {
+    const trouve = evenements.find((e) => lienEvenement(groupId, e.id) === entree.lien);
+    if (trouve !== undefined) ouvrirEvenement(trouve);
+  };
 
   useEffect(() => {
     setErreur(null);
@@ -204,7 +244,7 @@ export function Agenda({ groupId }: { groupId: string }) {
                         {Number(jour.slice(8))}
                       </time>
                       {(parJour.get(jour) ?? []).map((e) => (
-                        <LigneEvenement key={e.id} groupId={groupId} e={e} court />
+                        <LigneEvenement key={e.id} groupId={groupId} e={e} court onChoisir={ouvrirEvenement} />
                       ))}
                       {disposVisibles.map((d) => (
                         <LigneDisponibilite key={`${d.id}-${d.membership_id}`} d={d} />
@@ -221,7 +261,7 @@ export function Agenda({ groupId }: { groupId: string }) {
         )}
 
         {vue === 'semaine' && (
-          <GrilleSemaine semaine={semaine} entrees={entreesGrille} jourActuel={aujourdhui()} periode={titre} />
+          <GrilleSemaine semaine={semaine} entrees={entreesGrille} jourActuel={aujourdhui()} periode={titre} onChoisir={ouvrirEntreeGrille} />
         )}
 
         {vue === 'liste' && (
@@ -235,7 +275,7 @@ export function Agenda({ groupId }: { groupId: string }) {
                     <time dateTime={jour}>{libelleJour(jour)}</time>
                   </h3>
                   {(parJour.get(jour) ?? []).map((e) => (
-                    <LigneEvenement key={e.id} groupId={groupId} e={e} />
+                    <LigneEvenement key={e.id} groupId={groupId} e={e} onChoisir={ouvrirEvenement} />
                   ))}
                   {(disposParJour.get(jour) ?? []).map((d) => (
                     <LigneDisponibilite key={`${d.id}-${d.membership_id}`} d={d} />
@@ -252,6 +292,7 @@ export function Agenda({ groupId }: { groupId: string }) {
           </>
         )}
       </div>
+      <ApercuEvenementDialog cible={apercu} onFermer={() => setApercu(null)} />
     </section>
   );
 }

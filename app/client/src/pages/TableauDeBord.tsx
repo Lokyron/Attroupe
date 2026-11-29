@@ -152,6 +152,7 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
               onPrecedent={navigation.precedent}
               onAujourdhui={navigation.aujourdhui}
               onSuivant={navigation.suivant}
+              onRsvpChange={() => void Promise.all([tableau.rafraichir(), fenetre.recharger()])}
             />
 
             <BlocSolde soldes={soldes} />
