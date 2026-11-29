@@ -662,6 +662,7 @@ export function Compte({
   const [adresseVisible, setAdresseVisible] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [cibleId, setCibleId] = useState<string | null>(null);
+  const [ongletCompte, setOngletCompte] = useState<'profil' | 'agenda' | 'notifications'>('profil');
   const revocation = useSoumission();
 
   const charger = useCallback((): void => {
@@ -700,14 +701,53 @@ export function Compte({
   return (
     <section className="page-pile">
       <h2>{t('compte.titre')}</h2>
-      <CarteProfil moi={moi} onProfilChange={onProfilChange} />
-      <CarteSecurite />
-      <CartePhotoProfil moi={moi} onProfilChange={onProfilChange} />
-      <CarteNotificationsPush />
-      <MonAgendaPersonnel moi={moi} onProfilChange={onProfilChange} />
-      <CarteSourcesAgenda />
 
-      <section className="carte">
+      <nav className="onglets-sous-page" role="tablist" aria-label={t('compte.titre')}>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={ongletCompte === 'profil'}
+          className={`onglet-sous-page${ongletCompte === 'profil' ? ' actif' : ''}`}
+          onClick={() => setOngletCompte('profil')}
+        >
+          {t('compte.onglet_profil')}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={ongletCompte === 'agenda'}
+          className={`onglet-sous-page${ongletCompte === 'agenda' ? ' actif' : ''}`}
+          onClick={() => setOngletCompte('agenda')}
+        >
+          {t('compte.onglet_agenda')}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={ongletCompte === 'notifications'}
+          className={`onglet-sous-page${ongletCompte === 'notifications' ? ' actif' : ''}`}
+          onClick={() => setOngletCompte('notifications')}
+        >
+          {t('compte.onglet_notifications')}
+        </button>
+      </nav>
+
+      {ongletCompte === 'profil' && (
+        <>
+          <CarteProfil moi={moi} onProfilChange={onProfilChange} />
+          <CartePhotoProfil moi={moi} onProfilChange={onProfilChange} />
+          <CarteSecurite />
+        </>
+      )}
+
+      {ongletCompte === 'notifications' && <CarteNotificationsPush />}
+
+      {ongletCompte === 'agenda' && (
+        <>
+          <MonAgendaPersonnel moi={moi} onProfilChange={onProfilChange} />
+          <CarteSourcesAgenda />
+
+          <section className="carte">
         <div className="carte-entete">
           <h3>{t('flux.titre')}</h3>
           {/* Masqué tant que l'adresse du flux est affichée : « Annuler » démonterait le panneau, et l'adresse ne sera plus jamais montrée. */}
@@ -773,6 +813,8 @@ export function Compte({
           onAnnuler={() => setCibleId(null)}
         />
       </section>
+        </>
+      )}
     </section>
   );
 }

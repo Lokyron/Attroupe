@@ -3,16 +3,10 @@ import { ErreurApi, SESSION_EXPIREE } from './api/client';
 import { deconnecter, lireMoi, type Moi } from './api/groupes';
 import { lireVersion, type InfoVersion } from './api/version';
 import {
-  IconeCalendrier,
-  IconeCamera,
   IconeCloche,
   IconeDeconnexion,
   IconeGroupes,
-  IconeListe,
-  IconeMessage,
   IconePlus,
-  IconeRecu,
-  IconeSondage,
   IconeTableauDeBord,
   IconeUtilisateur,
 } from './components/Icones';
@@ -53,6 +47,7 @@ import { initialesDe } from './lib/initiales';
 
 type Route =
   | { type: 'accueil' }
+  | { type: 'groupes' }
   | { type: 'nouveau' }
   | { type: 'invitations' }
   | { type: 'notifications' }
@@ -82,6 +77,7 @@ function lireRoute(): Route {
   // lue par la page elle-même ; seul le chemin est routé ici. Un album ouvert est un SEGMENT (`…/albums/:albumId`).
   const [premier, second, troisieme, quatrieme] = separerFragment(hash).segments;
   if (premier === undefined || premier === '') return { type: 'accueil' };
+  if (premier === 'groupes') return { type: 'groupes' };
   if (premier === 'nouveau') return { type: 'nouveau' };
   if (premier === 'invitations') return { type: 'invitations' };
   if (premier === 'notifications') return { type: 'notifications' };
@@ -120,6 +116,8 @@ function titreDeRoute(route: Route): string {
   switch (route.type) {
     case 'accueil':
       return t('nav.tableau_de_bord');
+    case 'groupes':
+      return t('nav.mes_groupes');
     case 'nouveau':
       return t('nav.nouveau_groupe');
     case 'invitations':
@@ -347,9 +345,9 @@ export function App() {
   const enNotifications = route.type === 'notifications' || route.type === 'invitations';
 
   const groupeActifObj = moi.groupes.find((g) => g.group_id === groupeCourant);
-  const baseGroupe = groupeCourant !== '' ? `#/groupe/${encodeURIComponent(groupeCourant)}` : '';
   const initiales = initialesDe(moi.display_name);
   const libelleTousGroupes = t('nav.selecteur_tous', { n: String(moi.groupes.length) });
+  const couleursPastilles = ['#4338ca', '#059669', '#d97706', '#2563eb', '#7c3aed', '#e11d48'];
   const gererDeconnexion = (): void => {
     // Le jeton d'invitation est un secret porteur de droits : effacé du stockage ici, et déjà retiré de l'URL à l'arrivée.
     oublierInvitation();
@@ -377,19 +375,17 @@ export function App() {
               <img src="/icons/logo.png" alt={''} className="marque-logo" aria-hidden="true" />
               <span>{t('app.nom')}</span>
             </a>
-            <select
-              className="selecteur-groupe"
-              aria-label={t('nav.selecteur')}
-              value={groupeCourant}
-              onChange={(e) => aller(e.target.value === '' ? '#/' : `#/groupe/${encodeURIComponent(e.target.value)}`)}
+            <button
+              type="button"
+              ref={boutonCreerLateral}
+              className="bouton-creer-principal"
+              aria-haspopup="dialog"
+              aria-expanded={feuilleOuverte && origineFeuille === 'laterale'}
+              onClick={() => ouvrirFeuille('laterale')}
             >
-              <option value="">{libelleTousGroupes}</option>
-              {moi.groupes.map((g) => (
-                <option key={g.group_id} value={g.group_id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
+              <IconePlus className="nav-laterale-icone" />
+              <span>{t('nav.creer')}</span>
+            </button>
           </div>
 
           <nav className="nav-laterale" aria-label={t('nav.principale')}>
@@ -399,20 +395,8 @@ export function App() {
               aria-current={route.type === 'accueil' ? 'page' : undefined}
             >
               <IconeTableauDeBord className="nav-laterale-icone" />
-              <span>{t('nav.tableau_de_bord')}</span>
+              <span>{t('nav.accueil')}</span>
             </a>
-            {/* « Créer » remplace « Nouveau groupe » : la feuille le propose déjà, et le bandeau du bas n'a pas d'entrée séparée non plus. */}
-            <button
-              type="button"
-              ref={boutonCreerLateral}
-              className={`nav-laterale-lien${route.type === 'nouveau' ? ' actif' : ''}`}
-              aria-haspopup="dialog"
-              aria-expanded={feuilleOuverte && origineFeuille === 'laterale'}
-              onClick={() => ouvrirFeuille('laterale')}
-            >
-              <IconePlus className="nav-laterale-icone" />
-              <span>{t('nav.creer')}</span>
-            </button>
             <a
               href="#/notifications"
               className={`nav-laterale-lien${enNotifications ? ' actif' : ''}`}
@@ -432,69 +416,32 @@ export function App() {
             </a>
           </nav>
 
-          {groupeCourant !== '' && groupeActifObj !== undefined && (
-            <div className="bloc-groupe-actif">
-              <p className="bloc-groupe-actif-titre">{groupeActifObj.name}</p>
-              <nav className="nav-laterale-groupe" aria-label={t('nav.groupe')}>
-                <a
-                  href={baseGroupe}
-                  className={`nav-laterale-lien${route.type === 'groupe' ? ' actif' : ''}`}
-                  aria-current={route.type === 'groupe' ? 'page' : undefined}
-                >
-                  <IconeGroupes className="nav-laterale-icone" />
-                  <span>{t('nav.apercu')}</span>
+          <div className="bloc-groupe-actif">
+            <p className="bloc-groupe-actif-titre">{t('nav.mes_groupes')}</p>
+            <nav className="nav-laterale-groupe" aria-label={t('nav.mes_groupes')}>
+              {moi.groupes.map((g, index) => {
+                const actif = groupeCourant === g.group_id;
+                const couleur = couleursPastilles[index % couleursPastilles.length];
+                return (
+                  <a
+                    key={g.group_id}
+                    href={`#/groupe/${encodeURIComponent(g.group_id)}`}
+                    className={`nav-laterale-lien${actif ? ' actif' : ''}`}
+                    aria-current={actif ? 'page' : undefined}
+                  >
+                    <span className="groupe-pastille-nav" style={{ backgroundColor: couleur }} aria-hidden="true" />
+                    <span className="nav-groupe-nom">{g.name}</span>
+                  </a>
+                );
+              })}
+              {moi.groupes.length === 0 && (
+                <a href="#/nouveau" className="nav-laterale-lien">
+                  <IconePlus className="nav-laterale-icone" />
+                  <span>{t('nav.nouveau_groupe')}</span>
                 </a>
-                <a
-                  href={`${baseGroupe}/agenda`}
-                  className={`nav-laterale-lien${route.type === 'agenda' || route.type === 'evenement' || route.type === 'evenement-nouveau' ? ' actif' : ''}`}
-                  aria-current={route.type === 'agenda' ? 'page' : undefined}
-                >
-                  <IconeCalendrier className="nav-laterale-icone" />
-                  <span>{t('tableau.raccourci_agenda')}</span>
-                </a>
-                <a
-                  href={`${baseGroupe}/listes`}
-                  className={`nav-laterale-lien${route.type === 'listes' || route.type === 'liste' ? ' actif' : ''}`}
-                  aria-current={route.type === 'listes' ? 'page' : undefined}
-                >
-                  <IconeListe className="nav-laterale-icone" />
-                  <span>{t('tableau.raccourci_listes')}</span>
-                </a>
-                <a
-                  href={`${baseGroupe}/sondages`}
-                  className={`nav-laterale-lien${route.type === 'sondages' || route.type === 'sondage' ? ' actif' : ''}`}
-                  aria-current={route.type === 'sondages' ? 'page' : undefined}
-                >
-                  <IconeSondage className="nav-laterale-icone" />
-                  <span>{t('nav.sondages')}</span>
-                </a>
-                <a
-                  href={`${baseGroupe}/depenses`}
-                  className={`nav-laterale-lien${route.type === 'depenses' ? ' actif' : ''}`}
-                  aria-current={route.type === 'depenses' ? 'page' : undefined}
-                >
-                  <IconeRecu className="nav-laterale-icone" />
-                  <span>{t('tableau.raccourci_depenses')}</span>
-                </a>
-                <a
-                  href={`${baseGroupe}/fils`}
-                  className={`nav-laterale-lien${route.type === 'fils' || route.type === 'fil' ? ' actif' : ''}`}
-                  aria-current={route.type === 'fils' ? 'page' : undefined}
-                >
-                  <IconeMessage className="nav-laterale-icone" />
-                  <span>{t('nav.fils')}</span>
-                </a>
-                <a
-                  href={`${baseGroupe}/albums`}
-                  className={`nav-laterale-lien${route.type === 'albums' ? ' actif' : ''}`}
-                  aria-current={route.type === 'albums' ? 'page' : undefined}
-                >
-                  <IconeCamera className="nav-laterale-icone" />
-                  <span>{t('tableau.raccourci_photos')}</span>
-                </a>
-              </nav>
-            </div>
-          )}
+              )}
+            </nav>
+          </div>
         </div>
 
         <div className="barre-laterale-pied">
@@ -545,6 +492,14 @@ export function App() {
           </select>
           <div className="entete-actions-mobile">
             <a
+              href="#/notifications"
+              className="bouton-icone-entete"
+              aria-label={t('nav.notifications')}
+            >
+              <IconeCloche className="icone-bouton" />
+              {badgeNotifications > 0 && <span className="badge-alerte nav-mobile-badge">{badgeNotifications}</span>}
+            </a>
+            <a
               href="#/compte"
               className={moi.avatar_url !== null ? 'avatar-lien' : 'avatar-initiales avatar-lien'}
               aria-label={t('nav.compte')}
@@ -556,15 +511,6 @@ export function App() {
                 initiales
               )}
             </a>
-            <button
-              type="button"
-              className="bouton-deconnexion"
-              aria-label={t('nav.deconnexion')}
-              onClick={gererDeconnexion}
-            >
-              <IconeDeconnexion className="icone-bouton" />
-              <span className="libelle-mobile-cache">{t('nav.quitter_mobile')}</span>
-            </button>
           </div>
         </header>
 
@@ -588,6 +534,43 @@ export function App() {
             </div>
           )}
           {!invitationOuverte && route.type === 'accueil' && <TableauDeBord moi={moi} />}
+          {!invitationOuverte && route.type === 'groupes' && (
+            <section className="page-groupes-mobile">
+              <div className="page-entete-ligne">
+                <h2 className="page-titre-visible">{t('nav.mes_groupes')}</h2>
+                <a href="#/nouveau" className="bouton-primaire">
+                  {t('nav.nouveau_groupe')}
+                </a>
+              </div>
+              {moi.groupes.length === 0 ? (
+                <p className="discret">{t('tableau.groupes_vide')}</p>
+              ) : (
+                <div className="liste-groupes-compacte">
+                  {moi.groupes.map((g, index) => (
+                    <a
+                      key={g.group_id}
+                      href={`#/groupe/${encodeURIComponent(g.group_id)}`}
+                      className="tuile-groupe"
+                    >
+                      <div className="tuile-groupe-haut">
+                        <span className="tuile-groupe-nom">
+                          <span
+                            className="groupe-pastille-nav"
+                            style={{ backgroundColor: couleursPastilles[index % couleursPastilles.length] }}
+                            aria-hidden="true"
+                          />
+                          {g.name}
+                        </span>
+                        <span className={`pilule pilule-role-${g.role}`}>
+                          {t(g.role === 'admin' ? 'tableau.role_admin' : 'tableau.role_member')}
+                        </span>
+                      </div>
+                    </a>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
           {!invitationOuverte && route.type === 'nouveau' && (
             <NouveauGroupe
               onCree={(id) => {
@@ -672,6 +655,14 @@ export function App() {
           <IconeTableauDeBord className="nav-mobile-icone" />
           <span>{t('nav.accueil')}</span>
         </a>
+        <a
+          href="#/groupes"
+          className={`nav-mobile-lien${route.type === 'groupes' || groupeCourant !== '' ? ' actif' : ''}`}
+          aria-current={route.type === 'groupes' ? 'page' : undefined}
+        >
+          <IconeGroupes className="nav-mobile-icone" />
+          <span>{t('nav.groupes_mobile')}</span>
+        </a>
         <button
           type="button"
           ref={boutonCreer}
@@ -683,17 +674,6 @@ export function App() {
           <IconePlus className="nav-mobile-icone" />
           <span>{t('nav.creer_mobile')}</span>
         </button>
-        <a
-          href="#/notifications"
-          className={`nav-mobile-lien${enNotifications ? ' actif' : ''}`}
-          aria-current={enNotifications ? 'page' : undefined}
-        >
-          <span className="nav-mobile-icone-boite">
-            <IconeCloche className="nav-mobile-icone" />
-            {badgeNotifications > 0 && <span className="badge-alerte nav-mobile-badge">{badgeNotifications}</span>}
-          </span>
-          <span>{t('nav.notifs_mobile')}</span>
-        </a>
         <a
           href="#/compte"
           className={`nav-mobile-lien${route.type === 'compte' ? ' actif' : ''}`}

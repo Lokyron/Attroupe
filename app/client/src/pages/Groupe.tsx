@@ -26,16 +26,11 @@ import { EnteteGroupe } from '../components/EnteteGroupe';
 import { Erreur, messageDe } from '../components/Erreur';
 import { useGroupe } from '../components/FournisseurGroupe';
 import {
-  IconeCalendrier,
   IconeCamera,
   IconeCopier,
   IconeEnveloppe,
   IconeGroupes,
-  IconeListe,
-  IconeMessage,
   IconeParametres,
-  IconeRecu,
-  IconeSondage,
 } from '../components/Icones';
 import { fusionnerEtats, premiereErreur } from '../hooks/etatsLecture';
 import { useLecture } from '../hooks/useLecture';
@@ -103,6 +98,7 @@ export function Groupe({
   const [fraiches, setFraiches] = useState<DonneesGroupe | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [modeGestion, setModeGestion] = useState(false);
   const [mode, setMode] = useState<'email' | 'username'>('email');
   const [lienCopie, setLienCopie] = useState<boolean | null>(null);
   const champLien = useRef<HTMLInputElement>(null);
@@ -211,62 +207,10 @@ export function Groupe({
       await rafraichir();
     });
   const admin = groupe.mon_role === 'admin';
-  const base = `#/groupe/${encodeURIComponent(groupId)}`;
   const nbActifs = membres.filter((m) => m.status === 'active').length;
   const libelleMembres = t(nbActifs <= 1 ? 'groupe.nb_membres_singulier' : 'groupe.nb_membres_pluriel', {
     n: String(nbActifs),
   });
-
-  const modules = [
-    {
-      href: `${base}/agenda`,
-      titre: t('groupe_nav.agenda'),
-      desc: t('groupe.raccourci_agenda_desc'),
-      icone: <IconeCalendrier className="kpi-icone" />,
-      badge: 'kpi-badge-indigo',
-      visible: true,
-    },
-    {
-      href: `${base}/listes`,
-      titre: t('groupe_nav.listes'),
-      desc: t('groupe.raccourci_listes_desc'),
-      icone: <IconeListe className="kpi-icone" />,
-      badge: 'kpi-badge-emeraude',
-      visible: true,
-    },
-    {
-      href: `${base}/sondages`,
-      titre: t('groupe_nav.sondages'),
-      desc: t('groupe.raccourci_sondages_desc'),
-      icone: <IconeSondage className="kpi-icone" />,
-      badge: 'kpi-badge-ambre',
-      visible: true,
-    },
-    {
-      href: `${base}/depenses`,
-      titre: t('groupe_nav.depenses'),
-      desc: t('groupe.raccourci_depenses_desc'),
-      icone: <IconeRecu className="kpi-icone" />,
-      badge: 'kpi-badge-rose',
-      visible: true,
-    },
-    {
-      href: `${base}/fils`,
-      titre: t('groupe_nav.fils'),
-      desc: t('groupe.raccourci_fils_desc'),
-      icone: <IconeMessage className="kpi-icone" />,
-      badge: 'kpi-badge-indigo',
-      visible: true,
-    },
-    {
-      href: `${base}/albums`,
-      titre: t('groupe_nav.photos'),
-      desc: t('groupe.raccourci_photos_desc'),
-      icone: <IconeCamera className="kpi-icone" />,
-      badge: 'kpi-badge-ambre',
-      visible: groupe.fonctionnalites.photos,
-    },
-  ];
 
   return (
     <section className="page-groupe-pile">
@@ -282,19 +226,25 @@ export function Groupe({
           </>
         }
         actions={
-          <div className="actions-rapides">
-            <a href={`${base}/evenement-nouveau`} className="bouton bouton-primaire action-rapide">
-              {t('groupe.action_evenement')}
-            </a>
-            <a href={`${base}/depenses`} className="bouton action-rapide">
-              {t('groupe.action_depense')}
-            </a>
-            <a href={`${base}/listes`} className="bouton action-rapide">
-              {t('groupe.action_liste')}
-            </a>
-            <a href={`${base}/sondages`} className="bouton action-rapide">
-              {t('groupe.action_sondage')}
-            </a>
+          <div className="actions-rapides" role="tablist" aria-label={t('groupe.parametres_titre')}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!modeGestion}
+              className={`bouton action-rapide${!modeGestion ? ' bouton-primaire' : ''}`}
+              onClick={() => setModeGestion(false)}
+            >
+              {t('groupe.onglet_apercu')}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={modeGestion}
+              className={`bouton action-rapide${modeGestion ? ' bouton-primaire' : ''}`}
+              onClick={() => setModeGestion(true)}
+            >
+              {t('groupe.onglet_gerer')}
+            </button>
           </div>
         }
       />
@@ -303,28 +253,6 @@ export function Groupe({
 
       <div className="grille-bento-groupe">
         <div className="bento-colonne-gauche">
-          <div className="carte">
-            <div className="carte-entete">
-              <h3 className="widget-titre">
-                <IconeGroupes className="widget-titre-icone icone-indigo" />
-                <span>{t('groupe.modules_titre')}</span>
-              </h3>
-            </div>
-            <div className="grille-modules">
-              {modules
-                .filter((m) => m.visible)
-                .map((m) => (
-                  <a key={m.href} href={m.href} className="tuile-module">
-                    <span className={`kpi-icone-badge module-icone-badge ${m.badge}`}>{m.icone}</span>
-                    <span className="tuile-module-texte">
-                      <strong className="tuile-module-titre">{m.titre}</strong>
-                      <span className="tuile-module-desc">{m.desc}</span>
-                    </span>
-                  </a>
-                ))}
-            </div>
-          </div>
-
           <div className="carte">
             <div className="carte-entete">
               <h3 className="widget-titre">
@@ -390,7 +318,7 @@ export function Groupe({
         </div>
 
         <div className="bento-colonne-droite">
-          {admin && (
+          {modeGestion && admin && (
             <div className="carte">
               <div className="carte-entete">
                 <h3 className="widget-titre">
@@ -489,7 +417,7 @@ export function Groupe({
             </div>
           )}
 
-          {admin && (
+          {modeGestion && admin && (
             <div className="carte">
               <div className="carte-entete">
                 <h3 className="widget-titre">
@@ -593,7 +521,8 @@ export function Groupe({
             </div>
           )}
 
-          <div className="carte carte-parametres-discrets">
+          {modeGestion && (
+            <div className="carte carte-parametres-discrets">
             <div className="carte-entete">
               <h3 className="widget-titre">
                 <IconeParametres className="widget-titre-icone" />
@@ -643,13 +572,13 @@ export function Groupe({
                 <div className="grille-champs-2">
                   <label>
                     {t('groupe.champ_devise')}
-                    <input
-                      type="text"
-                      value={deviseEditee}
-                      maxLength={3}
-                      onChange={(e) => setDeviseEditee(e.target.value)}
-                      required
-                    />
+                    <select value={deviseEditee} onChange={(e) => setDeviseEditee(e.target.value)} required>
+                      {Array.from(new Set([groupe.default_currency_code, 'EUR', 'USD', 'CHF', 'GBP', 'CAD'])).map((code) => (
+                        <option key={code} value={code}>
+                          {code}
+                        </option>
+                      ))}
+                    </select>
                   </label>
                   <label>
                     {t('groupe.champ_fuseau')}
@@ -692,6 +621,7 @@ export function Groupe({
               )}
             </div>
           </div>
+          )}
         </div>
       </div>
 

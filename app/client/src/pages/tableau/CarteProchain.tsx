@@ -1,3 +1,4 @@
+import type { ReponsePresence } from '../../api/evenements';
 import { IconeCalendrier, IconeLieu } from '../../components/Icones';
 import { t } from '../../i18n';
 import { cleStatutCompact, formaterDateEnClair } from './formats';
@@ -5,8 +6,7 @@ import { lienElementCalendrier, type CouleurGroupe, type ElementCalendrier } fro
 
 /**
  * Première chose lue en ouvrant l'application : le prochain événement, en grande carte, avec l'action la plus probable.
- * Réponse attendue (événement de groupe sans réponse) : « Répondre » ; sinon « Voir l'événement ».
- * Sans événement, la carte propose de planifier (`lienCreation` : un seul groupe) ou de créer un groupe (`aucunGroupe`).
+ * Réponse directe en 1 clic pour les événements de groupe + lien « Voir l'événement ».
  */
 export function CarteProchain({
   prochain,
@@ -14,12 +14,16 @@ export function CarteProchain({
   couleurParGroupe,
   lienCreation,
   aucunGroupe,
+  envoiEnCours = false,
+  onRepondre,
 }: {
   prochain: ElementCalendrier | null;
   jourActuel: string;
   couleurParGroupe: ReadonlyMap<string, CouleurGroupe>;
   lienCreation: string | null;
   aucunGroupe: boolean;
+  envoiEnCours?: boolean;
+  onRepondre?: (groupId: string, eventId: string, statut: ReponsePresence) => void;
 }) {
   if (prochain === null) {
     return (
@@ -68,9 +72,26 @@ export function CarteProchain({
           </span>
         )}
       </div>
-      <a href={lienElementCalendrier(prochain)} className="bouton bouton-primaire prochain-action">
-        {reponseAttendue ? t('tableau.prochain_repondre') : t('tableau.prochain_voir')}
-      </a>
+      <div className="prochain-actions-ligne">
+        {prochain.sorte === 'groupe' && onRepondre !== undefined && (
+          <div className="prochain-rsvp-rapide" role="group" aria-label={t('presence.titre')}>
+            {(['yes', 'maybe', 'no'] as const).map((statut) => (
+              <button
+                key={statut}
+                type="button"
+                disabled={envoiEnCours}
+                className={`bouton-rsvp-rapide rsvp-${statut}${prochain.mon_statut === statut ? ' actif' : ''}`}
+                onClick={() => onRepondre(prochain.group_id, prochain.id, statut)}
+              >
+                {t(`presence.${statut}`)}
+              </button>
+            ))}
+          </div>
+        )}
+        <a href={lienElementCalendrier(prochain)} className="bouton bouton-primaire prochain-action">
+          {reponseAttendue ? t('tableau.prochain_repondre') : t('tableau.prochain_voir')}
+        </a>
+      </div>
     </section>
   );
 }

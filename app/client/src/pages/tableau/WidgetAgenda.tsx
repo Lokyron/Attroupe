@@ -90,18 +90,16 @@ export function WidgetAgenda({
         )}
       </div>
 
-      {vue !== 'liste' && (
-        <BarreOutilsCalendrier
-          filtre={filtre}
-          onFiltre={onFiltre}
-          vue={vue}
-          onVue={onVue}
-          libellePeriode={libellePeriode}
-          onPrecedent={onPrecedent}
-          onAujourdhui={onAujourdhui}
-          onSuivant={onSuivant}
-        />
-      )}
+      <BarreOutilsCalendrier
+        filtre={filtre}
+        onFiltre={onFiltre}
+        vue={vue}
+        onVue={onVue}
+        libellePeriode={libellePeriode}
+        onPrecedent={onPrecedent}
+        onAujourdhui={onAujourdhui}
+        onSuivant={onSuivant}
+      />
 
       <ChargementPage etat={lecture.etat} erreur={lecture.erreur} onReessayer={lecture.recharger} squelette={<SqueletteListe />}>
         {/* Une relecture de fenêtre ratée garde l'ancienne grille à l'écran : le message s'affiche à côté. */}

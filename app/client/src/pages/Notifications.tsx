@@ -27,7 +27,38 @@ function lienNotification(n: Notification): string | null {
   if (eventId !== null) return `#/groupe/${g}/evenement/${encodeURIComponent(eventId)}`;
   const threadId = typeof n.payload['thread_id'] === 'string' ? n.payload['thread_id'] : null;
   if (threadId !== null) return `#/groupe/${g}/fil/${encodeURIComponent(threadId)}`;
+  if (n.kind.startsWith('expense_') || n.kind.startsWith('settlement_')) return `#/groupe/${g}/depenses`;
+  if (n.kind.startsWith('poll_') || n.kind.startsWith('date_poll_')) return `#/groupe/${g}/sondages`;
+  if (n.kind.startsWith('list_')) return `#/groupe/${g}/listes`;
   return `#/groupe/${g}`;
+}
+
+function libelleNotification(n: Notification): string {
+  const groupe = n.group_name ?? t('notifications.groupe_inconnu');
+  const acteur = typeof n.payload['actor_name'] === 'string' ? n.payload['actor_name'] : null;
+  const titre =
+    typeof n.payload['title'] === 'string'
+      ? n.payload['title']
+      : typeof n.payload['label'] === 'string'
+        ? n.payload['label']
+        : null;
+  const actions: Readonly<Record<string, string>> = {
+    event_created: 'Nouvel événement',
+    event_updated: 'Événement modifié',
+    event_cancelled: 'Événement annulé',
+    expense_created: 'Nouvelle dépense',
+    expense_updated: 'Dépense modifiée',
+    expense_deleted: 'Dépense supprimée',
+    settlement_created: 'Remboursement déclaré',
+    settlement_confirmed: 'Remboursement confirmé',
+    message_created: 'Nouveau message',
+    poll_created: 'Nouveau sondage',
+  };
+  const action = actions[n.kind];
+  if (action === undefined) return t('notifications.ligne_sans_date', { groupe });
+  const prefixe = acteur !== null ? `${acteur} · ` : '';
+  const cible = titre !== null ? ` « ${titre} »` : '';
+  return `${prefixe}${action}${cible} (${groupe})`;
 }
 
 /**
@@ -215,7 +246,7 @@ export function Notifications({
                             role: t(detail.role === 'admin' ? 'membres.role_admin' : 'membres.role_member'),
                           })
                         : t('notifications.invitation_generique')
-                      : t('notifications.ligne_sans_date', { groupe: n.group_name ?? t('notifications.groupe_inconnu') })}
+                      : libelleNotification(n)}
                     {t('commun.separateur_tiret')}
                     <time dateTime={n.created_at}>{horodatage(n.created_at)}</time>
                     {cleStatut !== null && <span className="pilule notification-statut">{t(cleStatut)}</span>}
@@ -224,7 +255,11 @@ export function Notifications({
                     {invitationId !== null && (
                       <ReponseInvitation invitationId={invitationId} groupe={nomGroupe} onRepondu={apresReponse} onErreur={setErreur} />
                     )}
-                    {lien !== null && <a href={lien}>{t('notifications.ouvrir')}</a>}
+                    {lien !== null && (
+                      <a href={lien} onClick={() => !lue && void marquerUneLue(n.id)}>
+                        {t('notifications.ouvrir')}
+                      </a>
+                    )}
                     {!lue && (
                       <button type="button" className="bouton-compact" onClick={() => marquerUneLue(n.id)}>
                         {t('notifications.marquer_lue')}

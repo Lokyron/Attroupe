@@ -311,7 +311,7 @@ export function Liste({ groupId, listeId }: { groupId: string; listeId: string }
               className="bouton-icone-discret"
               aria-label={`${t('liste.retirer')} ${a.label}`}
               disabled={ecriture.enCours}
-              onClick={() => setArticleARetirer(a)}
+              onClick={() => void ecriture.lancer(() => retirer(a)).catch((err: unknown) => setErreur(messageDe(err)))}
             >
               <IconePoubelle className="icone-mini" />
             </button>
@@ -340,6 +340,24 @@ export function Liste({ groupId, listeId }: { groupId: string; listeId: string }
         actions={
           liste === null ? undefined : (
             <div className="barre-compacte">
+              {coches.length > 0 && (
+                <button
+                  type="button"
+                  className="bouton-compact"
+                  disabled={ecriture.enCours}
+                  onClick={() => {
+                    void ecriture
+                      .lancer(async () => {
+                        for (const a of coches) {
+                          await retirer(a);
+                        }
+                      })
+                      .catch((err: unknown) => setErreur(messageDe(err)));
+                  }}
+                >
+                  {t('liste.vider_coches')}
+                </button>
+              )}
               <button type="button" className="bouton-compact" aria-pressed={reordonner} onClick={() => setReordonner(!reordonner)}>
                 {t('liste.reordonner')}
               </button>

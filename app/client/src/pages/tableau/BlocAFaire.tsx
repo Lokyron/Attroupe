@@ -1,10 +1,19 @@
+import type { ReponsePresence } from '../../api/evenements';
 import { t } from '../../i18n';
 import { cleAccord } from '../../lib/pluriel';
 import { formaterDateEvenement } from './formats';
 import { lienElementCalendrier, type ActionsAttendues } from './selecteurs';
 
 /** Ce qui attend une réponse de l'utilisateur. Rendu `null` quand il n'y a rien : le bloc ne reste pas en place à vide. */
-export function BlocAFaire({ actions }: { actions: ActionsAttendues }) {
+export function BlocAFaire({
+  actions,
+  envoiRsvpId = null,
+  onRepondre,
+}: {
+  actions: ActionsAttendues;
+  envoiRsvpId?: string | null;
+  onRepondre?: (groupId: string, eventId: string, statut: ReponsePresence) => void;
+}) {
   if (actions.total === 0) return null;
   return (
     <section className="carte bloc-a-faire" aria-labelledby="a-faire-titre">
@@ -24,16 +33,35 @@ export function BlocAFaire({ actions }: { actions: ActionsAttendues }) {
           </li>
         )}
         {actions.reponses.map((el) => (
-          <li key={el.id}>
-            <a href={lienElementCalendrier(el)} className="ligne-a-faire">
+          <li key={el.id} className="ligne-a-faire-boite">
+            <a href={lienElementCalendrier(el)} className="ligne-a-faire-lien">
               <span className="ligne-a-faire-texte">
                 <strong>{el.title}</strong>
                 <span className="discret">
                   {`${el.group_name} · ${formaterDateEvenement(el.starts_at, el.all_day, el.time_zone)}`}
                 </span>
               </span>
-              <span className="ligne-a-faire-action">{t('tableau.a_faire_repondre')}</span>
             </a>
+            {onRepondre !== undefined && (
+              <div className="ligne-a-faire-rsvp">
+                <button
+                  type="button"
+                  disabled={envoiRsvpId === el.id}
+                  className="bouton-rsvp-rapide rsvp-yes"
+                  onClick={() => onRepondre(el.group_id, el.id, 'yes')}
+                >
+                  {t('presence.yes')}
+                </button>
+                <button
+                  type="button"
+                  disabled={envoiRsvpId === el.id}
+                  className="bouton-rsvp-rapide rsvp-no"
+                  onClick={() => onRepondre(el.group_id, el.id, 'no')}
+                >
+                  {t('presence.no')}
+                </button>
+              </div>
+            )}
           </li>
         ))}
       </ul>

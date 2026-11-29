@@ -139,8 +139,9 @@ export function PreferencesNotifications({ groupes }: { groupes: GroupeResume[] 
       .catch((err: unknown) => setErreurEcriture(messageDe(err)));
   };
 
+  const [porteeSelectionnee, setPorteeSelectionnee] = useState<string>('*');
   const preferences = ecrites ?? donnees;
-  const globale = preferences === null ? null : preferenceEffective(preferences, '*');
+  const groupeSelectionne = groupes.find((g) => g.group_id === porteeSelectionnee);
 
   return (
     <section aria-labelledby="preferences-notifications-titre" className="page-pile">
@@ -152,20 +153,29 @@ export function PreferencesNotifications({ groupes }: { groupes: GroupeResume[] 
       <p role="status" className="texte-doux">
         {confirmation}
       </p>
-      {preferences !== null && globale !== null && (
+      {preferences !== null && (
         <div className="formulaire">
-          <Reglage portee="*" titre="" effective={globale} occupe={enCours} onChange={enregistrer} onReprendre={reprendre} />
-          {groupes.map((g) => (
-            <Reglage
-              key={g.group_id}
-              portee={g.group_id}
-              titre={g.name}
-              effective={preferenceEffective(preferences, g.group_id)}
-              occupe={enCours}
-              onChange={enregistrer}
-              onReprendre={reprendre}
-            />
-          ))}
+          {groupes.length > 0 && (
+            <label>
+              <span>{t('notifications.groupe_filtre')}</span>
+              <select value={porteeSelectionnee} onChange={(e) => setPorteeSelectionnee(e.target.value)}>
+                <option value="*">{t('notifications.global_titre')}</option>
+                {groupes.map((g) => (
+                  <option key={g.group_id} value={g.group_id}>
+                    {g.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <Reglage
+            portee={groupeSelectionne !== undefined ? groupeSelectionne.group_id : '*'}
+            titre={groupeSelectionne !== undefined ? groupeSelectionne.name : ''}
+            effective={preferenceEffective(preferences, groupeSelectionne !== undefined ? groupeSelectionne.group_id : '*')}
+            occupe={enCours}
+            onChange={enregistrer}
+            onReprendre={reprendre}
+          />
         </div>
       )}
     </section>

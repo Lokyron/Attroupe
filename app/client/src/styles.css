@@ -4059,3 +4059,176 @@ a.feuille-creation-entree:hover {
 .notification-statut {
   margin-left: var(--espace-1);
 }
+
+
+/* Refonte ergonomique : bouton Créer principal, pastilles groupes, RSVP direct et onglets de sous-page */
+.bouton-creer-principal {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espace-2);
+  padding: var(--espace-2-5, 0.65rem) var(--espace-4);
+  min-height: 2.75rem;
+  border: none;
+  border-radius: var(--rayon-m);
+  background: var(--primaire);
+  color: var(--texte-inverse);
+  font-weight: 650;
+  cursor: pointer;
+  transition: background var(--duree) ease, transform var(--duree-rapide) ease;
+}
+
+.bouton-creer-principal:hover {
+  background: var(--primaire-hover);
+}
+
+.groupe-pastille-nav {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: var(--rayon-pilule);
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.nav-groupe-nom {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bouton-icone-entete {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border-radius: var(--rayon-s);
+  color: var(--texte);
+  text-decoration: none;
+}
+
+.bouton-icone-entete:hover {
+  background: var(--surface-douce);
+}
+
+.page-groupes-mobile,
+.tableau-accueil-entete {
+  display: grid;
+  gap: var(--espace-2);
+}
+
+.page-entete-ligne {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-3);
+  flex-wrap: wrap;
+}
+
+.page-titre-visible {
+  margin: 0;
+  font-size: var(--taille-titre);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.prochain-actions-ligne {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-3);
+  margin-top: var(--espace-2);
+}
+
+.prochain-rsvp-rapide,
+.ligne-a-faire-rsvp {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-1-5, 0.375rem);
+}
+
+.bouton-rsvp-rapide {
+  padding: var(--espace-1-5, 0.375rem) var(--espace-3);
+  min-height: 2.25rem;
+  border-radius: var(--rayon-s);
+  border: 1px solid var(--bordure-champ);
+  background: var(--surface);
+  color: var(--texte);
+  font-size: var(--taille-xs, 0.82rem);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--duree) ease, border-color var(--duree) ease, color var(--duree) ease;
+}
+
+.bouton-rsvp-rapide.rsvp-yes:hover,
+.bouton-rsvp-rapide.rsvp-yes.actif {
+  background: color-mix(in srgb, var(--accent-positif) 15%, transparent);
+  border-color: var(--accent-positif);
+  color: var(--accent-positif-texte);
+}
+
+.bouton-rsvp-rapide.rsvp-maybe:hover,
+.bouton-rsvp-rapide.rsvp-maybe.actif {
+  background: color-mix(in srgb, var(--accent-avertissement) 18%, transparent);
+  border-color: var(--accent-avertissement);
+  color: var(--texte);
+}
+
+.bouton-rsvp-rapide.rsvp-no:hover,
+.bouton-rsvp-rapide.rsvp-no.actif {
+  background: color-mix(in srgb, var(--accent-negatif) 15%, transparent);
+  border-color: var(--accent-negatif);
+  color: var(--accent-negatif-texte);
+}
+
+.ligne-a-faire-boite {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-2);
+  flex-wrap: wrap;
+  padding: var(--espace-2) 0;
+  border-bottom: 1px solid var(--bordure);
+}
+
+.ligne-a-faire-boite:last-child {
+  border-bottom: none;
+}
+
+.ligne-a-faire-lien {
+  text-decoration: none;
+  color: inherit;
+  flex: 1 1 12rem;
+}
+
+.onglets-sous-page {
+  display: flex;
+  gap: var(--espace-1);
+  border-bottom: 1px solid var(--bordure);
+  overflow-x: auto;
+  margin-bottom: var(--espace-2);
+}
+
+.onglet-sous-page {
+  padding: var(--espace-2) var(--espace-3);
+  min-height: 2.75rem;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--texte-doux);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.onglet-sous-page:hover {
+  color: var(--texte);
+}
+
+.onglet-sous-page.actif {
+  color: var(--primaire-texte-survol);
+  border-bottom-color: var(--primaire);
+}

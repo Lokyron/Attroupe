@@ -29,7 +29,17 @@ import { cleAccord } from '../lib/pluriel';
  * reste de la page inerte. Elle n'est montée que pendant qu'une photo est ouverte ; au démontage, le focus retourne à la
  * vignette d'origine et le défilement de la page est rendu.
  */
-function Visionneuse({ photo, onFermer }: { photo: PhotoAlbum; onFermer: () => void }) {
+function Visionneuse({
+  photo,
+  onPrecedent,
+  onSuivant,
+  onFermer,
+}: {
+  photo: PhotoAlbum;
+  onPrecedent: (() => void) | null;
+  onSuivant: (() => void) | null;
+  onFermer: () => void;
+}) {
   const dialogue = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -46,6 +56,15 @@ function Visionneuse({ photo, onFermer }: { photo: PhotoAlbum; onFermer: () => v
     };
   }, []);
 
+  useEffect(() => {
+    const surTouche = (e: KeyboardEvent): void => {
+      if (e.key === 'ArrowLeft' && onPrecedent !== null) onPrecedent();
+      else if (e.key === 'ArrowRight' && onSuivant !== null) onSuivant();
+    };
+    window.addEventListener('keydown', surTouche);
+    return () => window.removeEventListener('keydown', surTouche);
+  }, [onPrecedent, onSuivant]);
+
   return (
     <dialog
       ref={dialogue}
@@ -60,9 +79,21 @@ function Visionneuse({ photo, onFermer }: { photo: PhotoAlbum; onFermer: () => v
     >
       <div className="visionneuse-modale">
         <div className="visionneuse-barre">
-          <button type="button" onClick={onFermer}>
-            {t('photos.fermer_visionneuse')}
-          </button>
+          <div className="barre-compacte">
+            <button type="button" onClick={onFermer}>
+              {t('photos.fermer_visionneuse')}
+            </button>
+            {onPrecedent !== null && (
+              <button type="button" onClick={onPrecedent} aria-label={t('photos.precedent')}>
+                {t('agenda.fleche_precedent')}
+              </button>
+            )}
+            {onSuivant !== null && (
+              <button type="button" onClick={onSuivant} aria-label={t('photos.suivant')}>
+                {t('agenda.fleche_suivant')}
+              </button>
+            )}
+          </div>
           <a className="bouton bouton-primaire" href={photo.original_url} target="_blank" rel="noreferrer">
             {t('photos.telecharger_original')}
           </a>
@@ -476,7 +507,19 @@ export function Albums({ groupId, albumId }: { groupId: string; albumId?: string
               )}
             </div>
 
-            {photoSelectionnee !== null && <Visionneuse photo={photoSelectionnee} onFermer={() => setPhotoSelectionnee(null)} />}
+            {photoSelectionnee !== null && (() => {
+              const index = photos.findIndex((p) => p.immich_asset_id === photoSelectionnee.immich_asset_id);
+              const prec = index > 0 ? () => setPhotoSelectionnee(photos[index - 1] ?? null) : null;
+              const suiv = index >= 0 && index < photos.length - 1 ? () => setPhotoSelectionnee(photos[index + 1] ?? null) : null;
+              return (
+                <Visionneuse
+                  photo={photoSelectionnee}
+                  onPrecedent={prec}
+                  onSuivant={suiv}
+                  onFermer={() => setPhotoSelectionnee(null)}
+                />
+              );
+            })()}
           </>
         )}
       </ChargementPage>

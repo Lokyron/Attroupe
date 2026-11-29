@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { aujourdhui } from '../agenda/dates';
+import { repondre, type ReponsePresence } from '../api/evenements';
 import type { Moi } from '../api/groupes';
 import { ChargementPage, SqueletteCarte } from '../components/ChargementPage';
 import { Erreur } from '../components/Erreur';
-import { IconeCamera, IconeGroupes } from '../components/Icones';
+import { IconeCamera } from '../components/Icones';
 import { useFenetreCalendrier, useNavigationCalendrier } from '../hooks/useFenetreCalendrier';
 import { useTableauDeBord } from '../hooks/useTableauDeBord';
 import { t } from '../i18n';
@@ -35,9 +36,11 @@ import {
  * `useFenetreCalendrier` ne nourrit que « Sa semaine ».
  */
 export function TableauDeBord({ moi }: { moi: Moi }) {
+  const jourActuel = aujourdhui();
   const [filtreCalendrier, setFiltreCalendrier] = useState<FiltreCalendrier>('tous');
   const [vueCalendrier, setVueCalendrier] = useState<VueCalendrier>('liste');
-  const [jourSelectionne, setJourSelectionne] = useState<string | null>(null);
+  const [jourSelectionne, setJourSelectionne] = useState<string | null>(jourActuel);
+  const [envoiRsvpId, setEnvoiRsvpId] = useState<string | null>(null);
   const navigation = useNavigationCalendrier(vueCalendrier);
   const tableau = useTableauDeBord();
   const fenetre = useFenetreCalendrier(vueCalendrier, navigation.ancre);
@@ -45,10 +48,19 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
 
   const changerVue = (vue: VueCalendrier): void => {
     setVueCalendrier(vue);
-    if (vue !== 'liste') setJourSelectionne(null);
+    setJourSelectionne(vue === 'liste' ? jourActuel : null);
   };
 
-  const jourActuel = aujourdhui();
+  const repondreDirectement = async (groupId: string, eventId: string, status: ReponsePresence): Promise<void> => {
+    if (envoiRsvpId !== null) return;
+    setEnvoiRsvpId(eventId);
+    try {
+      await repondre(groupId, eventId, { status, guests_count: 0, comment: null });
+      await Promise.all([tableau.rafraichir(), fenetre.recharger()]);
+    } finally {
+      setEnvoiRsvpId(null);
+    }
+  };
   // Tant que la lecture n'a pas abouti (ou a échoué), les groupes de `moi` tiennent lieu de repli.
   const groupesConnus = donnees?.groupes ?? moi.groupes;
   const couleurParGroupe = useMemo(() => couleursParGroupe(groupesConnus), [groupesConnus]);
@@ -99,6 +111,15 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
         {tableau.etat === 'pret' && <Erreur message={tableau.erreur} onReessayer={tableau.rafraichir} />}
         {donnees !== null && (
           <>
+            <header className="tableau-accueil-entete">
+              <h2 className="page-titre-visible">{t('tableau.bonjour', { nom: moi.display_name })}</h2>
+              <p className="discret">
+                {aFaire.total > 0
+                  ? t('tableau.sous_titre_actions', { n: String(aFaire.total) })
+                  : t('tableau.sous_titre_ajour')}
+              </p>
+            </header>
+
             <div className="tableau-haut">
               <CarteProchain
                 prochain={prochain}
@@ -106,8 +127,14 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
                 couleurParGroupe={couleurParGroupe}
                 lienCreation={lienCreation}
                 aucunGroupe={donnees.groupes.length === 0}
+                envoiEnCours={prochain !== null && prochain.sorte === 'groupe' && envoiRsvpId === prochain.id}
+                onRepondre={(groupId, id, statut) => void repondreDirectement(groupId, id, statut)}
               />
-              <BlocAFaire actions={aFaire} />
+              <BlocAFaire
+                actions={aFaire}
+                envoiRsvpId={envoiRsvpId}
+                onRepondre={(groupId, id, statut) => void repondreDirectement(groupId, id, statut)}
+              />
             </div>
 
             <WidgetAgenda
@@ -129,18 +156,25 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
 
             <BlocSolde soldes={soldes} />
 
-            {(photos.length > 0 || donnees.groupes.length > 0) && (
+            {donnees.groupes.length > 0 && (
+              <section className="carte" aria-labelledby="groupes-tableau-titre">
+                <div className="carte-entete">
+                  <h2 id="groupes-tableau-titre" className="bloc-titre">
+                    <span>{t('tableau.groupes_titre')}</span>
+                  </h2>
+                  <a href="#/nouveau" className="bouton-secondaire">
+                    {t('nav.nouveau_groupe')}
+                  </a>
+                </div>
+                <WidgetGroupes groupes={donnees.groupes} />
+              </section>
+            )}
+
+            {photos.length > 0 && (
               <div className="tableau-replie">
-                {photos.length > 0 && (
-                  <Pli titre={t('tableau.photos_titre')} icone={<IconeCamera className="widget-titre-icone icone-rose" />}>
-                    <WidgetPhotos photos={photos} groupePhotosId={groupePhotos?.group_id ?? null} couleurParGroupe={couleurParGroupe} />
-                  </Pli>
-                )}
-                {donnees.groupes.length > 0 && (
-                  <Pli titre={t('tableau.groupes_titre')} icone={<IconeGroupes className="widget-titre-icone icone-ambre" />}>
-                    <WidgetGroupes groupes={donnees.groupes} />
-                  </Pli>
-                )}
+                <Pli titre={t('tableau.photos_titre')} icone={<IconeCamera className="widget-titre-icone icone-rose" />}>
+                  <WidgetPhotos photos={photos} groupePhotosId={groupePhotos?.group_id ?? null} couleurParGroupe={couleurParGroupe} />
+                </Pli>
               </div>
             )}
           </>

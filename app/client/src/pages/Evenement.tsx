@@ -180,6 +180,7 @@ function CorpsEvenement({ groupId, initial }: { groupId: string; initial: Donnee
       .catch((err: unknown) => setErreur(messageDe(err)));
   };
 
+  const [ongletEvenement, setOngletEvenement] = useState<'infos' | 'taches' | 'depenses' | 'discussion'>('infos');
   const annule = evenement.status === 'cancelled';
   const agenda = `#/groupe/${encodeURIComponent(groupId)}/agenda`;
   const dejaOrganisateurs = new Set(evenement.organisateurs.map((o) => o.membership_id));
@@ -252,8 +253,50 @@ function CorpsEvenement({ groupId, initial }: { groupId: string; initial: Donnee
       <Erreur message={erreur} />
       <Erreur message={erreurAlbums} />
 
-      <div className="grille-bento-groupe">
-        <div className="bento-colonne-gauche">
+      <nav className="onglets-sous-page" role="tablist" aria-label={evenement.title}>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={ongletEvenement === 'infos'}
+          className={`onglet-sous-page${ongletEvenement === 'infos' ? ' actif' : ''}`}
+          onClick={() => setOngletEvenement('infos')}
+        >
+          {t('evenement.onglet_infos')}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={ongletEvenement === 'taches'}
+          className={`onglet-sous-page${ongletEvenement === 'taches' ? ' actif' : ''}`}
+          onClick={() => setOngletEvenement('taches')}
+        >
+          {t('evenement.onglet_taches')}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={ongletEvenement === 'depenses'}
+          className={`onglet-sous-page${ongletEvenement === 'depenses' ? ' actif' : ''}`}
+          onClick={() => setOngletEvenement('depenses')}
+        >
+          {t('evenement.onglet_depenses')}
+        </button>
+        {evenement.thread_id !== null && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={ongletEvenement === 'discussion'}
+            className={`onglet-sous-page${ongletEvenement === 'discussion' ? ' actif' : ''}`}
+            onClick={() => setOngletEvenement('discussion')}
+          >
+            {t('evenement.onglet_discussion')}
+          </button>
+        )}
+      </nav>
+
+      {ongletEvenement === 'infos' && (
+        <div className="grille-bento-groupe">
+          <div className="bento-colonne-gauche">
           {(evenement.location_name !== null ||
             evenement.location_address !== null ||
             evenement.arrival_note !== null ||
@@ -421,83 +464,88 @@ function CorpsEvenement({ groupId, initial }: { groupId: string; initial: Donnee
               </div>
             )}
           </div>
-
-          <div className="carte">
-            <TachesEvenement groupId={groupId} evenementId={evenement.id} titreEvenement={evenement.title} membres={membres} />
           </div>
 
-          <SectionDepenses
-            groupId={groupId}
-            evenementId={evenement.id}
-            peutCloturer={evenement.peut_modifier}
-            membresFournis={membres}
-          />
-
-          <div className="carte">
-            <div className="carte-entete">
-              <h3>{t('organisateurs.titre')}</h3>
-            </div>
-            <p className="discret">{t('organisateurs.auteur', { nom: evenement.auteur.display_name })}</p>
-            {evenement.organisateurs.length === 0 ? (
-              <p className="discret">{t('organisateurs.aucun')}</p>
-            ) : (
-              <ul className="liste-elements">
-                {evenement.organisateurs.map((o) => (
-                  <li key={o.membership_id} className="ligne ligne-compacte">
-                    <span>{o.display_name}</span>
-                    {evenement.peut_modifier && (
-                      <button
-                        type="button"
-                        className="bouton-compact bouton-danger-discret"
-                        onClick={() => setARetirer({ id: o.membership_id, nom: o.display_name })}
-                      >
-                        {t('organisateurs.retirer')}
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {evenement.peut_modifier && candidats.length > 0 && (
-              <div className="barre liste-compacte-haut">
-                <select aria-label={t('organisateurs.choisir')} value={aAjouter} onChange={(e) => setAAjouter(e.target.value)}>
-                  <option value="">{t('organisateurs.choisir')}</option>
-                  {candidats.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.display_name}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  disabled={aAjouter === '' || action.enCours}
-                  onClick={() => {
-                    action
-                      .lancer(() => agir(() => ajouterOrganisateur(groupId, evenement.id, aAjouter)).then(() => setAAjouter('')))
-                      .catch((err: unknown) => setErreur(messageDe(err)));
-                  }}
-                >
-                  {t('organisateurs.ajouter')}
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {evenement.thread_id !== null && (
           <div className="bento-colonne-droite">
             <div className="carte">
               <div className="carte-entete">
-                <h3 className="widget-titre">
-                  <IconeMessage className="widget-titre-icone icone-indigo" />
-                  <span>{t('evenement.discussion')}</span>
-                </h3>
+                <h3>{t('organisateurs.titre')}</h3>
               </div>
-              <FilDiscussion key={`${groupId}/${evenement.thread_id}`} groupId={groupId} filId={evenement.thread_id} />
+              <p className="discret">{t('organisateurs.auteur', { nom: evenement.auteur.display_name })}</p>
+              {evenement.organisateurs.length === 0 ? (
+                <p className="discret">{t('organisateurs.aucun')}</p>
+              ) : (
+                <ul className="liste-elements">
+                  {evenement.organisateurs.map((o) => (
+                    <li key={o.membership_id} className="ligne ligne-compacte">
+                      <span>{o.display_name}</span>
+                      {evenement.peut_modifier && (
+                        <button
+                          type="button"
+                          className="bouton-compact bouton-danger-discret"
+                          onClick={() => setARetirer({ id: o.membership_id, nom: o.display_name })}
+                        >
+                          {t('organisateurs.retirer')}
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {evenement.peut_modifier && candidats.length > 0 && (
+                <div className="barre liste-compacte-haut">
+                  <select aria-label={t('organisateurs.choisir')} value={aAjouter} onChange={(e) => setAAjouter(e.target.value)}>
+                    <option value="">{t('organisateurs.choisir')}</option>
+                    {candidats.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.display_name}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={aAjouter === '' || action.enCours}
+                    onClick={() => {
+                      action
+                        .lancer(() => agir(() => ajouterOrganisateur(groupId, evenement.id, aAjouter)).then(() => setAAjouter('')))
+                        .catch((err: unknown) => setErreur(messageDe(err)));
+                    }}
+                  >
+                    {t('organisateurs.ajouter')}
+                  </button>
+                </div>
+              )}
             </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
+
+      {ongletEvenement === 'taches' && (
+        <div className="carte">
+          <TachesEvenement groupId={groupId} evenementId={evenement.id} titreEvenement={evenement.title} membres={membres} />
+        </div>
+      )}
+
+      {ongletEvenement === 'depenses' && (
+        <SectionDepenses
+          groupId={groupId}
+          evenementId={evenement.id}
+          peutCloturer={evenement.peut_modifier}
+          membresFournis={membres}
+        />
+      )}
+
+      {ongletEvenement === 'discussion' && evenement.thread_id !== null && (
+        <div className="carte">
+          <div className="carte-entete">
+            <h3 className="widget-titre">
+              <IconeMessage className="widget-titre-icone icone-indigo" />
+              <span>{t('evenement.discussion')}</span>
+            </h3>
+          </div>
+          <FilDiscussion key={`${groupId}/${evenement.thread_id}`} groupId={groupId} filId={evenement.thread_id} />
+        </div>
+      )}
 
       <DialogueConfirmation
         ouvert={annulationOuverte}

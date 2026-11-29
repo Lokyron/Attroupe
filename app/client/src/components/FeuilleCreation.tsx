@@ -52,7 +52,7 @@ export function FeuilleCreation({
     const el = dialogue.current;
     if (el === null) return;
     if (ouvert && !el.open) {
-      setChoix(groupes.some((g) => g.group_id === groupeInitial) ? groupeInitial : '');
+      setChoix(groupes.some((g) => g.group_id === groupeInitial) ? groupeInitial : (groupes[0]?.group_id ?? ''));
       el.showModal();
       el.querySelector<HTMLElement>('select, a[href], button:not([aria-disabled="true"])')?.focus();
     } else if (!ouvert && el.open) {
