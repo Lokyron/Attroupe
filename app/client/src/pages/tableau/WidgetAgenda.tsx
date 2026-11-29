@@ -62,7 +62,7 @@ export function WidgetAgenda({
   onPrecedent: () => void;
   onAujourdhui: () => void;
   onSuivant: () => void;
-  onRsvpChange?: () => void;
+  onRsvpChange?: (() => void) | undefined;
 }) {
   const [apercu, setApercu] = useState<ApercuCible | null>(null);
 

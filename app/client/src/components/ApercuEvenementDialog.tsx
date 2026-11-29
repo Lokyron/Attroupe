@@ -45,7 +45,7 @@ export function ApercuEvenementDialog({
 }: {
   cible: ApercuCible | null;
   onFermer: () => void;
-  onRsvpChange?: () => void;
+  onRsvpChange?: (() => void) | undefined;
 }) {
   const dialogue = useRef<HTMLDialogElement>(null);
   const idTitre = useId();
