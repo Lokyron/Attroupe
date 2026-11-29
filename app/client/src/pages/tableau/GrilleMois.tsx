@@ -14,6 +14,7 @@ export function GrilleMois({
   jourActuel,
   libellePeriode,
   onChoisir,
+  onCreerJour,
 }: {
   ancre: string;
   parJour: ReadonlyMap<string, readonly ElementCalendrier[]>;
@@ -21,6 +22,7 @@ export function GrilleMois({
   jourActuel: string;
   libellePeriode: string;
   onChoisir?: ((el: ElementCalendrier) => void) | undefined;
+  onCreerJour?: ((jour: string) => void) | undefined;
 }) {
   const lignes = grilleMois(ancre);
   return (
@@ -38,8 +40,16 @@ export function GrilleMois({
             <div
               key={jour}
               role="cell"
-              className={`grille-jour${jour.slice(0, 7) === ancre.slice(0, 7) ? '' : ' hors-mois'}${jour === jourActuel ? ' aujourdhui' : ''}`}
+              className={`grille-jour${onCreerJour !== undefined ? ' grille-jour-creatable' : ''}${jour.slice(0, 7) === ancre.slice(0, 7) ? '' : ' hors-mois'}${jour === jourActuel ? ' aujourdhui' : ''}`}
               aria-current={jour === jourActuel ? 'date' : undefined}
+              onClick={
+                onCreerJour === undefined
+                  ? undefined
+                  : (e) => {
+                      if (e.target instanceof Element && e.target.closest('a') !== null) return;
+                      onCreerJour(jour);
+                    }
+              }
             >
               <span className="numero">{Number(jour.slice(8))}</span>
               {(() => {

@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { joursDeSemaine } from '../../agenda/dates';
+import type { GroupeResume } from '../../api/groupes';
 import { libelleJour, libelleMois } from '../../agenda/format';
 import type { EntreeGrille } from '../../agenda/grille-semaine';
 import { ApercuEvenementDialog, type ApercuCible } from '../../components/ApercuEvenementDialog';
@@ -34,6 +35,7 @@ import {
 export function WidgetAgenda({
   elements,
   lecture,
+  groupes,
   couleurParGroupe,
   jourActuel,
   ancre,
@@ -50,6 +52,7 @@ export function WidgetAgenda({
 }: {
   elements: readonly ElementCalendrier[];
   lecture: { etat: EtatLecture; erreur: string | null; recharger: () => void; enCours: boolean };
+  groupes?: readonly GroupeResume[] | undefined;
   couleurParGroupe: ReadonlyMap<string, CouleurGroupe>;
   jourActuel: string;
   ancre: string;
@@ -65,6 +68,36 @@ export function WidgetAgenda({
   onRsvpChange?: (() => void) | undefined;
 }) {
   const [apercu, setApercu] = useState<ApercuCible | null>(null);
+  const [creneauEnAttente, setCreneauEnAttente] = useState<{ debut: string; fin?: string; journee?: boolean } | null>(null);
+  const dialogGroupeRef = useRef<HTMLDialogElement>(null);
+  const titreChoixGroupeId = useId();
+
+  useEffect(() => {
+    const dialog = dialogGroupeRef.current;
+    if (dialog === null) return;
+    if (creneauEnAttente !== null && !dialog.open) dialog.showModal();
+    if (creneauEnAttente === null && dialog.open) dialog.close();
+  }, [creneauEnAttente]);
+
+  const lienCreation = (groupId: string, creneau: { debut: string; fin?: string; journee?: boolean }): string => {
+    const params = new URLSearchParams({ debut: creneau.debut });
+    if (creneau.fin !== undefined) params.set('fin', creneau.fin);
+    if (creneau.journee === true) params.set('journee', '1');
+    return `#/groupe/${encodeURIComponent(groupId)}/evenement-nouveau?${params.toString()}`;
+  };
+
+  const ouvrirCreation =
+    groupes === undefined || groupes.length === 0
+      ? undefined
+      : (debut: string, fin?: string, journee?: boolean): void => {
+          const creneau = { debut, ...(fin !== undefined ? { fin } : {}), ...(journee === true ? { journee: true } : {}) };
+          if (groupes.length === 1) {
+            const seul = groupes[0];
+            if (seul !== undefined) window.location.hash = lienCreation(seul.group_id, creneau);
+            return;
+          }
+          setCreneauEnAttente(creneau);
+        };
 
   const ouvrirElement = (el: ElementCalendrier): void => {
     const horaire = formaterDateEvenement(el.starts_at, el.all_day, el.time_zone);
@@ -162,6 +195,7 @@ export function WidgetAgenda({
             jourActuel={jourActuel}
             libellePeriode={libellePeriode}
             onChoisir={ouvrirElement}
+            onCreerJour={ouvrirCreation === undefined ? undefined : (jour) => ouvrirCreation(jour, jour, true)}
           />
         )}
         {vue === 'semaine' && (
@@ -171,11 +205,49 @@ export function WidgetAgenda({
             jourActuel={jourActuel}
             periode={libellePeriode}
             onChoisir={ouvrirEntreeGrille}
+            onCreerCreneau={ouvrirCreation === undefined ? undefined : (debut, fin) => ouvrirCreation(debut, fin)}
           />
         )}
       </ChargementPage>
 
       <ApercuEvenementDialog cible={apercu} onFermer={() => setApercu(null)} onRsvpChange={onRsvpChange} />
+
+      <dialog
+        ref={dialogGroupeRef}
+        className="dialogue-confirmation"
+        aria-labelledby={titreChoixGroupeId}
+        onCancel={(e) => {
+          e.preventDefault();
+          setCreneauEnAttente(null);
+        }}
+        onClick={(e) => {
+          if (e.target === dialogGroupeRef.current) setCreneauEnAttente(null);
+        }}
+      >
+        {creneauEnAttente !== null && groupes !== undefined && (
+          <div className="dialogue-corps">
+            <h3 id={titreChoixGroupeId}>{t('creation.groupe_pour')}</h3>
+            <ul className="liste-elements">
+              {groupes.map((g) => (
+                <li key={g.group_id}>
+                  <a
+                    className="bouton"
+                    href={lienCreation(g.group_id, creneauEnAttente)}
+                    onClick={() => setCreneauEnAttente(null)}
+                  >
+                    {g.name}
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <div className="barre-compacte">
+              <button type="button" className="bouton-secondaire" onClick={() => setCreneauEnAttente(null)}>
+                {t('creation.fermer')}
+              </button>
+            </div>
+          </div>
+        )}
+      </dialog>
 
       {vue !== 'mois' && (
         <div className="widget-agenda-liens">

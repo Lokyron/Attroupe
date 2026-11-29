@@ -172,6 +172,7 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
             <WidgetAgenda
               elements={elementsAgenda}
               lecture={fenetre}
+              groupes={moi.groupes}
               couleurParGroupe={couleurParGroupe}
               jourActuel={jourActuel}
               ancre={navigation.ancre}
