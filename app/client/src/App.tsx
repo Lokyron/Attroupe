@@ -583,7 +583,9 @@ export function App() {
           {!invitationOuverte && route.type === 'notifications' && (
             <Notifications groupes={moi.groupes} onChange={rafraichirNotifications} onInvitationRepondue={recharger} />
           )}
-          {!invitationOuverte && route.type === 'compte' && <Compte moi={moi} groupes={moi.groupes} onProfilChange={recharger} />}
+          {!invitationOuverte && route.type === 'compte' && (
+            <Compte moi={moi} groupes={moi.groupes} onProfilChange={recharger} onDeconnexion={gererDeconnexion} />
+          )}
           {!invitationOuverte && route.type === 'agenda-perso' && (
             <EvenementPersonnel key={route.creneauId} creneauId={route.creneauId} />
           )}

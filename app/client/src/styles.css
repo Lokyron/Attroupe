@@ -1010,6 +1010,20 @@ button[type='submit']:where(:not(:disabled)):hover {
   }
 }
 
+.page-compte-entete {
+  margin-bottom: 0;
+}
+
+.page-compte-entete h2 {
+  margin: 0;
+}
+
+@media (min-width: 1024px) {
+  .bouton-deconnexion-compte {
+    display: none;
+  }
+}
+
 button.lien {
   min-height: 44px;
   display: inline-flex;

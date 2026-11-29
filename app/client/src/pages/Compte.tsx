@@ -28,6 +28,7 @@ import { Erreur, messageDe } from '../components/Erreur';
 import { useSoumission } from '../hooks/useSoumission';
 import { t } from '../i18n';
 import { ChampsPeriode } from '../components/ChampsPeriode';
+import { IconeDeconnexion } from '../components/Icones';
 import { initialesDe } from '../lib/initiales';
 
 const LOCALE = 'fr-FR';
@@ -651,10 +652,12 @@ export function Compte({
   moi,
   groupes,
   onProfilChange,
+  onDeconnexion,
 }: {
   moi: Moi;
   groupes: GroupeResume[];
   onProfilChange?: (() => void) | undefined;
+  onDeconnexion?: (() => void) | undefined;
 }) {
   const [abonnements, setAbonnements] = useState<Abonnement[] | null>(null);
   const [etat, setEtat] = useState<EtatChargement>('chargement');
@@ -700,7 +703,15 @@ export function Compte({
 
   return (
     <section className="page-pile">
-      <h2>{t('compte.titre')}</h2>
+      <div className="carte-entete page-compte-entete">
+        <h2>{t('compte.titre')}</h2>
+        {onDeconnexion !== undefined && (
+          <button type="button" className="bouton-deconnexion bouton-deconnexion-compte" onClick={onDeconnexion}>
+            <IconeDeconnexion />
+            <span>{t('nav.deconnexion')}</span>
+          </button>
+        )}
+      </div>
 
       <nav className="onglets-sous-page" role="tablist" aria-label={t('compte.titre')}>
         <button
