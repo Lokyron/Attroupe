@@ -5240,6 +5240,14 @@ dialog.apercu-evenement-dialog::backdrop {
   color: var(--texte-doux);
 }
 
+.banniere-installation-bouton {
+  width: 100%;
+}
+
+.banniere-installation-bouton + .banniere-installation-liste {
+  margin-top: var(--espace-3);
+}
+
 .banniere-installation-liste {
   margin: 0;
   padding-left: var(--espace-4);

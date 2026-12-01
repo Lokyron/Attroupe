@@ -1153,6 +1153,8 @@
   "landing.cta_texte": "Rejoignez votre groupe existant ou créez le premier en quelques secondes.",
   "installation.titre": "Installer l’application",
   "installation.intro": "Pas encore sur les stores, mais déjà installable sur votre téléphone :",
+  "installation.intro_direct": "Installez l’application directement sur votre écran d’accueil.",
+  "installation.bouton_installer": "Installer l’application",
   "installation.ios": "iOS (Safari) : appuyez sur Partager puis « Sur l’écran d’accueil ».",
   "installation.android": "Android (Chrome) : ouvrez le menu ⋮ puis « Ajouter à l’écran d’accueil ».",
   "installation.fermer": "Fermer le message d’installation"

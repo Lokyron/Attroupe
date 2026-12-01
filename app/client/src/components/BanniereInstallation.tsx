@@ -1,10 +1,36 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { t } from '../i18n';
-import { CLE_BANNIERE_INSTALLATION, doitAfficherBanniereInstallation } from '../lib/banniere-installation';
+import {
+  abonnerEvenementInstallation,
+  CLE_BANNIERE_INSTALLATION,
+  declencherInstallation,
+  detecterPlateforme,
+  doitAfficherBanniereInstallation,
+  obtenirEvenementInstallation,
+  reinitialiserEvenementInstallation,
+  type EvenementInstallation,
+} from '../lib/banniere-installation';
 
-/** Superposition fermable expliquant comment installer l'application sur iOS et Android. */
+/** Superposition fermable expliquant ou déclenchant l'installation de l'application sur iOS et Android. */
 export function BanniereInstallation() {
   const [visible, setVisible] = useState<boolean>(() => doitAfficherBanniereInstallation());
+  const [plateforme] = useState(() => detecterPlateforme());
+  const [evenementInstallation, setEvenementInstallation] = useState<EvenementInstallation | null>(
+    () => obtenirEvenementInstallation(),
+  );
+  const [enCoursInstallation, setEnCoursInstallation] = useState<boolean>(false);
+
+  useEffect(() => {
+    const desabonner = abonnerEvenementInstallation(setEvenementInstallation);
+    const surAppInstallee = (): void => {
+      setVisible(false);
+    };
+    window.addEventListener('appinstalled', surAppInstallee);
+    return () => {
+      desabonner();
+      window.removeEventListener('appinstalled', surAppInstallee);
+    };
+  }, []);
 
   if (!visible) return null;
 
@@ -16,6 +42,27 @@ export function BanniereInstallation() {
     }
     setVisible(false);
   };
+
+  const installer = async (): Promise<void> => {
+    if (!evenementInstallation || enCoursInstallation) return;
+    setEnCoursInstallation(true);
+    try {
+      const choix = await declencherInstallation(evenementInstallation);
+      reinitialiserEvenementInstallation();
+      if (choix === 'accepted') {
+        setVisible(false);
+      }
+    } catch {
+      reinitialiserEvenementInstallation();
+    } finally {
+      setEnCoursInstallation(false);
+    }
+  };
+
+  const installationDirecte = evenementInstallation !== null;
+  const afficherIos = plateforme === 'ios' || plateforme === 'autre';
+  const afficherAndroidManuel =
+    plateforme === 'autre' || (plateforme === 'android' && !installationDirecte);
 
   return (
     <aside className="banniere-installation" aria-label={t('installation.titre')}>
@@ -36,11 +83,25 @@ export function BanniereInstallation() {
           </svg>
         </button>
       </div>
-      <p className="banniere-installation-intro">{t('installation.intro')}</p>
-      <ul className="banniere-installation-liste">
-        <li>{t('installation.ios')}</li>
-        <li>{t('installation.android')}</li>
-      </ul>
+      <p className="banniere-installation-intro">
+        {installationDirecte ? t('installation.intro_direct') : t('installation.intro')}
+      </p>
+      {installationDirecte && (
+        <button
+          type="button"
+          className="bouton-primaire banniere-installation-bouton"
+          disabled={enCoursInstallation}
+          onClick={() => void installer()}
+        >
+          {t('installation.bouton_installer')}
+        </button>
+      )}
+      {(afficherIos || afficherAndroidManuel) && (
+        <ul className="banniere-installation-liste">
+          {afficherIos && <li>{t('installation.ios')}</li>}
+          {afficherAndroidManuel && <li>{t('installation.android')}</li>}
+        </ul>
+      )}
     </aside>
   );
 }
