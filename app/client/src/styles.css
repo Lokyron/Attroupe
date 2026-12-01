@@ -173,6 +173,8 @@
   --duree: 0.15s;
   --duree-moyenne: 0.2s;
   --duree-lente: 0.25s;
+  --duree-transition-page: 320ms;
+  --courbe-transition: cubic-bezier(0.16, 1, 0.3, 1);
 
   /* ===== Flous (verre dépoli) ===== */
   --flou-s: 3px;
@@ -5068,4 +5070,73 @@ dialog.apercu-evenement-dialog::backdrop {
 .landing-cta-final h2,
 .landing-cta-final p {
   margin: 0;
+}
+
+/* ---------- Transitions de navigation (cascade des cartes, 320 ms) ---------- */
+@keyframes attroupeEntreePage {
+  from {
+    opacity: 0;
+    transform: translateY(var(--espace-3)) scale(0.985);
+    filter: blur(var(--flou-s));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes attroupeEntreeCarte {
+  from {
+    opacity: 0;
+    transform: translateY(var(--espace-4)) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.transition-page {
+  animation: attroupeEntreePage var(--duree-transition-page) var(--courbe-transition) both;
+}
+
+.transition-page > .carte,
+.transition-page > section,
+.transition-page > article,
+.transition-page .grille-cartes > *,
+.transition-page .liste-groupes-compacte > * {
+  animation: attroupeEntreeCarte var(--duree-transition-page) var(--courbe-transition) both;
+}
+
+.transition-page > .carte:nth-child(2),
+.transition-page > section:nth-child(2),
+.transition-page .grille-cartes > *:nth-child(2),
+.transition-page .liste-groupes-compacte > *:nth-child(2) {
+  animation-delay: 50ms;
+}
+
+.transition-page > .carte:nth-child(3),
+.transition-page > section:nth-child(3),
+.transition-page .grille-cartes > *:nth-child(3),
+.transition-page .liste-groupes-compacte > *:nth-child(3) {
+  animation-delay: 100ms;
+}
+
+.transition-page > .carte:nth-child(n + 4),
+.transition-page > section:nth-child(n + 4),
+.transition-page .grille-cartes > *:nth-child(n + 4),
+.transition-page .liste-groupes-compacte > *:nth-child(n + 4) {
+  animation-delay: 150ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .transition-page,
+  .transition-page > .carte,
+  .transition-page > section,
+  .transition-page > article,
+  .transition-page .grille-cartes > *,
+  .transition-page .liste-groupes-compacte > * {
+    animation: none !important;
+  }
 }

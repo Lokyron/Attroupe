@@ -293,6 +293,13 @@ export function App() {
     lireVersion().then(setInfoVersion).catch((erreur: unknown) => console.error(erreur));
   }, []);
 
+  useEffect(() => {
+    if (etat.type === 'connecte' && (route.type === 'connexion' || route.type === 'inscription')) {
+      history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/`);
+      setRoute({ type: 'accueil' });
+    }
+  }, [etat.type, route.type]);
+
   const oublierInvitation = useCallback((): void => {
     effacerInvitationEnAttente();
     setJetonInvitation(null);
@@ -346,13 +353,17 @@ export function App() {
           />
         )}
         {afficherFormulaireConnexion ? (
-          <Connexion
-            onConnecte={recharger}
-            modeInitial={route.type === 'inscription' ? 'inscription' : 'connexion'}
-            afficherRetourAccueil={!invitationOuverte}
-          />
+          <div key={route.type} className="transition-page">
+            <Connexion
+              onConnecte={recharger}
+              modeInitial={route.type === 'inscription' ? 'inscription' : 'connexion'}
+              afficherRetourAccueil={!invitationOuverte}
+            />
+          </div>
         ) : (
-          <Landing />
+          <div key="landing" className="transition-page">
+            <Landing />
+          </div>
         )}
       </>
     );
@@ -549,7 +560,14 @@ export function App() {
           </div>
         </header>
 
-        <div className="accueil">
+        <div
+          key={
+            route.type === 'connexion' || route.type === 'inscription'
+              ? 'accueil'
+              : `${route.type}:${groupeCourant}`
+          }
+          className="accueil transition-page"
+        >
           {avis !== null && <p role="status" className="message-avertissement">{avis}</p>}
           {invitationOuverte && (
             <InvitationLien
@@ -568,7 +586,10 @@ export function App() {
               </button>
             </div>
           )}
-          {!invitationOuverte && route.type === 'accueil' && <TableauDeBord moi={moi} />}
+          {!invitationOuverte &&
+            (route.type === 'accueil' || route.type === 'connexion' || route.type === 'inscription') && (
+              <TableauDeBord moi={moi} />
+            )}
           {!invitationOuverte && route.type === 'groupes' && (
             <section className="page-groupes-mobile">
               <div className="page-entete-ligne">
