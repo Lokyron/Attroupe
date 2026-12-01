@@ -1,13 +1,25 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { connecter, demanderReinitialisation, inscrire } from '../api/groupes';
 import { Erreur, messageDe } from '../components/Erreur';
+import { PiedDePage } from '../components/PiedDePage';
 import { t } from '../i18n';
 
 type Mode = 'connexion' | 'inscription' | 'oubli';
 
+interface PropsConnexion {
+  onConnecte: () => void;
+  modeInitial?: 'connexion' | 'inscription';
+  afficherRetourAccueil?: boolean;
+}
+
 /** Écran minimal de connexion / inscription / mot de passe oublié. `onConnecte` est appelé une fois la session ouverte. */
-export function Connexion({ onConnecte }: { onConnecte: () => void }) {
-  const [mode, setMode] = useState<Mode>('connexion');
+export function Connexion({ onConnecte, modeInitial = 'connexion', afficherRetourAccueil = true }: PropsConnexion) {
+  const [mode, setMode] = useState<Mode>(modeInitial);
+  useEffect(() => {
+    setMode(modeInitial);
+    setErreur(null);
+    setInfo(null);
+  }, [modeInitial]);
   const [email, setEmail] = useState('');
   const [nom, setNom] = useState('');
   const [motDePasse, setMotDePasse] = useState('');
@@ -106,7 +118,15 @@ export function Connexion({ onConnecte }: { onConnecte: () => void }) {
         <button type="button" className="lien" onClick={() => changerMode(mode === 'connexion' ? 'inscription' : 'connexion')}>
           {mode === 'inscription' ? t('connexion.vers_connexion') : mode === 'oubli' ? t('oubli.retour') : t('connexion.vers_inscription')}
         </button>
+        {afficherRetourAccueil && (
+          <a href="#/" className="lien connexion-retour-accueil">
+            {t('landing.retour_accueil')}
+          </a>
+        )}
       </section>
+      <div className="connexion-pied">
+        <PiedDePage />
+      </div>
     </main>
   );
 }

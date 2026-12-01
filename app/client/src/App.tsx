@@ -13,6 +13,7 @@ import {
 import { Erreur, messageDe } from './components/Erreur';
 import { FeuilleCreation } from './components/FeuilleCreation';
 import { FournisseurGroupe } from './components/FournisseurGroupe';
+import { PiedDePage } from './components/PiedDePage';
 import { t } from './i18n';
 import {
   effacerInvitationEnAttente,
@@ -22,6 +23,8 @@ import {
 import { pageDuLien } from './lien';
 import { Compte } from './pages/Compte';
 import { Connexion } from './pages/Connexion';
+import { Landing } from './pages/Landing';
+import { MentionsLegales } from './pages/MentionsLegales';
 import { Agenda } from './pages/Agenda';
 import { Albums } from './pages/Albums';
 import { Depenses } from './pages/Depenses';
@@ -54,6 +57,10 @@ type Route =
   | { type: 'compte' }
   | { type: 'agenda-perso'; creneauId: string }
   | { type: 'exploitation' }
+  | { type: 'connexion' }
+  | { type: 'inscription' }
+  | { type: 'mentions-legales' }
+  | { type: 'confidentialite' }
   | { type: 'groupe'; id: string }
   | { type: 'agenda'; id: string }
   | { type: 'listes'; id: string }
@@ -88,6 +95,10 @@ function lireRoute(): Route {
     return creneauId === null || !aFormeDIdentifiant(creneauId) ? { type: 'introuvable' } : { type: 'agenda-perso', creneauId };
   }
   if (premier === 'exploitation') return { type: 'exploitation' };
+  if (premier === 'connexion') return { type: 'connexion' };
+  if (premier === 'inscription') return { type: 'inscription' };
+  if (premier === 'mentions-legales') return { type: 'mentions-legales' };
+  if (premier === 'confidentialite') return { type: 'confidentialite' };
   if (premier === 'groupe' && second !== undefined && second !== '') {
     // Un `%` mal formé dans un segment n'est pas une route : `decoderSegment` rend `null` au lieu de lever.
     const id = decoderSegment(second);
@@ -130,6 +141,14 @@ function titreDeRoute(route: Route): string {
       return t('agenda_perso.page_titre');
     case 'exploitation':
       return t('exploitation.lien');
+    case 'connexion':
+      return t('connexion.titre_connexion');
+    case 'inscription':
+      return t('connexion.titre_inscription');
+    case 'mentions-legales':
+      return t('legal.mentions_titre');
+    case 'confidentialite':
+      return t('legal.confidentialite_titre');
     case 'groupe':
       return t('nav.groupe');
     case 'agenda':
@@ -306,6 +325,14 @@ export function App() {
     );
   }
   if (etat.type === 'anonyme') {
+    if (route.type === 'mentions-legales') {
+      return <MentionsLegales onglet="mentions" />;
+    }
+    if (route.type === 'confidentialite') {
+      return <MentionsLegales onglet="confidentialite" />;
+    }
+    const afficherFormulaireConnexion =
+      invitationOuverte || route.type === 'connexion' || route.type === 'inscription';
     return (
       <>
         {avis !== null && <p role="status" className="message-avertissement">{avis}</p>}
@@ -318,7 +345,15 @@ export function App() {
             onAbandon={oublierInvitation}
           />
         )}
-        <Connexion onConnecte={recharger} />
+        {afficherFormulaireConnexion ? (
+          <Connexion
+            onConnecte={recharger}
+            modeInitial={route.type === 'inscription' ? 'inscription' : 'connexion'}
+            afficherRetourAccueil={!invitationOuverte}
+          />
+        ) : (
+          <Landing />
+        )}
       </>
     );
   }
@@ -631,20 +666,7 @@ export function App() {
               )}
             </FournisseurGroupe>
           )}
-          <footer className="pied">
-            {infoVersion !== null && (
-              <span>
-                {t('exploitation.pied', {
-                  tag: infoVersion.tag,
-                  migration: infoVersion.migration ?? t('exploitation.aucune_migration'),
-                })}
-              </span>
-            )}
-            <a href="#/exploitation">{t('exploitation.lien')}</a>
-            <a href="https://github.com/Lokyron/Attroupe" target="_blank" rel="noreferrer">
-              {t('exploitation.sources')}
-            </a>
-          </footer>
+          <PiedDePage connecte infoVersion={infoVersion} />
         </div>
       </main>
 
