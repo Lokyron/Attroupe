@@ -246,7 +246,7 @@ export async function listerInvitationsEmises(groupId: string): Promise<Invitati
   });
 }
 
-export async function inviter(groupId: string, cible: { email: string } | { username: string }, roleInvite: Role): Promise<void> {
+export async function inviter(groupId: string, cible: { emails: readonly string[] } | { username: string }, roleInvite: Role): Promise<void> {
   await appeler('POST', `/api/groupes/${encodeURIComponent(groupId)}/invitations`, { ...cible, role: roleInvite });
 }
 

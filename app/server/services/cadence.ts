@@ -207,11 +207,11 @@ export const REGLES_PAR_DEFAUT: ReglesCadence = Object.freeze({
   /** Renvoi du mail de vérification : chaque demande envoie un e-mail. */
   renvoi: { compte: parFenetre(3), ip: parFenetre(10), reseau: parFenetre(30) },
   /**
-   * Émission d'une invitation (lot 3) : c'est l'outil du harcèlement. Par compte (un administrateur n'inonde pas), par cible (adresse
+   * Émission d'une invitation (lot 3) : c'est l'outil du harcèlement. Par compte (un administrateur n'inonde pas ; une unité par adresse, y compris dans un lot de 20 : d'où 30), par cible (adresse
    * OU nom d'utilisateur) ET groupe au seuil bas — la clé que martèle un tiers n'est que SON couple, elle ne rend pas la cible
    * « non invitable » ailleurs —, par cible seule à un seuil beaucoup plus large (inondation par de nombreux groupes), et par IP.
    */
-  invitation: { compte: parFenetre(10), cibleGroupe: parFenetre(3), cible: parFenetre(20), ip: parFenetre(30), reseau: parFenetre(90) },
+  invitation: { compte: parFenetre(30), cibleGroupe: parFenetre(3), cible: parFenetre(20), ip: parFenetre(30), reseau: parFenetre(90) },
   /** Création de groupe : rien n'est envoyé à un tiers, mais chaque groupe est une ligne et un administrateur de plus qui peut inviter. */
   groupe: { compte: parFenetre(10), ip: parFenetre(30), reseau: parFenetre(90) },
   /** Création d'un abonnement calendrier (lot 5) : une ligne et un jeton de plus par appel. */

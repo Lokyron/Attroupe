@@ -2,6 +2,7 @@ import type { Request, RequestHandler } from 'express';
 import type { CleCadence, NomCadence } from '../../services/cadence.js';
 import type { Contexte } from '../contexte.js';
 import { ErreurHttp } from '../erreurs.js';
+import { schemaInvitation } from '../schemas/groupes.js';
 import { authentification } from './session.js';
 
 // Limitation de débit (architecture §5), par couple (adresse e-mail visée, adresse IP) ET, plus largement, par
@@ -67,6 +68,23 @@ export function cibleDuCorps(req: Request): string | undefined {
   return nom === '' ? undefined : `username:${nom.slice(0, 64)}`;
 }
 
+/**
+ * Cibles visées par la requête : celles d'un lot `emails` VALIDE (le corps entier doit passer `schemaInvitation`, déjà normalisé et
+ * dédoublonné), sinon la cible unique de `cibleDuCorps`. Un lot ne doit jamais échapper aux clés par cible : chaque adresse y consomme son
+ * unité, comme une invitation seule. Un lot invalide (refusé en 400 plus loin) ne débite aucune clé par cible : l'administrateur qui corrige
+ * une faute de frappe ne doit pas se heurter à la cadence, ni rendre non invitables les adresses valides du lot.
+ */
+export function ciblesDuCorps(req: Request): string[] {
+  const corps: unknown = req.body;
+  if (typeof corps === 'object' && corps !== null && 'emails' in corps) {
+    const resultat = schemaInvitation.safeParse(corps);
+    if (!resultat.success || !('emails' in resultat.data)) return [];
+    return resultat.data.emails.map((e) => `email:${e}`);
+  }
+  const cible = cibleDuCorps(req);
+  return cible === undefined ? [] : [cible];
+}
+
 export function cleEmail(nom: NomCadence, email: string): string {
   return `${nom}:email:${email}`;
 }
@@ -90,9 +108,10 @@ export function cadence(contexte: Contexte, nom: NomCadence): RequestHandler {
         if (regles.email !== undefined) verifs.push({ cle: cleEmail(nom, email), regle: regles.email });
       }
     }
-    if (regles.cibleGroupe !== undefined || regles.cible !== undefined) {
-      const cible = cibleDuCorps(req);
-      if (cible !== undefined) {
+    const parCible = regles.cibleGroupe !== undefined || regles.cible !== undefined;
+    const cibles = parCible ? ciblesDuCorps(req) : [];
+    if (parCible) {
+      for (const cible of cibles) {
         const groupe = req.params['groupId'];
         // Sans groupe dans l'URL (route hors groupe), la clé couple n'a pas de sens : seule la cible seule s'applique.
         if (regles.cibleGroupe !== undefined && typeof groupe === 'string') verifs.push({ cle: `${nom}:cible-groupe:${cible}|${groupe}`, regle: regles.cibleGroupe });
@@ -101,7 +120,11 @@ export function cadence(contexte: Contexte, nom: NomCadence): RequestHandler {
     }
     if (regles.compte !== undefined) {
       const auth = authentification(req);
-      if (auth !== undefined) verifs.push({ cle: `${nom}:compte:${auth.portee.userId}`, regle: regles.compte });
+      // Une unité par cible (au moins une) : un lot de N adresses coûte N au compte, comme N invitations seules. La clé répétée est
+      // débitée à chaque occurrence par `tenter`, et le tout est refusé d'un bloc : le lot est tout ou rien vis-à-vis de la cadence.
+      // Le multiplicateur ne vaut que pour les routes à règle par cible (invitations) ; ailleurs, une seule unité.
+      const unites = parCible ? Math.max(1, cibles.length) : 1;
+      if (auth !== undefined) for (let i = 0; i < unites; i++) verifs.push({ cle: `${nom}:compte:${auth.portee.userId}`, regle: regles.compte });
     }
     const verdict = contexte.limiteur.tenter(verifs);
     if (verdict.autorise) {

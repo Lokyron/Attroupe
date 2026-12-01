@@ -104,6 +104,7 @@ export function quitter(contexte: Contexte, scope: GroupScope): void {
 
 export type CorpsInvitation =
   | { readonly email: string; readonly role: 'admin' | 'member'; readonly message: string | null }
+  | { readonly emails: readonly string[]; readonly role: 'admin' | 'member'; readonly message: string | null }
   | { readonly username: string; readonly role: 'admin' | 'member'; readonly message: string | null };
 
 /**
@@ -113,21 +114,24 @@ export type CorpsInvitation =
 export function inviter(contexte: Contexte, auth: Authentification, scope: GroupScope, corps: CorpsInvitation): void {
   const maintenant = contexte.horloge();
   const expireLe = versInstant(plus(maintenant, DUREE_INVITATION_MS));
-  if ('email' in corps) {
+  if ('email' in corps || 'emails' in corps) {
     const groupe = detailGroupe(scope);
     const invitant = lireProfil(auth.portee).display_name;
-    inviterParEmail(
-      scope,
-      {
-        email: corps.email,
-        role: corps.role,
-        message: corps.message,
-        expireLe,
-        fabriquerEmail: (invitationId) =>
-          emailInvitation({ to: corps.email, invitant, groupe: groupe.name, groupeId: scope.groupId, message: corps.message }, invitationId),
-      },
-      versInstant(maintenant),
-    );
+    // Une transaction par adresse (dans inviterParEmail) : une adresse déjà invitée n'annule pas les autres.
+    for (const email of 'emails' in corps ? corps.emails : [corps.email]) {
+      inviterParEmail(
+        scope,
+        {
+          email,
+          role: corps.role,
+          message: corps.message,
+          expireLe,
+          fabriquerEmail: (invitationId) =>
+            emailInvitation({ to: email, invitant, groupe: groupe.name, groupeId: scope.groupId, message: corps.message }, invitationId),
+        },
+        versInstant(maintenant),
+      );
+    }
     return;
   }
   inviterParNomUtilisateur(scope, { username: corps.username, role: corps.role, message: corps.message, expireLe }, versInstant(maintenant));

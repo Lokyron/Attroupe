@@ -36,6 +36,7 @@ import { fusionnerEtats, premiereErreur } from '../hooks/etatsLecture';
 import { useLecture } from '../hooks/useLecture';
 import { useSoumission } from '../hooks/useSoumission';
 import { t, type CleTexte } from '../i18n';
+import { ADRESSES_MAX, adressesDeSaisie, premiereAdresseInvalide } from '../lib/adresses-saisies';
 import { initialesDe } from '../lib/initiales';
 
 /** La cible affichée d'une invitation émise (courriel ou nom d'utilisateur), vide si le serveur n'en donne aucune. */
@@ -172,12 +173,31 @@ export function Groupe({
     }
   };
 
+  // Adresses reconnues dans la saisie (le nombre affiché vient d'ici, jamais du serveur).
+  const adresses = adressesDeSaisie(cible);
+
+  // Contrôles côté client avant l'envoi ; le serveur refuse de toute façon le lot entier.
+  const refusDeSaisie = (liste: readonly string[]): string | null => {
+    if (liste.length === 0) return t('invitations_emises.aucune_adresse');
+    if (liste.length > ADRESSES_MAX) return t('invitations_emises.trop_adresses', { max: String(ADRESSES_MAX) });
+    const invalide = premiereAdresseInvalide(liste);
+    return invalide === undefined ? null : t('invitations_emises.adresse_invalide', { adresse: invalide });
+  };
+
   const soumettreInvitation = (e: FormEvent): void => {
     e.preventDefault();
+    if (mode === 'email') {
+      const refus = refusDeSaisie(adresses);
+      if (refus !== null) {
+        setInfo(null);
+        setErreur(refus);
+        return;
+      }
+    }
     agir(
       invitation,
       async () => {
-        await inviter(groupId, mode === 'email' ? { email: cible } : { username: cible }, 'member');
+        await inviter(groupId, mode === 'email' ? { emails: adresses } : { username: cible }, 'member');
         await rafraichir();
       },
       () => {
@@ -336,20 +356,35 @@ export function Groupe({
                   </button>
                 </div>
                 <div className="ligne-ajout-compact">
-                  <input
-                    type={mode === 'email' ? 'email' : 'text'}
-                    value={cible}
-                    onChange={(e) => setCible(e.target.value)}
-                    aria-label={t(mode === 'email' ? 'invitations_emises.cible_email' : 'invitations_emises.cible_nom')}
-                    placeholder={t(
-                      mode === 'email' ? 'invitations_emises.cible_email' : 'invitations_emises.cible_nom',
-                    )}
-                    required
-                  />
+                  {mode === 'email' ? (
+                    <textarea
+                      value={cible}
+                      onChange={(e) => setCible(e.target.value)}
+                      aria-label={t('invitations_emises.cible_emails')}
+                      placeholder={t('invitations_emises.cible_emails')}
+                      rows={3}
+                      required
+                    />
+                  ) : (
+                    <input
+                      type="text"
+                      value={cible}
+                      onChange={(e) => setCible(e.target.value)}
+                      aria-label={t('invitations_emises.cible_nom')}
+                      placeholder={t('invitations_emises.cible_nom')}
+                      required
+                    />
+                  )}
                   <button type="submit" disabled={invitation.enCours}>
                     {invitation.enCours ? t('commun.envoi') : t('invitations_emises.inviter')}
                   </button>
                 </div>
+                {mode === 'email' && (
+                  <p className="texte-doux">
+                    {t('invitations_emises.aide_emails', { max: String(ADRESSES_MAX) })}{' '}
+                    {adresses.length > 0 && t('invitations_emises.adresses_reconnues', { nombre: String(adresses.length) })}
+                  </p>
+                )}
               </form>
               {serviceEmail === 'non_configure' && (
                 <>

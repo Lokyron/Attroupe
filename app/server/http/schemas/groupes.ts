@@ -22,9 +22,15 @@ export const schemaChangementRole = z.strictObject({ role: z.enum(['admin', 'mem
 const role = z.enum(['admin', 'member']).default('member');
 const mot = z.string().trim().min(1).max(500).nullable().default(null);
 
-/** Invitation : par e-mail OU par nom d'utilisateur exact, jamais les deux, jamais une recherche. */
+/** Invitation : par e-mail, par lot d'e-mails OU par nom d'utilisateur exact, jamais les deux, jamais une recherche. */
 export const schemaInvitation = z.union([
   z.strictObject({ email: schemaInscription.shape.email, role, message: mot }),
+  // Lot d'adresses : 1 à 20, tout ou rien (une adresse invalide refuse le lot). Les doublons, une fois normalisés, sont réduits à une occurrence.
+  z.strictObject({
+    emails: z.array(schemaInscription.shape.email).min(1).max(20).transform((liste) => [...new Set(liste)]),
+    role,
+    message: mot,
+  }),
   z.strictObject({ username: schemaInscription.shape.username, role, message: mot }),
 ]);
 

@@ -334,7 +334,7 @@ Lot 3 (groupes, membres, invitations). Tout ce qui est sous `/api/groupes/:group
 | PATCH | `/api/groupes/:groupId/membres/:membreId` | `{role}` *(admin)*. 409 `groupe.dernier_admin`, `membre.inactif`. |
 | DELETE | `/api/groupes/:groupId/membres/:membreId` | Retire *(admin)* : `status = 'removed'`, historique conservé. 409 `membre.retrait_de_soi`. |
 | POST | `/api/groupes/:groupId/depart` | Partir (`left`). 409 `groupe.dernier_admin`. |
-| GET / POST | `/api/groupes/:groupId/invitations` | Lister ; inviter `{email}` **ou** `{username}` exact, `role?`, `message?` *(admin)*. POST : 202 identique dans tous les cas, cadence 10/compte, 3 par (cible, groupe), 20 par cible. |
+| GET / POST | `/api/groupes/:groupId/invitations` | Lister ; inviter `{email}`, `{emails}` (**lot de 1 à 20 adresses**, [`ADR-0018`](docs/decisions/ADR-0018-invitation-par-lot.md)) **ou** `{username}` exact, `role?`, `message?` *(admin)*. POST : 202 identique dans tous les cas, **sans détail par adresse** — un retour par adresse serait un annuaire. Lot tout ou rien : une adresse invalide ou plus de 20 entrées donne 400 et rien n'est envoyé ; les doublons normalisés sont réduits à une occurrence. Cadence **30/compte** (une unité **par adresse** du lot), 3 par (cible, groupe), 20 par cible : un lot n'échappe pas aux seuils par personne visée, et un corps invalide ne débite aucune clé par cible. |
 | DELETE | `/api/groupes/:groupId/invitations/:invitationId` | Révoquer *(admin)* ; 409 `invitation.non_en_attente`. |
 
 Lot 4 (agenda du groupe). Même préfixe, donc même règle : 404 `groupe.introuvable` pour un groupe étranger.
@@ -456,7 +456,10 @@ ce module était dupliqué, et c'est par là qu'une SSRF est revenue (voir
 Cadence (en mémoire, 15 min, report exponentiel au-delà), clés par **couple (e-mail, IP)**, par e-mail
 seul (large), par IP (/64 en IPv6) et par réseau /48 IPv6 : connexion 10 / 100 / 30 / 90 ; inscription
 5 / 30 / 10 / 30 ; mot de passe oublié 5 / 30 / 20 / 60 ; jeton 30 / 90 par IP / réseau ; changement de
-mot de passe 5 par compte ; renvoi de vérification 3 par compte. Un tiers ne bloque donc pas le
+mot de passe 5 par compte ; renvoi de vérification 3 par compte ; **invitation 30 par compte, 3 par
+(cible, groupe), 20 par cible, 30 par IP, 90 par réseau** — une invitation en lot consomme une unité par
+adresse sur les trois premières clés, de sorte que vingt adresses coûtent vingt unités et non une
+(`ciblesDuCorps`, `app/server/http/middleware/cadence.ts`). Un tiers ne bloque donc pas le
 propriétaire depuis une autre IP. Une requête refusée en 429 ne crée aucune clé, une clé bloquée n'est
 jamais évincée, un 503 ne débite rien. Réponse 429 + `Retry-After`. Les liens des e-mails portent le jeton dans le **fragment**
 (`/verification-email#jeton=…`, `/reinitialisation#jeton=…`, `/invitation#jeton=…`), que le navigateur n'envoie
