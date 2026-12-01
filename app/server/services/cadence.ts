@@ -197,7 +197,7 @@ export const REGLES_PAR_DEFAUT: ReglesCadence = Object.freeze({
   // Connexion : 10 mots de passe essayés par couple (e-mail, IP) ; ~100 toutes IP confondues sur un même compte.
   // Par IP : plus large, pour qu'un foyer ou une salle derrière une même adresse ne se bloque pas mutuellement.
   connexion: { couple: parFenetre(10), email: parFenetre(100), ip: parFenetre(30), reseau: parFenetre(90) },
-  inscription: { couple: parFenetre(5), email: parFenetre(30), ip: parFenetre(10), reseau: parFenetre(30) },
+  inscription: { couple: parFenetre(8), email: parFenetre(30), ip: parFenetre(20), reseau: parFenetre(60) },
   // Chaque demande acceptée envoie un e-mail à un tiers : on est plus strict qu'à la connexion.
   oubli: { couple: parFenetre(5), email: parFenetre(30), ip: parFenetre(20), reseau: parFenetre(60) },
   /** Consommation d'un jeton (vérification, réinitialisation) : le jeton ne se devine pas, l'IP suffit. */

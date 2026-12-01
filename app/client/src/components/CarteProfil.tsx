@@ -115,9 +115,12 @@ export function CarteProfil({ moi, onProfilChange }: { moi: Moi; onProfilChange?
           autoComplete="name"
           disabled={enregistrement.enCours}
           aria-invalid={erreurNom}
-          {...(erreurNom ? { 'aria-describedby': idErreurNom } : {})}
+          aria-describedby={erreurNom ? `${idNom}-aide ${idErreurNom}` : `${idNom}-aide`}
           onChange={(e) => setNom(e.target.value)}
         />
+        <p id={`${idNom}-aide`} className="texte-doux">
+          {t('profil.aide_nom')}
+        </p>
         {erreurNom && (
           <p id={idErreurNom} className="erreur-champ">
             {t('profil.nom_vide')}

@@ -296,6 +296,25 @@ describe('cadence sur les routes', () => {
     expect(apres).toEqual([202, 202, 202, 202, 429, 429]);
   });
 
+  it('une erreur de validation 400 (pseudo avec émoji, etc.) est remboursée et n’épuise pas la cadence', async () => {
+    const c = d.client('192.0.2.62');
+    for (let i = 0; i < 6; i++) {
+      const r = await c.post('/api/auth/inscription', {
+        email: 'lucas@exemple.test',
+        username: 'lucas🚀',
+        password: MOT_DE_PASSE,
+      });
+      expect(r.statut).toBe(400);
+    }
+    const valide = await c.post('/api/auth/inscription', {
+      email: 'lucas@exemple.test',
+      username: 'lucas_ok',
+      display_name: 'Lucas 🚀',
+      password: MOT_DE_PASSE,
+    });
+    expect(valide.statut).toBe(202);
+  });
+
   it('le 429 ne passe pas par le hachage : un attaquant bloqué ne coûte plus de CPU', async () => {
     const c = d.client('192.0.2.70');
     for (let i = 0; i < 3; i++) await c.post('/api/auth/connexion', { email: 'alice@exemple.test', password: 'mauvais-essai-0' });

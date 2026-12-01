@@ -151,8 +151,17 @@ export async function connecter(email: string, password: string): Promise<void> 
   await appeler('POST', '/api/auth/connexion', { email, password });
 }
 
-export async function inscrire(email: string, username: string, password: string): Promise<void> {
-  await appeler('POST', '/api/auth/inscription', { email, username, password });
+export async function inscrire(email: string, username: string, password: string, displayName?: string): Promise<void> {
+  const nomAffiche = displayName?.trim();
+  const corps: { email: string; username: string; password: string; display_name?: string } = {
+    email,
+    username,
+    password,
+  };
+  if (nomAffiche !== undefined && nomAffiche !== '') {
+    corps.display_name = nomAffiche;
+  }
+  await appeler('POST', '/api/auth/inscription', corps);
 }
 
 /** Confirme l'adresse e-mail avec le jeton reçu par lien. Le jeton part dans le CORPS, jamais dans l'URL. */
