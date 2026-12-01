@@ -102,8 +102,95 @@ automatique du conteneur applicatif, règles réappliquées, état `healthy`).
 Pour lever la restriction le temps d'un essai direct depuis le réseau local :
 `iptables -D DOCKER-USER -p tcp --dport 3000 -j DROP` dans le CT 113 (elle revient au prochain démarrage).
 
-> Le **112 (production) n'est pas déployé** : il attend le nom de domaine définitif et la bascule du
-> lot 12.
+**Déployé sur le 112 le 2026-12-01**, à l'identique du 113 : `/opt/attroupe/` avec le
+`docker-compose.yml` du dépôt et un `.env` en `chmod 600` dont les **trois secrets ont été générés sur
+le serveur** (`openssl rand -base64 32`, un par usage, différents de ceux de la bêta) et n'en sont jamais
+sortis. `ATTROUPE_TAG=latest`, `ATTROUPE_BASE_URL=https://www.attroupe.fr` (voir le piège `www` plus bas),
+`ATTROUPE_BIND=0.0.0.0`,
+`ATTROUPE_REGISTRATION=open`, `ATTROUPE_IMMICH_ALLOW_PRIVATE=true`. La **clé Brevo est celle du 113**
+(même compte), recopiée de conteneur à conteneur sans passer par un poste de travail ; le journal de
+démarrage ne dit plus `email.non_configure`. Le script `/usr/local/sbin/attroupe-pare-feu.sh` et
+l'unité `attroupe-pare-feu.service` sont posés et activés, à l'identique du 113.
+
+Vérifié par exécution : `/api/sante` à 200 dans le conteneur et **depuis le CT 100**, refusé depuis le
+nœud PVE et depuis le CT 113, et **tout survit à un `pct reboot`** (conteneur `healthy`, règles
+réappliquées, 200 depuis le CT 100, refus ailleurs).
+
+**La production est en service depuis le 2026-12-01, sur `https://www.attroupe.fr`.** `attroupe.fr`
+et `www.attroupe.fr` pointent sur l'accès domestique `82.66.179.222`.
+
+**Un seul nom sert l'application, l'autre redirige** — c'est une obligation, pas une préférence : le
+contrôle anti-CSRF n'admet qu'une seule origine (voir le piège `www` plus bas). La règle vaut pour les
+deux canaux :
+
+| Canal | Nom canonique (servi) | Nom redirigé en 301 |
+|---|---|---|
+| Production | `www.attroupe.fr` → `10.1.20.112:3000` | `attroupe.fr` |
+| Pré-production | `beta.attroupe.fr` → `10.1.20.113:3000` | `www.beta.attroupe.fr` |
+
+Les hôtes 73 (production) et 71 (bêta) ne gardent donc que leur nom canonique dans *Domain Names*, et
+chaque nom redirigé est servi par un **Redirection Host** de NPM : destination le nom canonique, code
+**301**, *Preserve Path* actif, *Force SSL* actif, sur le **certificat joker déjà en place** (`npm-99`,
+`*.attroupe.fr` + `attroupe.fr`) — aucun nouveau certificat à demander, le joker couvre aussi l'apex.
+
+Vérifié de bout en bout le 2026-12-01 : certificat valide pour l'apex comme pour `www`, `http` → `https`
+en 301, `/api/sante` à 200 en HTTPS, interface servie, et le journal d'accès de l'hôte 73 porte
+`Sent-to 10.1.20.112` — le trafic de production va bien au 112, pas au 113.
+
+> Différence avec la bêta, à connaître : l'hôte 73 **ajoute HSTS** (`max-age=63072000; preload`), ce
+> que l'hôte 71 ne fait pas. Tant que le domaine n'est pas soumis à la liste de préchargement, c'est
+> réversible ; une fois soumis, il ne l'est plus.
+
+> Le résolveur DNS du LAN (`10.1.20.101`) peut encore servir l'ancienne adresse OVH le temps que son
+> cache expire (TTL d'origine 3600 s) : depuis l'intérieur du réseau, le domaine peut donc paraître
+> injoignable alors qu'il répond depuis l'extérieur. Vider le cache du résolveur, ou attendre.
+
+**Les 4 comptes de la bêta ont été recopiés en production le 2026-12-01**, et eux seuls : la table
+`users` et rien d'autre (0 groupe, 0 adhésion, 0 session, 0 événement personnel, 0 agenda externe).
+Procédé : `VACUUM INTO` de sauvegarde côté production, `VACUUM INTO` d'instantané côté bêta (sans
+arrêter l'instance), `ATTACH` de l'instantané puis `INSERT … SELECT` sur une liste de colonnes
+explicite, instantané détruit ensuite. La sauvegarde d'avant l'opération est
+`data/sauvegardes/avant-bascule-comptes-20261201T180251Z.sqlite`.
+
+**Pourquoi les mots de passe survivent à un changement de secrets** : le hachage est du scrypt de
+`node:crypto` (`app/server/services/mot-de-passe.ts`), au format `scrypt$N$r$p$sel$empreinte`. Les
+paramètres et le sel sont dans la chaîne stockée et **aucun secret d'environnement n'entre dans le
+calcul** — ni poivre, ni HMAC. Vérifié par exécution : une empreinte produite par `hacher` dans le
+conteneur de la bêta est acceptée par `verifier` dans celui de la production, et un mauvais mot de
+passe y est refusé.
+
+> Ce qui ne se transfère pas et doit être refait côté utilisateur : se reconnecter (les sessions sont
+> signées par `ATTROUPE_SESSION_SECRET`, propre à l'instance), réactiver les notifications push (la clé
+> VAPID de `push_config` est propre à l'instance), réimporter les agendas externes (leurs URL sont
+> chiffrées avec l'`ATTROUPE_ENCRYPTION_KEY` de la bêta) et réabonner les flux iCal (le domaine change).
+
+> **Aucun des 4 comptes n'est administrateur d'instance** (`is_instance_admin = 0` partout), et le code
+> n'écrit jamais cette colonne : elle se pose à la main en base si le besoin apparaît.
+
+> **Piège `www`, à connaître.** Le contrôle anti-CSRF n'admet **qu'une seule origine**, celle
+> d'`ATTROUPE_BASE_URL` (`app/server/http/middleware/csrf.ts:21`). Un visiteur arrivé sur
+> `https://www.attroupe.fr` voit donc l'interface (les GET passent) mais **toute écriture est refusée en
+> 403 `csrf.origine_refusee`**, connexion comprise. Constaté le 2026-12-01 : six tentatives de connexion
+> en 403 depuis `www`, aucune n'atteignant la vérification du mot de passe. Le refus survient **avant** la
+> limitation de cadence (ordre des intergiciels, `app/server/http/routes/auth.ts:12`), donc il
+> n'incrémente aucun compteur et ne verrouille personne.
+>
+> **Choix fait le 2026-12-01** : `ATTROUPE_BASE_URL` est passée à `https://www.attroupe.fr`, parce que
+> c'est le nom réellement utilisé. Cela **déplace le piège sans le supprimer** : c'est désormais l'apex
+> `https://attroupe.fr` qui affiche l'interface mais refuse toute écriture en 403. Vérifié par exécution :
+> `POST /api/auth/connexion` répond 401 depuis `www` (le portail est franchi) et 403 depuis l'apex.
+>
+> **Constaté aussi depuis l'iPhone le 2026-12-01**, sur le nom nu : mêmes 403 en 0 ou 1 ms, tandis
+> qu'une connexion depuis `www` passait en 123 ms (le coût du scrypt) au même moment.
+>
+> D'où la règle d'hébergement ci-dessus : **un seul nom servi par canal, l'autre en 301**. Les
+> redirections sont des *Redirection Hosts* de NPM, et les noms redirigés doivent être retirés des
+> *Domain Names* de l'hôte correspondant, sans quoi NPM refuse le doublon de `server_name`.
+>
+> Attention en appliquant : pour la bêta, le nom à retirer est `www.beta.attroupe.fr`, **pas** le nom nu
+> `beta.attroupe.fr`, qui est son nom canonique.
+>
+> Les liens des e-mails et les URL de flux iCal portent cette valeur : ils pointent donc sur `www`.
 
 **`https://beta.attroupe.fr` est en service depuis le 2026-11-16.** Certificat Let's Encrypt
 `*.attroupe.fr` + `attroupe.fr`, obtenu par **défi DNS avec le greffon OVH** (`dns_ovh_endpoint = ovh-eu`,
@@ -152,7 +239,9 @@ docker compose pull && docker compose up -d
 sans eux. Ils doivent être en base64 canonique, réellement aléatoires (au moins 16 octets
 distincts), différents entre eux et sans mot d'exemple (`remplacer`, `exemple`, `secret`…) :
 `openssl rand -base64 32`, trois fois. `ATTROUPE_BASE_URL` est une origine seule
-(`https://attroupe.fr`, sans chemin), en `https` obligatoirement en production.
+(`https://www.attroupe.fr`, sans chemin), en `https` obligatoirement en production. C'est elle qui fixe
+la **seule origine acceptée** par le contrôle anti-CSRF : tout autre nom pointant sur l'instance doit
+être une redirection, pas un second service.
 
 Déjà connues : envoi d'e-mails par **Brevo** (compte personnel dédié), et par groupe une URL
 d'instance **Immich** avec sa clé d'API.

@@ -3,6 +3,47 @@
 > Un bloc par jalon. Le plus récent en haut. On y note ce qui est **fait et vérifié**,
 > pas ce qui est prévu (le prévu vit dans le dossier de conception).
 
+## 2026-12-01 — La production tourne sur le 112, la bêta remise à jour
+
+**Les deux canaux de l'ADR-0005 sont en service.** Rien n'a changé dans le code : cette entrée ne
+décrit que l'hébergement.
+
+- **Le 113 était en retard d'une image.** Il tournait l'image bêta du commit `a5a3b17` alors que le tag
+  `beta` désignait déjà `42f297b`. `docker compose up -d` l'a remis à jour : digest
+  `sha256:91d65dc8…`, `healthy`, `/api/sante` à 200 en local et sur `https://beta.attroupe.fr`.
+- **Le 112 est déployé en production**, à l'identique du 113 : `ATTROUPE_TAG=latest`,
+  `ATTROUPE_BASE_URL` (d'abord le nom nu, puis `https://www.attroupe.fr`, voir plus bas), trois secrets
+  neufs générés sur le serveur, clé Brevo reprise
+  du 113, pare-feu `DOCKER-USER` et unité systemd posés. Digest `sha256:18773b7b…`, c'est-à-dire le tag
+  `latest`, construit depuis `main` au commit `42f297b`.
+- **Éprouvé par exécution** : 200 dans le conteneur et depuis le CT 100, refusé depuis le nœud PVE et
+  depuis le CT 113, et tout survit à un `pct reboot`.
+- **`https://attroupe.fr` répond.** L'enregistrement A d'`attroupe.fr` et `www.attroupe.fr` est
+  basculé sur `82.66.179.222`, et NPM sert l'hôte 73 (→ `10.1.20.112:3000`, *Force SSL*) sur le
+  certificat joker déjà en place : aucun certificat demandé. Éprouvé depuis l'extérieur — 301 en HTTP,
+  200 sur `/api/sante` en HTTPS pour les deux noms, et `Sent-to 10.1.20.112` dans le journal du proxy.
+  Le résolveur du LAN (`10.1.20.101`) gardait encore l'ancienne adresse OVH en cache, ce qui fait
+  paraître le nom injoignable depuis l'intérieur : c'est du cache, pas une panne.
+- **Les 4 comptes de la bêta sont passés en production**, eux seuls : `users` et rien d'autre, par
+  `ATTACH` de l'instantané de la bêta puis `INSERT … SELECT` à colonnes nommées, après sauvegarde de la
+  base de production. Empreinte des lignes identique de part et d'autre. Les mots de passe survivent
+  parce que le scrypt d'`app/server/services/mot-de-passe.ts` porte sel et paramètres dans la chaîne
+  stockée, sans secret d'environnement — **prouvé par exécution**, une empreinte produite sur la bêta
+  étant acceptée sur la production et un mauvais mot de passe refusé. Restent à refaire côté
+  utilisateur : reconnexion, notifications push, agendas externes, flux iCal.
+- **`ATTROUPE_BASE_URL` est passée à `https://www.attroupe.fr`.** Le contrôle anti-CSRF n'admet qu'une
+  seule origine (`app/server/http/middleware/csrf.ts:21`), celle de cette variable : depuis l'autre nom,
+  l'interface s'affiche mais toute écriture tombe en 403 `csrf.origine_refusee`, connexion comprise.
+  C'est ce qui a fait échouer la première tentative de connexion, faite sur `www`. Le piège est déplacé,
+  pas supprimé : il reste à faire rediriger l'apex vers `www` en 301 dans NPM. Vérifié par exécution,
+  401 depuis `www` et 403 depuis l'apex.
+- **Au passage, sur les étiquettes d'image** : `latest` n'est pas « la dernière image publiée », c'est
+  la dernière image construite **depuis `main`** — `image.yml` ne l'écrit que si
+  `GITHUB_REF_NAME = main`. Et comme `main` et `beta` sont au même commit, la seconde publication a
+  **écrasé `sha-42f297b`**, qui désigne désormais le build de `main` ; le build bêta du même commit
+  n'est plus joignable que par `beta` et `0.1.0-beta`. Pour un retour arrière fiable, noter le digest,
+  pas l'étiquette courte.
+
 ## 2026-11-21 — Interface utilisable au téléphone, et visibilité de l'agenda personnel réglée une fois
 
 **Ce chantier change l'usage quotidien, pas la structure des données** (une seule migration, `0009`).
