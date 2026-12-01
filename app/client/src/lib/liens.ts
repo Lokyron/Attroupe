@@ -13,9 +13,9 @@ export const lienAlbums = (groupId: string): string =>
 export const lienAlbum = (groupId: string, albumId: string): string =>
   `${lienAlbums(groupId)}/${encodeURIComponent(albumId)}`;
 
-/** Recherche de l'adresse sur OpenStreetMap : service générique, sans compte ni clé. L'adresse est encodée. */
+/** Recherche de l'adresse sur Google Maps : URL universelle sans clé. L'adresse est encodée. */
 export const lienCarte = (adresse: string): string =>
-  `https://www.openstreetmap.org/search?query=${encodeURIComponent(adresse)}`;
+  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(adresse)}`;
 
 export const lienSondage = (groupId: string, sondageId: string): string =>
   `#/groupe/${encodeURIComponent(groupId)}/sondage/${encodeURIComponent(sondageId)}`;

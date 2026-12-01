@@ -55,9 +55,9 @@ describe('liens', () => {
   });
 
   it('encode l’adresse envoyée à la carte, y compris ce qui casserait la requête', () => {
-    expect(lienCarte('12 rue de la Paix, Paris')).toBe('https://www.openstreetmap.org/search?query=12%20rue%20de%20la%20Paix%2C%20Paris');
+    expect(lienCarte('12 rue de la Paix, Paris')).toBe('https://www.google.com/maps/search/?api=1&query=12%20rue%20de%20la%20Paix%2C%20Paris');
     const piege = lienCarte('x&y=1#frag');
-    expect(piege).toBe('https://www.openstreetmap.org/search?query=x%26y%3D1%23frag');
+    expect(piege).toBe('https://www.google.com/maps/search/?api=1&query=x%26y%3D1%23frag');
     expect(new URL(piege).searchParams.get('query')).toBe('x&y=1#frag');
   });
 });
