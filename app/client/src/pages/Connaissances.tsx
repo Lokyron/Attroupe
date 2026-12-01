@@ -529,7 +529,7 @@ export function Connaissances() {
           <div className="connaissances-detail-entete">
             <strong>{selectionne.nom}</strong>
             <button type="button" className="bouton bouton-compact" onClick={() => setSelectionne(null)}>
-              {t('commun.fermer')}
+              {t('connaissances.fermer')}
             </button>
           </div>
           {!selectionne.estMoi && (
