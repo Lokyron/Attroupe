@@ -128,9 +128,9 @@ export function cadence(contexte: Contexte, nom: NomCadence): RequestHandler {
     }
     const verdict = contexte.limiteur.tenter(verifs);
     if (verdict.autorise) {
-      // 503 : file de hachage pleine ; 400 : erreur de forme (aucun hachage ni e-mail envoyé) — l'utilisateur qui corrige sa saisie n'est pas bloqué.
+      // 503 : file de hachage pleine ; 400 sur l'inscription : erreur de forme (aucun hachage ni e-mail envoyé) — l'utilisateur qui corrige sa saisie n'est pas bloqué.
       res.once('finish', () => {
-        if (res.statusCode === 503 || res.statusCode === 400) verdict.rembourser();
+        if (res.statusCode === 503 || (nom === 'inscription' && res.statusCode === 400)) verdict.rembourser();
       });
       next();
       return;
