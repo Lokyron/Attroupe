@@ -4379,8 +4379,14 @@ dialog.apercu-evenement-dialog::backdrop {
   gap: var(--espace-6);
 }
 
+.connexion-carte .lien {
+  display: inline-block;
+  margin-right: var(--espace-4);
+}
+
 .connexion-retour-accueil {
-  margin-top: var(--espace-1);
+  display: inline-block;
+  margin-top: var(--espace-2);
 }
 
 .connexion-pied {
@@ -4594,9 +4600,23 @@ dialog.apercu-evenement-dialog::backdrop {
   font-size: var(--taille-base);
 }
 
-@media (max-width: 28rem) {
+@media (max-width: 30rem) {
+  .landing-entete-interne {
+    gap: var(--espace-2);
+  }
+  .landing-marque {
+    font-size: var(--taille-base);
+    gap: var(--espace-1);
+  }
+  .landing-logo {
+    width: 1.85rem;
+    height: 1.85rem;
+  }
+  .landing-actions {
+    gap: var(--espace-1);
+  }
   .landing-actions .landing-btn {
-    padding: var(--espace-2) var(--espace-3);
+    padding: var(--espace-1) var(--espace-3);
     font-size: var(--taille-xs);
   }
 }
