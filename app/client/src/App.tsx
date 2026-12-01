@@ -11,6 +11,7 @@ import {
   IconeUtilisateur,
 } from './components/Icones';
 import { Erreur, messageDe } from './components/Erreur';
+import { BanniereInstallation } from './components/BanniereInstallation';
 import { FeuilleCreation } from './components/FeuilleCreation';
 import { FournisseurGroupe } from './components/FournisseurGroupe';
 import { PiedDePage } from './components/PiedDePage';
@@ -365,6 +366,7 @@ export function App() {
             <Landing />
           </div>
         )}
+        <BanniereInstallation />
       </>
     );
   }
@@ -735,6 +737,7 @@ export function App() {
         boutonsOuvrants={boutonsOuvrants}
         onFermer={() => setFeuilleOuverte(false)}
       />
+      <BanniereInstallation />
     </div>
   );
 }

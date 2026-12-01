@@ -1144,5 +1144,10 @@
   "landing.confiance_2": "Aucun annuaire public : personne ne peut vous trouver sans connaître votre e-mail ou pseudo exact.",
   "landing.confiance_3": "Zéro intermédiaire financier : pas de cagnotte bloquée ni de frais sur vos remboursements.",
   "landing.cta_titre": "On se retrouve quand ?",
-  "landing.cta_texte": "Rejoignez votre groupe existant ou créez le premier en quelques secondes."
+  "landing.cta_texte": "Rejoignez votre groupe existant ou créez le premier en quelques secondes.",
+  "installation.titre": "Installer l’application",
+  "installation.intro": "Pas encore sur les stores, mais déjà installable sur votre téléphone :",
+  "installation.ios": "iOS (Safari) : appuyez sur Partager puis « Sur l’écran d’accueil ».",
+  "installation.android": "Android (Chrome) : ouvrez le menu ⋮ puis « Ajouter à l’écran d’accueil ».",
+  "installation.fermer": "Fermer le message d’installation"
 }

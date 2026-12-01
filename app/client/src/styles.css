@@ -5140,3 +5140,118 @@ dialog.apercu-evenement-dialog::backdrop {
     animation: none !important;
   }
 }
+
+/* ===== Superposition d'installation sur l'écran d'accueil ===== */
+.banniere-installation {
+  position: fixed;
+  right: var(--espace-4);
+  bottom: var(--espace-4);
+  left: var(--espace-4);
+  z-index: var(--z-modale);
+  padding: var(--espace-4);
+  border-radius: var(--rayon-l);
+  background: var(--verre-fond-fort);
+  border: 1px solid var(--verre-bordure);
+  box-shadow: var(--ombre-modale);
+  backdrop-filter: blur(var(--flou-l));
+  -webkit-backdrop-filter: blur(var(--flou-l));
+  color: var(--texte);
+  animation: attroupeEntreeCarte var(--duree-transition-page) var(--courbe-transition) both;
+}
+
+.coque-app .banniere-installation {
+  bottom: calc(var(--espace-12) + var(--espace-6));
+}
+
+@media (min-width: 640px) {
+  .banniere-installation {
+    left: auto;
+    right: var(--espace-6);
+    bottom: var(--espace-6);
+    width: calc(var(--espace-12) * 8 + var(--espace-8));
+    max-width: calc(100vw - var(--espace-12));
+  }
+}
+
+@media (min-width: 1024px) {
+  .coque-app .banniere-installation {
+    bottom: var(--espace-6);
+  }
+}
+
+.banniere-installation-entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-3);
+  margin-bottom: var(--espace-2);
+}
+
+.banniere-installation-marque {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-2);
+  min-width: 0;
+}
+
+.banniere-installation-logo {
+  width: var(--espace-7);
+  height: var(--espace-7);
+  border-radius: var(--rayon-s);
+  flex-shrink: 0;
+}
+
+.banniere-installation-titre {
+  margin: 0;
+  font-size: var(--taille-m);
+  font-weight: 700;
+  color: var(--texte);
+}
+
+.banniere-installation-fermer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--espace-9);
+  height: var(--espace-9);
+  padding: 0;
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-pilule);
+  background: var(--surface);
+  color: var(--texte-doux);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color var(--duree), border-color var(--duree), background var(--duree);
+}
+
+.banniere-installation-fermer:hover {
+  color: var(--texte);
+  border-color: var(--primaire-trait);
+}
+
+.banniere-installation-fermer:focus-visible {
+  outline: 2px solid var(--primaire-trait);
+  outline-offset: 2px;
+}
+
+.banniere-installation-intro {
+  margin: 0 0 var(--espace-2);
+  font-size: var(--taille-s);
+  color: var(--texte-doux);
+}
+
+.banniere-installation-liste {
+  margin: 0;
+  padding-left: var(--espace-4);
+  font-size: var(--taille-xs);
+  color: var(--texte);
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .banniere-installation {
+    animation: none;
+  }
+}
