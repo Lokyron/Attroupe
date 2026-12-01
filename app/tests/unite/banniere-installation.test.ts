@@ -3,7 +3,7 @@ import {
   CLE_BANNIERE_INSTALLATION,
   doitAfficherBanniereInstallation,
   estApplicationInstallee,
-} from '../../client/src/components/BanniereInstallation.js';
+} from '../../client/src/lib/banniere-installation.js';
 
 function fauxStockage(initial: Record<string, string> = {}) {
   const donnees = new Map(Object.entries(initial));
