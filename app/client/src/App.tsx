@@ -4,6 +4,7 @@ import { deconnecter, lireMoi, type Moi } from './api/groupes';
 import { lireVersion, type InfoVersion } from './api/version';
 import {
   IconeCloche,
+  IconeConnaissances,
   IconeDeconnexion,
   IconeGroupes,
   IconePlus,
@@ -23,6 +24,7 @@ import {
 } from './invitationEnAttente';
 import { pageDuLien } from './lien';
 import { Compte } from './pages/Compte';
+import { Connaissances } from './pages/Connaissances';
 import { Connexion } from './pages/Connexion';
 import { Landing } from './pages/Landing';
 import { MentionsLegales } from './pages/MentionsLegales';
@@ -55,6 +57,7 @@ type Route =
   | { type: 'nouveau' }
   | { type: 'invitations' }
   | { type: 'notifications' }
+  | { type: 'connaissances' }
   | { type: 'compte' }
   | { type: 'agenda-perso'; creneauId: string }
   | { type: 'exploitation' }
@@ -89,6 +92,7 @@ function lireRoute(): Route {
   if (premier === 'nouveau') return { type: 'nouveau' };
   if (premier === 'invitations') return { type: 'invitations' };
   if (premier === 'notifications') return { type: 'notifications' };
+  if (premier === 'connaissances') return { type: 'connaissances' };
   if (premier === 'compte') return { type: 'compte' };
   if (premier === 'agenda' && second !== undefined && second !== '') {
     const creneauId = decoderSegment(second);
@@ -136,6 +140,8 @@ function titreDeRoute(route: Route): string {
       return t('nav.invitations');
     case 'notifications':
       return t('nav.notifications');
+    case 'connaissances':
+      return t('connaissances.titre');
     case 'compte':
       return t('nav.compte');
     case 'agenda-perso':
@@ -455,6 +461,14 @@ export function App() {
               {badgeNotifications > 0 && <span className="badge-alerte nav-laterale-badge">{badgeNotifications}</span>}
             </a>
             <a
+              href="#/connaissances"
+              className={`nav-laterale-lien${route.type === 'connaissances' ? ' actif' : ''}`}
+              aria-current={route.type === 'connaissances' ? 'page' : undefined}
+            >
+              <IconeConnaissances className="nav-laterale-icone" />
+              <span>{t('nav.connaissances')}</span>
+            </a>
+            <a
               href="#/compte"
               className={`nav-laterale-lien${route.type === 'compte' ? ' actif' : ''}`}
               aria-current={route.type === 'compte' ? 'page' : undefined}
@@ -546,6 +560,13 @@ export function App() {
             >
               <IconeCloche className="icone-bouton" />
               {badgeNotifications > 0 && <span className="badge-alerte nav-mobile-badge">{badgeNotifications}</span>}
+            </a>
+            <a
+              href="#/connaissances"
+              className="bouton-icone-entete"
+              aria-label={t('nav.connaissances')}
+            >
+              <IconeConnaissances className="icone-bouton" />
             </a>
             <a
               href="#/compte"
@@ -641,6 +662,7 @@ export function App() {
           {!invitationOuverte && route.type === 'notifications' && (
             <Notifications groupes={moi.groupes} onChange={rafraichirNotifications} onInvitationRepondue={recharger} />
           )}
+          {!invitationOuverte && route.type === 'connaissances' && <Connaissances />}
           {!invitationOuverte && route.type === 'compte' && (
             <Compte moi={moi} groupes={moi.groupes} onProfilChange={recharger} onDeconnexion={gererDeconnexion} />
           )}

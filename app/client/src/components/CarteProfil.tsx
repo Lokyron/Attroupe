@@ -12,6 +12,7 @@ import { t } from '../i18n';
 export function CarteProfil({ moi, onProfilChange }: { moi: Moi; onProfilChange?: (() => void) | undefined }) {
   const [nom, setNom] = useState(moi.display_name);
   const [fuseau, setFuseau] = useState(moi.time_zone);
+  const [connexionsCroisees, setConnexionsCroisees] = useState(moi.cross_group_links_visible);
   const [erreurNom, setErreurNom] = useState(false);
   const [erreurFuseau, setErreurFuseau] = useState(false);
   const [info, setInfo] = useState<string | null>(null);
@@ -25,13 +26,18 @@ export function CarteProfil({ moi, onProfilChange }: { moi: Moi; onProfilChange?
   const idFuseau = useId();
   const idAideFuseau = useId();
   const idErreurFuseau = useId();
+  const idConnexions = useId();
+  const idAideConnexions = useId();
 
   // Sans `Intl.supportedValuesOf`, le champ reste une saisie libre que le serveur valide de toute façon.
   const listeDisponible = fuseauxConnus() !== null;
 
   const nomPropre = nom.trim();
   const fuseauPropre = fuseau.trim();
-  const modifie = nomPropre !== moi.display_name || fuseauPropre !== moi.time_zone;
+  const modifie =
+    nomPropre !== moi.display_name ||
+    fuseauPropre !== moi.time_zone ||
+    connexionsCroisees !== moi.cross_group_links_visible;
 
   const enregistrer = (e: FormEvent): void => {
     e.preventDefault();
@@ -43,15 +49,17 @@ export function CarteProfil({ moi, onProfilChange }: { moi: Moi; onProfilChange?
     setErreurFuseau(fuseauInvalide);
     if (nomVide || fuseauInvalide) return;
     // Seuls les champs changés partent : le serveur en exige au moins un et ne touche pas aux absents.
-    const champs: { display_name?: string; time_zone?: string } = {};
+    const champs: { display_name?: string; time_zone?: string; cross_group_links_visible?: boolean } = {};
     if (nomPropre !== moi.display_name) champs.display_name = nomPropre;
     if (fuseauPropre !== moi.time_zone) champs.time_zone = fuseauPropre;
+    if (connexionsCroisees !== moi.cross_group_links_visible) champs.cross_group_links_visible = connexionsCroisees;
     if (Object.keys(champs).length === 0) return;
     enregistrement
       .lancer(() =>
         modifierProfil(champs).then((profil) => {
           setNom(profil.display_name);
           setFuseau(profil.time_zone);
+          setConnexionsCroisees(profil.cross_group_links_visible);
           setInfo(t('profil.enregistre'));
           onProfilChange?.();
         }),
@@ -136,6 +144,21 @@ export function CarteProfil({ moi, onProfilChange }: { moi: Moi; onProfilChange?
           </p>
         )}
 
+        <label className="case-a-cocher" htmlFor={idConnexions}>
+          <input
+            id={idConnexions}
+            type="checkbox"
+            checked={connexionsCroisees}
+            disabled={enregistrement.enCours}
+            aria-describedby={idAideConnexions}
+            onChange={(e) => setConnexionsCroisees(e.target.checked)}
+          />
+          <span>{t('profil.connexions_croisees')}</span>
+        </label>
+        <p id={idAideConnexions} className="texte-doux">
+          {t('profil.aide_connexions_croisees')}
+        </p>
+
         <Erreur message={erreur} />
         {info !== null && (
           <p role="status" className="message-succes">
@@ -146,6 +169,9 @@ export function CarteProfil({ moi, onProfilChange }: { moi: Moi; onProfilChange?
           <button type="submit" className="bouton bouton-primaire" disabled={enregistrement.enCours || !modifie}>
             {enregistrement.enCours ? t('profil.enregistrement') : t('profil.enregistrer')}
           </button>
+          <a href="#/connaissances" className="bouton">
+            {t('connaissances.titre')}
+          </a>
         </div>
       </form>
     </section>

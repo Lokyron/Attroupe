@@ -31,6 +31,19 @@ export function IconeTableauDeBord(props: PropsIcone) {
   );
 }
 
+export function IconeConnaissances(props: PropsIcone) {
+  return (
+    <Base {...props}>
+      <circle cx="12" cy="12" r="2.5" />
+      <circle cx="5" cy="6" r="2" />
+      <circle cx="19" cy="6" r="2" />
+      <circle cx="6" cy="18" r="2" />
+      <circle cx="18" cy="18" r="2" />
+      <path d="M10.2 10.2 6.5 7.4M13.8 10.2l3.7-2.8M10.2 13.8 7.4 16.5M13.8 13.8l2.8 2.7" />
+    </Base>
+  );
+}
+
 export function IconePlus(props: PropsIcone) {
   return (
     <Base {...props}>

@@ -1157,5 +1157,22 @@
   "installation.bouton_installer": "Installer l’application",
   "installation.ios": "iOS (Safari) : appuyez sur Partager puis « Sur l’écran d’accueil ».",
   "installation.android": "Android (Chrome) : ouvrez le menu ⋮ puis « Ajouter à l’écran d’accueil ».",
-  "installation.fermer": "Fermer le message d’installation"
+  "installation.fermer": "Fermer le message d’installation",
+  "nav.connaissances": "Connaissances",
+  "profil.connexions_croisees": "Afficher les connexions croisées sur la carte des connaissances",
+  "profil.aide_connexions_croisees": "Permet de voir quand deux de vos contacts se connaissent déjà via un autre groupe (si désactivé, vous n’apparaissez pas non plus dans celles des autres).",
+  "connaissances.titre": "Carte de mes connaissances",
+  "connaissances.sous_titre": "Glissez un nœud avec la souris, survolez ou cliquez pour explorer vos cercles.",
+  "connaissances.recentrer": "Recentrer",
+  "connaissances.vide": "Rejoignez ou créez un groupe pour voir apparaître vos connaissances.",
+  "connaissances.desactive_info": "Les connexions croisées sont actuellement désactivées dans votre profil :",
+  "connaissances.rechercher": "Chercher un contact…",
+  "connaissances.tous": "Tous",
+  "connaissances.legende_direct": "Lien direct (groupe en commun)",
+  "connaissances.legende_croise": "Se connaissent déjà (hors de vos groupes communs)",
+  "connaissances.groupes_communs": "Groupes partagés avec vous",
+  "connaissances.connexions_croisees": "Connexions croisées",
+  "connaissances.aucune_croisee": "Aucune connexion croisée détectée avec vos autres contacts.",
+  "connaissances.connait": "Connaît {nom}",
+  "connaissances.note_cloisonnement": "Ils se connaissent déjà par ailleurs, sans qu’aucune information de leur autre groupe ne soit visible."
 }

@@ -55,6 +55,7 @@ export function schemaProfil(aujourdhui: Date) {
       time_zone: z.string().min(1).max(64).refine(fuseauValide),
       birthday: z.string().refine((v) => anniversaireValide(v, aujourdhui)).nullable(),
       personal_agenda_visibility: z.enum(['none', 'busy', 'details']),
+      cross_group_links_visible: z.boolean(),
     })
     .partial()
     .refine((v) => Object.keys(v).length > 0);

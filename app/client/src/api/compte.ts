@@ -11,6 +11,7 @@ export interface ProfilCompte {
   /** `null` : adresse non confirmée. */
   email_verified_at: string | null;
   personal_agenda_visibility: VisibilitePartage;
+  cross_group_links_visible: boolean;
 }
 
 export interface SessionCompte {
@@ -30,6 +31,7 @@ function profil(r: unknown): ProfilCompte {
     time_zone: texte(champ(r, 'time_zone')),
     email_verified_at: texteOuNul(champ(r, 'email_verified_at')),
     personal_agenda_visibility: visibilitePartage(champ(r, 'personal_agenda_visibility')),
+    cross_group_links_visible: booleen(champ(r, 'cross_group_links_visible')),
   };
 }
 
@@ -49,6 +51,7 @@ export async function modifierProfil(champs: {
   display_name?: string;
   time_zone?: string;
   personal_agenda_visibility?: VisibilitePartage;
+  cross_group_links_visible?: boolean;
 }): Promise<ProfilCompte> {
   return profil(await appeler('PATCH', '/api/moi', champs));
 }

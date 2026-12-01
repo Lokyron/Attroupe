@@ -3,6 +3,7 @@ import type { Base } from '../base.js';
 import { nouvelIdentifiant } from '../identifiant.js';
 import { baseDe, type PorteeUtilisateur } from '../portee-utilisateur.js';
 import { preparerTransverse } from '../sql.js';
+import { urlAvatar } from './avatar.js';
 
 // Lectures qui traversent les groupes par nature. Seul fichier autorisé à appeler
 // `preparerTransverse` (ESLint + test) ; chaque texte SQL est figé dans `TEXTES_TRANSVERSES`
@@ -30,6 +31,110 @@ export function mesGroupes(portee: PorteeUtilisateur): GroupeDeLUtilisateur[] {
   return preparerTransverse(baseDe(portee), MES_GROUPES)
     .all(portee.userId)
     .map((ligne) => groupeDeLUtilisateur.parse(ligne));
+}
+
+// --- Carte des connaissances (ADR-0019) ---------------------------------------------------------
+
+const MES_CONNAISSANCES = `SELECT m2.user_id AS user_id, u.display_name AS display_name, u.avatar_updated_at AS avatar_updated_at,
+          g.id AS group_id, g.name AS group_name
+   FROM memberships AS m1
+   JOIN groups AS g ON g.id = m1.group_id
+   JOIN memberships AS m2 ON m2.group_id = m1.group_id
+   JOIN users AS u ON u.id = m2.user_id
+   WHERE m1.user_id = ? AND m1.status = 'active' AND g.deleted_at IS NULL
+     AND m2.status = 'active' AND m2.user_id <> m1.user_id
+     AND u.disabled_at IS NULL AND u.anonymized_at IS NULL
+   ORDER BY u.display_name, m2.user_id, g.name, g.id`;
+
+const MES_CONNEXIONS_CROISEES = `SELECT DISTINCT
+          CASE WHEN ma.user_id < mb.user_id THEN ma.user_id ELSE mb.user_id END AS user_a,
+          CASE WHEN ma.user_id < mb.user_id THEN mb.user_id ELSE ma.user_id END AS user_b
+   FROM memberships AS ma
+   JOIN memberships AS mb ON mb.group_id = ma.group_id AND ma.user_id < mb.user_id
+   JOIN groups AS g3 ON g3.id = ma.group_id
+   JOIN users AS ua ON ua.id = ma.user_id
+   JOIN users AS ub ON ub.id = mb.user_id
+   JOIN users AS moi ON moi.id = ?
+   WHERE ma.status = 'active' AND mb.status = 'active' AND g3.deleted_at IS NULL
+     AND moi.cross_group_links_visible = 1
+     AND ua.cross_group_links_visible = 1 AND ua.disabled_at IS NULL AND ua.anonymized_at IS NULL
+     AND ub.cross_group_links_visible = 1 AND ub.disabled_at IS NULL AND ub.anonymized_at IS NULL
+     AND EXISTS (
+       SELECT 1 FROM memberships AS m1
+       JOIN memberships AS m2 ON m2.group_id = m1.group_id
+       JOIN groups AS g1 ON g1.id = m1.group_id
+       WHERE m1.user_id = moi.id AND m1.status = 'active' AND g1.deleted_at IS NULL
+         AND m2.user_id = ma.user_id AND m2.status = 'active'
+     )
+     AND EXISTS (
+       SELECT 1 FROM memberships AS m1
+       JOIN memberships AS m2 ON m2.group_id = m1.group_id
+       JOIN groups AS g2 ON g2.id = m1.group_id
+       WHERE m1.user_id = moi.id AND m1.status = 'active' AND g2.deleted_at IS NULL
+         AND m2.user_id = mb.user_id AND m2.status = 'active'
+     )
+     AND NOT EXISTS (
+       SELECT 1 FROM memberships AS m_moi
+       WHERE m_moi.group_id = ma.group_id AND m_moi.user_id = moi.id AND m_moi.status = 'active'
+     )
+   ORDER BY user_a, user_b`;
+
+const ligneConnaissance = z.object({
+  user_id: z.string(),
+  display_name: z.string(),
+  avatar_updated_at: z.string().nullable(),
+  group_id: z.string(),
+  group_name: z.string(),
+});
+
+const ligneConnexionCroisee = z.object({
+  user_a: z.string(),
+  user_b: z.string(),
+});
+
+export interface Connaissance {
+  readonly user_id: string;
+  readonly display_name: string;
+  readonly avatar_url: string | null;
+  readonly groupes: ReadonlyArray<{ readonly group_id: string; readonly name: string }>;
+}
+
+export interface ConnexionCroisee {
+  readonly user_a: string;
+  readonly user_b: string;
+}
+
+/** Personnes partageant au moins un groupe actif avec le compte, avec la liste des groupes communs. */
+export function mesConnaissances(portee: PorteeUtilisateur): Connaissance[] {
+  const lignes = preparerTransverse(baseDe(portee), MES_CONNAISSANCES)
+    .all(portee.userId)
+    .map((l) => ligneConnaissance.parse(l));
+  const parUtilisateur = new Map<string, { display_name: string; avatar_url: string | null; groupes: Array<{ group_id: string; name: string }> }>();
+  for (const l of lignes) {
+    let entree = parUtilisateur.get(l.user_id);
+    if (entree === undefined) {
+      entree = {
+        display_name: l.display_name,
+        avatar_url: urlAvatar(l.user_id, l.avatar_updated_at),
+        groupes: [],
+      };
+      parUtilisateur.set(l.user_id, entree);
+    }
+    entree.groupes.push({ group_id: l.group_id, name: l.group_name });
+  }
+  return Array.from(parUtilisateur, ([user_id, infos]) => ({
+    user_id,
+    display_name: infos.display_name,
+    avatar_url: infos.avatar_url,
+    groupes: infos.groupes,
+  }));
+}
+
+/** Paires de connaissances directes qui partagent un groupe tiers sans le compte (sans révéler le groupe). */
+export function mesConnexionsCroisees(portee: PorteeUtilisateur): ConnexionCroisee[] {
+  return preparerTransverse(baseDe(portee), MES_CONNEXIONS_CROISEES)
+    .all(portee.userId)
+    .map((l) => ligneConnexionCroisee.parse(l));
 }
 
 // --- File d'e-mails (`email_outbox`) ------------------------------------------------------------

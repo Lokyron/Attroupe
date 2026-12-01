@@ -5263,3 +5263,120 @@ dialog.apercu-evenement-dialog::backdrop {
     animation: none;
   }
 }
+
+/* ===== Carte des connaissances (graphe interactif) ===== */
+.connaissances-barre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espace-2);
+  margin-bottom: var(--espace-3);
+}
+
+.connaissances-recherche {
+  flex: 1 1 12rem;
+  max-width: 18rem;
+}
+
+.connaissances-filtres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-1);
+}
+
+.connaissances-point {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: var(--rayon-pilule);
+  display: inline-block;
+}
+
+.connaissances-scene {
+  position: relative;
+  height: min(62vh, 34rem);
+  min-height: 20rem;
+  border-radius: var(--rayon-m);
+  border: 1px solid var(--bordure);
+  background: var(--surface-douce);
+  overflow: hidden;
+}
+
+.connaissances-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+.connaissances-canvas.en-glissement {
+  cursor: grabbing;
+}
+
+.connaissances-legende {
+  position: absolute;
+  left: var(--espace-3);
+  bottom: var(--espace-3);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-3);
+  padding: var(--espace-2) var(--espace-3);
+  border-radius: var(--rayon-m);
+  background: var(--verre-fond-fort);
+  border: 1px solid var(--verre-bordure);
+  font-size: var(--taille-xs);
+  color: var(--texte-doux);
+  pointer-events: none;
+}
+
+.connaissances-legende > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espace-2);
+}
+
+.connaissances-trait-direct {
+  width: 1.25rem;
+  height: 2px;
+  background: var(--texte-doux);
+  opacity: 0.55;
+  display: inline-block;
+}
+
+.connaissances-trait-croise {
+  width: 1.25rem;
+  height: 0;
+  border-top: 2px dashed #db2777;
+  display: inline-block;
+}
+
+.connaissances-detail {
+  margin-top: var(--espace-3);
+  padding: var(--espace-3);
+  border-radius: var(--rayon-m);
+  border: 1px solid var(--bordure);
+  background: var(--surface);
+}
+
+.connaissances-detail-entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-2);
+}
+
+.connaissances-detail-bloc {
+  margin-top: var(--espace-3);
+}
+
+.connaissances-etiquettes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-1);
+  margin-top: var(--espace-1);
+}
+
+.connaissances-pilule-croisee {
+  border-color: color-mix(in srgb, #db2777 38%, transparent);
+  color: #be185d;
+}

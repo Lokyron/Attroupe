@@ -31,8 +31,8 @@ describe('lot 12 : version et dernière migration', () => {
   it('derniereMigration retourne la dernière migration appliquée sur une base migrée', () => {
     const derniere = derniereMigration(b.base);
     expect(derniere).toBeDefined();
-    expect(derniere?.version).toBe('0009');
-    expect(derniere?.nom).toBe('0009_visibilite_agenda_personnel');
+    expect(derniere?.version).toBe('0010');
+    expect(derniere?.nom).toBe('0010_carte_connaissances');
   });
 
   it('routesVersion renvoie name, version, tag, migration et migration_nom', () => {
@@ -54,8 +54,8 @@ describe('lot 12 : version et dernière migration', () => {
       name: 'attroupe',
       version: '0.1.0-test',
       tag: process.env['ATTROUPE_TAG'] ?? '0.1.0-test',
-      migration: '0009',
-      migration_nom: '0009_visibilite_agenda_personnel',
+      migration: '0010',
+      migration_nom: '0010_carte_connaissances',
     });
   });
 });

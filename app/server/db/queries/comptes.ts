@@ -442,22 +442,26 @@ const ligneProfil = z.object({
   avatar_updated_at: z.string().nullable(),
   /** Ce que les membres des groupes voient de l'agenda personnel (ADR-0017) : un plafond, jamais une promesse sur le flux iCal. */
   personal_agenda_visibility: z.enum(['none', 'busy', 'details']),
+  /** Autorise les connexions croisées sur la carte des connaissances (ADR-0019). */
+  cross_group_links_visible: z.number().int().min(0).max(1),
 });
 
-export type Profil = Omit<z.infer<typeof ligneProfil>, 'avatar_updated_at'> & {
+export type Profil = Omit<z.infer<typeof ligneProfil>, 'avatar_updated_at' | 'cross_group_links_visible'> & {
   readonly avatar_url: string | null;
+  readonly cross_group_links_visible: boolean;
 };
 
 /** Le compte de la portée (jamais le hachage du mot de passe). */
 export function lireProfil(portee: PorteeUtilisateur): Profil {
   const brut = preparer(
     baseDe(portee),
-    'SELECT id, email, email_verified_at, username, display_name, birthday, locale, time_zone, created_at, avatar_updated_at, personal_agenda_visibility FROM users WHERE id = ?',
+    'SELECT id, email, email_verified_at, username, display_name, birthday, locale, time_zone, created_at, avatar_updated_at, personal_agenda_visibility, cross_group_links_visible FROM users WHERE id = ?',
   ).get(portee.userId);
-  const { avatar_updated_at, ...reste } = ligneProfil.parse(brut);
+  const { avatar_updated_at, cross_group_links_visible, ...reste } = ligneProfil.parse(brut);
   return {
     ...reste,
     avatar_url: urlAvatar(reste.id, avatar_updated_at),
+    cross_group_links_visible: cross_group_links_visible === 1,
   };
 }
 
@@ -466,13 +470,14 @@ export interface ModificationProfil {
   readonly time_zone?: string | undefined;
   readonly birthday?: string | null | undefined;
   readonly personal_agenda_visibility?: 'none' | 'busy' | 'details' | undefined;
+  readonly cross_group_links_visible?: boolean | undefined;
 }
 
 /** Modifie les seules colonnes de profil autorisées, sur le compte de la portée. */
 export function modifierProfil(portee: PorteeUtilisateur, champs: ModificationProfil, maintenant: string): void {
   const base = baseDe(portee);
   const sets: string[] = [];
-  const valeurs: Array<string | null> = [];
+  const valeurs: Array<string | number | null> = [];
   if (champs.display_name !== undefined) {
     sets.push('display_name = ?');
     valeurs.push(champs.display_name);
@@ -488,6 +493,10 @@ export function modifierProfil(portee: PorteeUtilisateur, champs: ModificationPr
   if (champs.personal_agenda_visibility !== undefined) {
     sets.push('personal_agenda_visibility = ?');
     valeurs.push(champs.personal_agenda_visibility);
+  }
+  if (champs.cross_group_links_visible !== undefined) {
+    sets.push('cross_group_links_visible = ?');
+    valeurs.push(champs.cross_group_links_visible ? 1 : 0);
   }
   if (sets.length === 0) return;
   // Les noms de colonnes viennent du code ci-dessus, jamais de la requête ; les valeurs sont liées.

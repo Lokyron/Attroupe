@@ -15,6 +15,8 @@ export interface Moi {
   time_zone: string;
   /** Ce que les membres de mes groupes voient de mon agenda personnel (ADR-0017) ; ne couvre pas un lien de flux iCal partagé. */
   personal_agenda_visibility: VisibilitePartage;
+  /** Autorise l'affichage des connexions croisées sur la carte des connaissances (ADR-0019). */
+  cross_group_links_visible: boolean;
   groupes: GroupeResume[];
   invitations_en_attente: number;
   /** Pastille de « Notifs » calculée par le serveur : non lues + invitations en attente sans notification. */
@@ -89,6 +91,7 @@ export async function lireMoi(): Promise<Moi> {
     email_verified_at: texteOuNul(champ(r, 'email_verified_at')),
     time_zone: texte(champ(r, 'time_zone')),
     personal_agenda_visibility: visibilitePartage(champ(r, 'personal_agenda_visibility')),
+    cross_group_links_visible: booleen(champ(r, 'cross_group_links_visible')),
     groupes: liste(champ(r, 'groupes')).map((g) => ({ group_id: texte(champ(g, 'group_id')), name: texte(champ(g, 'name')), role: role(champ(g, 'role')) })),
     invitations_en_attente: nombre(champ(r, 'invitations_en_attente')),
     notifications_a_voir: nombre(champ(r, 'notifications_a_voir')),

@@ -694,6 +694,50 @@ export const TEXTES_TRANSVERSES: readonly string[] = Object.freeze([
   `DELETE FROM calendar_feed_tokens WHERE revoked_at < ?`,
   // Synchronisation d'agenda entrante : la tâche de fond choisit les sources à rafraîchir, tous comptes confondus.
   `SELECT id, user_id FROM calendar_sources WHERE disabled_at IS NULL AND next_attempt_at <= ? ORDER BY next_attempt_at LIMIT ?`,
+  // Carte des connaissances (ADR-0019) : contacts directs partageant au moins un groupe actif avec le compte.
+  `SELECT m2.user_id AS user_id, u.display_name AS display_name, u.avatar_updated_at AS avatar_updated_at,
+          g.id AS group_id, g.name AS group_name
+   FROM memberships AS m1
+   JOIN groups AS g ON g.id = m1.group_id
+   JOIN memberships AS m2 ON m2.group_id = m1.group_id
+   JOIN users AS u ON u.id = m2.user_id
+   WHERE m1.user_id = ? AND m1.status = 'active' AND g.deleted_at IS NULL
+     AND m2.status = 'active' AND m2.user_id <> m1.user_id
+     AND u.disabled_at IS NULL AND u.anonymized_at IS NULL
+   ORDER BY u.display_name, m2.user_id, g.name, g.id`,
+  // Carte des connaissances (ADR-0019) : paires de contacts directs qui partagent un groupe tiers sans le compte (booléen uniquement).
+  `SELECT DISTINCT
+          CASE WHEN ma.user_id < mb.user_id THEN ma.user_id ELSE mb.user_id END AS user_a,
+          CASE WHEN ma.user_id < mb.user_id THEN mb.user_id ELSE ma.user_id END AS user_b
+   FROM memberships AS ma
+   JOIN memberships AS mb ON mb.group_id = ma.group_id AND ma.user_id < mb.user_id
+   JOIN groups AS g3 ON g3.id = ma.group_id
+   JOIN users AS ua ON ua.id = ma.user_id
+   JOIN users AS ub ON ub.id = mb.user_id
+   JOIN users AS moi ON moi.id = ?
+   WHERE ma.status = 'active' AND mb.status = 'active' AND g3.deleted_at IS NULL
+     AND moi.cross_group_links_visible = 1
+     AND ua.cross_group_links_visible = 1 AND ua.disabled_at IS NULL AND ua.anonymized_at IS NULL
+     AND ub.cross_group_links_visible = 1 AND ub.disabled_at IS NULL AND ub.anonymized_at IS NULL
+     AND EXISTS (
+       SELECT 1 FROM memberships AS m1
+       JOIN memberships AS m2 ON m2.group_id = m1.group_id
+       JOIN groups AS g1 ON g1.id = m1.group_id
+       WHERE m1.user_id = moi.id AND m1.status = 'active' AND g1.deleted_at IS NULL
+         AND m2.user_id = ma.user_id AND m2.status = 'active'
+     )
+     AND EXISTS (
+       SELECT 1 FROM memberships AS m1
+       JOIN memberships AS m2 ON m2.group_id = m1.group_id
+       JOIN groups AS g2 ON g2.id = m1.group_id
+       WHERE m1.user_id = moi.id AND m1.status = 'active' AND g2.deleted_at IS NULL
+         AND m2.user_id = mb.user_id AND m2.status = 'active'
+     )
+     AND NOT EXISTS (
+       SELECT 1 FROM memberships AS m_moi
+       WHERE m_moi.group_id = ma.group_id AND m_moi.user_id = moi.id AND m_moi.status = 'active'
+     )
+   ORDER BY user_a, user_b`,
 ]);
 
 /** Prépare un texte de `TEXTES_TRANSVERSES`, et rien d'autre. */
