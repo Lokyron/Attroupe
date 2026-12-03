@@ -5543,7 +5543,7 @@ dialog.apercu-evenement-dialog::backdrop {
 .carte-stat {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
   align-items: stretch;
   text-align: left;
   gap: var(--espace-3);
@@ -5554,6 +5554,12 @@ dialog.apercu-evenement-dialog::backdrop {
   color: inherit;
   align-items: stretch;
   text-align: left;
+}
+
+.carte-stat-titre {
+  font-size: var(--taille-s);
+  font-weight: 700;
+  color: var(--texte);
 }
 
 .carte-stat-icone {
@@ -5628,6 +5634,7 @@ dialog.apercu-evenement-dialog::backdrop {
   border-radius: var(--rayon-pilule);
   background: var(--surface-douce);
   overflow: hidden;
+  margin-top: auto;
 }
 
 .barre-progression-remplissage {
@@ -5640,6 +5647,7 @@ dialog.apercu-evenement-dialog::backdrop {
   font-size: var(--taille-xs);
   font-weight: 600;
   color: var(--primaire-texte);
+  margin-top: auto;
 }
 
 /* ==================== Bouton Google OAuth ==================== */

@@ -63,7 +63,7 @@ export function BlocStatistiques({
       <div className="grille-stats">
         <article className="carte carte-stat">
           <div className="carte-stat-haut">
-            <span className="kpi-etiquette">{t('tableau.stats_amis_titre')}</span>
+            <span className="carte-stat-titre">{t('tableau.stats_amis_titre')}</span>
             <IconeGroupes className="icone-mini carte-stat-icone" />
           </div>
           {statistiques.amis_les_plus_vus.length === 0 ? (
@@ -89,7 +89,7 @@ export function BlocStatistiques({
 
         <article className="carte carte-stat">
           <div className="carte-stat-haut">
-            <span className="kpi-etiquette">{t('tableau.stats_rythme_titre')}</span>
+            <span className="carte-stat-titre">{t('tableau.stats_rythme_titre')}</span>
             <IconeCalendrier className="icone-mini carte-stat-icone" />
           </div>
           <div>
@@ -110,7 +110,7 @@ export function BlocStatistiques({
 
         <article className="carte carte-stat">
           <div className="carte-stat-haut">
-            <span className="kpi-etiquette">{t('tableau.stats_qg_titre')}</span>
+            <span className="carte-stat-titre">{t('tableau.stats_qg_titre')}</span>
             <IconeLieu className="icone-mini carte-stat-icone" />
           </div>
           {statistiques.qg_groupe_nom === null ? (
@@ -146,7 +146,7 @@ export function BlocStatistiques({
 
         <a href={lienDepenses} className="carte carte-stat carte-stat-lien">
           <div className="carte-stat-haut">
-            <span className="kpi-etiquette">{t('tableau.stats_comptes_titre')}</span>
+            <span className="carte-stat-titre">{t('tableau.stats_comptes_titre')}</span>
             <IconeBalance className="icone-mini carte-stat-icone" />
           </div>
           <div>
