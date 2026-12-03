@@ -117,6 +117,9 @@ export const REGISTRE: readonly EntreeRoute[] = [
   { methode: 'GET', chemin: '/api/sante', exige: 'aucune' },
   { methode: 'GET', chemin: '/api/version', exige: 'aucune' },
   { methode: 'GET', chemin: '/api/devises', exige: 'aucune' },
+  { methode: 'GET', chemin: '/api/auth/methodes', exige: 'aucune' },
+  { methode: 'GET', chemin: '/api/auth/google', exige: 'aucune' },
+  { methode: 'GET', chemin: '/api/auth/google/retour', exige: 'aucune' },
   { methode: 'POST', chemin: '/api/auth/inscription', exige: 'aucune' },
   { methode: 'POST', chemin: '/api/auth/connexion', exige: 'aucune' },
   { methode: 'POST', chemin: '/api/auth/deconnexion', exige: 'aucune' }, // tolérante : sans session, elle efface le cookie et répond 200

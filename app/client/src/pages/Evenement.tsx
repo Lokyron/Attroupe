@@ -13,6 +13,7 @@ import {
 import { listerMembres, type Membre } from '../api/groupes';
 import { listerAlbums, type Album } from '../api/immich';
 import { libelleDateHoraire } from '../agenda/format';
+import { BoiteExcuseAbsence } from '../components/BoiteExcuseAbsence';
 import { ChargementPage, SqueletteCarte } from '../components/ChargementPage';
 import { DialogueConfirmation } from '../components/DialogueConfirmation';
 import { EnteteGroupe } from '../components/EnteteGroupe';
@@ -415,40 +416,51 @@ function CorpsEvenement({ groupId, initial }: { groupId: string; initial: Donnee
                       ? `${t('presence.titre')} : ${t(`presence.${choix}` as const)}`
                       : ''}
                 </p>
-                <details>
-                  <summary>{`${t('presence.invites')} · ${t('presence.commentaire')}`}</summary>
-                  <div className="grille-champs-2">
-                    <label>
-                      {t('presence.invites')}
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        min={0}
-                        max={20}
-                        value={choix === 'no' ? '0' : invites}
-                        disabled={choix === 'no'}
-                        aria-describedby="aide-invites"
-                        onChange={(e) => setInvites(e.target.value)}
-                      />
-                      {/* La contrainte et la raison du champ grisé sont dites AVANT l'erreur. */}
-                      <small id="aide-invites" className="texte-doux">
-                        {choix === 'no' ? t('presence.invites_hors_sujet') : t('presence.invites_max')}
-                      </small>
-                    </label>
-                    <label>
-                      {t('presence.commentaire')}
-                      <input type="text" value={commentaire} maxLength={500} onChange={(e) => setCommentaire(e.target.value)} />
-                    </label>
-                  </div>
-                  <button
-                    type="button"
-                    className="bouton-primaire"
-                    disabled={choix === null || reponse.enCours}
-                    onClick={() => choix !== null && enregistrerReponse(reponse, choix, invites, commentaire)}
-                  >
-                    {reponse.enCours ? t('commun.enregistrement') : t('presence.enregistrer')}
-                  </button>
-                </details>
+                {choix === 'no' ? (
+                  <BoiteExcuseAbsence
+                    key={evenement.ma_presence?.comment ?? ''}
+                    valeurInitiale={commentaire}
+                    enCours={reponse.enCours}
+                    enregistree={reponseEnregistree}
+                    onEnregistrer={(raison) => {
+                      setCommentaire(raison);
+                      enregistrerReponse(reponse, 'no', '0', raison);
+                    }}
+                  />
+                ) : (
+                  <details>
+                    <summary>{`${t('presence.invites')} · ${t('presence.commentaire')}`}</summary>
+                    <div className="grille-champs-2">
+                      <label>
+                        {t('presence.invites')}
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          max={20}
+                          value={invites}
+                          aria-describedby="aide-invites"
+                          onChange={(e) => setInvites(e.target.value)}
+                        />
+                        <small id="aide-invites" className="texte-doux">
+                          {t('presence.invites_max')}
+                        </small>
+                      </label>
+                      <label>
+                        {t('presence.commentaire')}
+                        <input type="text" value={commentaire} maxLength={500} onChange={(e) => setCommentaire(e.target.value)} />
+                      </label>
+                    </div>
+                    <button
+                      type="button"
+                      className="bouton-primaire"
+                      disabled={choix === null || reponse.enCours}
+                      onClick={() => choix !== null && enregistrerReponse(reponse, choix, invites, commentaire)}
+                    >
+                      {reponse.enCours ? t('commun.enregistrement') : t('presence.enregistrer')}
+                    </button>
+                  </details>
+                )}
               </div>
             )}
 
@@ -463,11 +475,18 @@ function CorpsEvenement({ groupId, initial }: { groupId: string; initial: Donnee
                   <ul className="liste-elements">
                     {presences.reponses.map((r) => (
                       <li key={r.membership_id} className="ligne ligne-compacte">
-                        <span>
-                          {t('presence.ligne', { nom: r.display_name, reponse: t(`presence.${r.status}` as const) })}
-                          {r.guests_count > 0 && ` ${t(cleAccord('presence.plus_invites', r.guests_count), { n: String(r.guests_count) })}`}
-                          {r.comment !== null && ` — ${r.comment}`}
-                        </span>
+                        <div className="ligne-presence-details">
+                          <span>
+                            {t('presence.ligne', { nom: r.display_name, reponse: t(`presence.${r.status}` as const) })}
+                            {r.guests_count > 0 && ` ${t(cleAccord('presence.plus_invites', r.guests_count), { n: String(r.guests_count) })}`}
+                            {r.status !== 'no' && r.comment !== null && ` — ${r.comment}`}
+                          </span>
+                          {r.status === 'no' && r.comment !== null && (
+                            <p className="presence-excuse-texte">
+                              {t('presence.excuse_citation', { raison: r.comment })}
+                            </p>
+                          )}
+                        </div>
                       </li>
                     ))}
                   </ul>

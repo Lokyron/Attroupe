@@ -356,4 +356,38 @@ describe('tableau de bord multi-groupes : lireTableauDeBord', () => {
     expect(tdbJuin.evenements_perso.map((e) => e.title)).toEqual(['Perso Juin 2027']);
     expect(tdbJuin.evenements_perso[0]?.time_zone).toBe('Europe/Paris');
   });
+
+  it('calcule les statistiques entre amis et les présents du prochain événement sans fuite entre groupes', () => {
+    ajouterAutreMembre(dg.a.groupId, 'uA2', 'mA2', 'Camille A');
+    ajouterAutreMembre(dg.b.groupId, 'uB2', 'mB2', 'Damien B');
+
+    // Alice et Camille A répondent « yes » sur eA ; Bob et Damien B sur eB.
+    repondre(dg.scopeA, dg.a.eventId, { status: 'yes', guests_count: 0, comment: null }, T0);
+    t.sql
+      .prepare(
+        `INSERT INTO event_attendances (group_id, event_id, membership_id, status, guests_count, comment, responded_at, updated_at)
+         VALUES (?, ?, 'mA2', 'yes', 0, NULL, ?, ?)`,
+      )
+      .run(dg.a.groupId, dg.a.eventId, T0, T0);
+    t.sql
+      .prepare(
+        `INSERT INTO event_attendances (group_id, event_id, membership_id, status, guests_count, comment, responded_at, updated_at)
+         VALUES (?, ?, 'mB2', 'yes', 0, NULL, ?, ?)`,
+      )
+      .run(dg.b.groupId, dg.b.eventId, T0, T0);
+
+    const tdbAlice = lireTableauDeBord(t.base, creerPorteeUtilisateur(t.base, dg.a.userId), {
+      maintenant: MAINTENANT,
+      signedUrlSecret: secretUrlSignee,
+    });
+
+    expect(tdbAlice.evenements[0]?.nb_presents).toBe(2);
+    expect(tdbAlice.evenements[0]?.presents_apercu).toEqual(['Membre A', 'Camille A']);
+    expect(tdbAlice.statistiques.nb_sorties).toBe(1);
+    expect(tdbAlice.statistiques.taux_presence).toBe(100);
+    expect(tdbAlice.statistiques.amis_les_plus_vus).toEqual([
+      { user_id: 'mA2', display_name: 'Camille A', nb_sorties: 1 },
+    ]);
+    expect(tdbAlice.statistiques.qg_groupe_nom).toBe('Groupe A');
+  });
 });

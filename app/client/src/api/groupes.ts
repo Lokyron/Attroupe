@@ -147,6 +147,19 @@ export async function supprimerAvatar(): Promise<void> {
   await appeler('DELETE', '/api/moi/avatar');
 }
 
+export interface MethodesConnexion {
+  readonly google: boolean;
+  readonly inscription_ouverte: boolean;
+}
+
+export async function lireMethodesConnexion(): Promise<MethodesConnexion> {
+  const r = await appeler('GET', '/api/auth/methodes');
+  return {
+    google: booleen(champ(r, 'google')),
+    inscription_ouverte: booleen(champ(r, 'inscription_ouverte')),
+  };
+}
+
 export async function connecter(email: string, password: string): Promise<void> {
   await appeler('POST', '/api/auth/connexion', { email, password });
 }

@@ -1,6 +1,8 @@
 import type { ReponsePresence } from '../../api/evenements';
+import { BoiteExcuseAbsence } from '../../components/BoiteExcuseAbsence';
 import { IconeCalendrier, IconeLieu } from '../../components/Icones';
 import { t } from '../../i18n';
+import { cleAccord } from '../../lib/pluriel';
 import { cleStatutCompact, formaterDateEnClair } from './formats';
 import { lienElementCalendrier, type CouleurGroupe, type ElementCalendrier } from './selecteurs';
 
@@ -15,7 +17,11 @@ export function CarteProchain({
   lienCreation,
   aucunGroupe,
   envoiEnCours = false,
+  excuseOuverte = false,
+  excuseEnregistree = false,
   onRepondre,
+  onEnregistrerExcuse,
+  onFermerExcuse,
   onOuvrir,
 }: {
   prochain: ElementCalendrier | null;
@@ -24,7 +30,11 @@ export function CarteProchain({
   lienCreation: string | null;
   aucunGroupe: boolean;
   envoiEnCours?: boolean;
+  excuseOuverte?: boolean;
+  excuseEnregistree?: boolean;
   onRepondre?: (groupId: string, eventId: string, statut: ReponsePresence) => void;
+  onEnregistrerExcuse?: (groupId: string, eventId: string, raison: string) => void;
+  onFermerExcuse?: () => void;
   onOuvrir?: (() => void) | undefined;
 }) {
   if (prochain === null) {
@@ -74,6 +84,23 @@ export function CarteProchain({
           </span>
         )}
       </div>
+      {prochain.sorte === 'groupe' && (prochain.nb_presents ?? 0) > 0 && (
+        <div className="prochain-presents">
+          <div className="prochain-avatars" aria-hidden="true">
+            {(prochain.presents_apercu ?? []).slice(0, 4).map((nom, idx) => (
+              <span key={`${nom}-${idx}`} className={`pastille-ami pastille-ami-${idx % 3}`} title={nom}>
+                {nom.trim().charAt(0).toUpperCase() || '?'}
+              </span>
+            ))}
+          </div>
+          <span className="discret">
+            {t(cleAccord('tableau.prochain_presents', prochain.nb_presents ?? 0), {
+              n: String(prochain.nb_presents ?? 0),
+            })}
+            {(prochain.presents_apercu ?? []).length > 0 && ` · ${(prochain.presents_apercu ?? []).slice(0, 3).join(', ')}`}
+          </span>
+        </div>
+      )}
       <div className="prochain-actions-ligne">
         {prochain.sorte === 'groupe' && onRepondre !== undefined && (
           <div className="prochain-rsvp-rapide" role="group" aria-label={t('presence.titre')}>
@@ -103,6 +130,14 @@ export function CarteProchain({
           {reponseAttendue ? t('tableau.prochain_repondre') : t('tableau.prochain_voir')}
         </a>
       </div>
+      {prochain.sorte === 'groupe' && excuseOuverte && onEnregistrerExcuse !== undefined && (
+        <BoiteExcuseAbsence
+          enCours={envoiEnCours}
+          enregistree={excuseEnregistree}
+          onEnregistrer={(raison) => onEnregistrerExcuse(prochain.group_id, prochain.id, raison)}
+          onFermer={onFermerExcuse}
+        />
+      )}
     </section>
   );
 }

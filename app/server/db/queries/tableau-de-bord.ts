@@ -6,7 +6,7 @@ import { construireUrlMediaSignee } from '../../domain/immich.js';
 import { JOUR_MS, plus, versInstant } from '../../domain/instant.js';
 import { listerCreneauxPersonnels, type CreneauPersonnel } from './agenda-personnel.js';
 import { listerDepenses, listerRemboursements, type DepenseAvecParts } from './depenses.js';
-import { listerEvenements, maPresence, type Evenement, type Presence } from './evenements.js';
+import { listerEvenements, lirePresences, maPresence, statistiquesGroupeMembre, type Evenement, type Presence } from './evenements.js';
 import { lireConfigImmich, listerAlbums, listerAssetsAlbum } from './immich.js';
 import { listerMembres } from './membres.js';
 import { mesGroupes } from './transverse.js';
@@ -34,7 +34,27 @@ export interface EvenementTableauDeBord extends Evenement {
   readonly group_id: string;
   readonly group_name: string;
   readonly ma_presence: Presence['status'] | null;
+  readonly nb_presents: number;
+  readonly presents_apercu: readonly string[];
   readonly type: 'groupe';
+}
+
+export interface AmiStatTableauDeBord {
+  readonly user_id: string;
+  readonly display_name: string;
+  readonly nb_sorties: number;
+}
+
+export interface StatistiquesTableauDeBord {
+  readonly nb_sorties: number;
+  readonly nb_reponses: number;
+  readonly taux_presence: number;
+  readonly nb_hote: number;
+  readonly amis_les_plus_vus: readonly AmiStatTableauDeBord[];
+  readonly qg_groupe_nom: string | null;
+  readonly qg_nb_evenements: number;
+  readonly qg_nb_amis: number;
+  readonly nb_photos_total: number;
 }
 
 export interface DepenseTableauDeBord extends DepenseAvecParts {
@@ -69,6 +89,7 @@ export interface TableauDeBord {
   readonly depenses: DepenseTableauDeBord[];
   readonly soldes: SoldeTableauDeBord[];
   readonly photos: PhotoTableauDeBord[];
+  readonly statistiques: StatistiquesTableauDeBord;
 }
 
 export interface OptionsTableauDeBord {
@@ -102,6 +123,14 @@ export function lireTableauDeBord(
   const soldes: SoldeTableauDeBord[] = [];
   const photos: PhotoTableauDeBord[] = [];
 
+  const ilYa6MoisIso = versInstant(plus(options.maintenant, -180 * JOUR_MS));
+  let totalSorties = 0;
+  let totalReponses = 0;
+  let totalHote = 0;
+  let nbPhotosTotal = 0;
+  const amisParId = new Map<string, { display_name: string; nb_sorties: number }>();
+  let qgMeilleur: { nom: string; nb_evenements: number; nb_amis: number } | null = null;
+
   for (const g of mesGroupes(portee)) {
     let scope;
     try {
@@ -120,13 +149,39 @@ export function lireTableauDeBord(
       photos_actives: photosActives,
     });
 
+    const statsGroupe = statistiquesGroupeMembre(scope, ilYa6MoisIso);
+    totalSorties += statsGroupe.nb_yes;
+    totalReponses += statsGroupe.nb_reponses;
+    totalHote += statsGroupe.nb_hote;
+    for (const ami of statsGroupe.amis_vus) {
+      const precedent = amisParId.get(ami.user_id);
+      amisParId.set(ami.user_id, {
+        display_name: ami.display_name,
+        nb_sorties: (precedent?.nb_sorties ?? 0) + ami.nb_sorties,
+      });
+    }
+    if (qgMeilleur === null || statsGroupe.nb_evenements_groupe > qgMeilleur.nb_evenements) {
+      qgMeilleur = {
+        nom: g.name,
+        nb_evenements: statsGroupe.nb_evenements_groupe,
+        nb_amis: statsGroupe.amis_vus.length,
+      };
+    }
+
     for (const e of listerEvenements(scope, { du, au })) {
       if (e.status !== 'published') continue;
+      const presencesEvt = lirePresences(scope, e.id);
+      const presentsNoms = presencesEvt.reponses
+        .filter((r) => r.status === 'yes')
+        .slice(0, 5)
+        .map((r) => r.display_name);
       evenements.push({
         ...e,
         group_id: g.group_id,
         group_name: g.name,
         ma_presence: maPresence(scope, e.id)?.status ?? null,
+        nb_presents: presencesEvt.compteurs.yes,
+        presents_apercu: presentsNoms,
         type: 'groupe' as const,
       });
     }
@@ -159,7 +214,9 @@ export function lireTableauDeBord(
 
     if (photosActives) {
       for (const album of listerAlbums(scope)) {
-        for (const a of listerAssetsAlbum(scope, album.id)) {
+        const assets = listerAssetsAlbum(scope, album.id);
+        nbPhotosTotal += assets.length;
+        for (const a of assets) {
           photos.push({
             album_id: album.id,
             album_title: album.title,
@@ -207,6 +264,13 @@ export function lireTableauDeBord(
     x.created_at > y.created_at ? -1 : x.created_at < y.created_at ? 1 : x.immich_asset_id > y.immich_asset_id ? -1 : 1,
   );
 
+  const amisLesPlusVus: AmiStatTableauDeBord[] = [...amisParId.entries()]
+    .map(([user_id, info]) => ({ user_id, display_name: info.display_name, nb_sorties: info.nb_sorties }))
+    .sort((a, b) => (b.nb_sorties !== a.nb_sorties ? b.nb_sorties - a.nb_sorties : a.display_name.localeCompare(b.display_name)))
+    .slice(0, 3);
+
+  const tauxPresence = totalReponses > 0 ? Math.round((totalSorties / totalReponses) * 100) : 0;
+
   return {
     groupes,
     evenements: evenements.slice(0, maxEvenementsGroupe),
@@ -214,5 +278,16 @@ export function lireTableauDeBord(
     depenses: depenses.slice(0, MAX_DEPENSES),
     soldes,
     photos: photos.slice(0, MAX_PHOTOS),
+    statistiques: {
+      nb_sorties: totalSorties,
+      nb_reponses: totalReponses,
+      taux_presence: tauxPresence,
+      nb_hote: totalHote,
+      amis_les_plus_vus: amisLesPlusVus,
+      qg_groupe_nom: qgMeilleur !== null && qgMeilleur.nb_evenements > 0 ? qgMeilleur.nom : null,
+      qg_nb_evenements: qgMeilleur?.nb_evenements ?? 0,
+      qg_nb_amis: qgMeilleur?.nb_amis ?? 0,
+      nb_photos_total: nbPhotosTotal,
+    },
   };
 }

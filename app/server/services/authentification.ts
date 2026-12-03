@@ -96,7 +96,7 @@ export async function connecter(contexte: Contexte, email: string, motDePasse: s
 
   const maintenant = contexte.horloge();
   // Les paramètres de hachage ont durci depuis la création du compte : on profite du mot de passe en clair pour refaire l'empreinte.
-  if (doitEtreRehache(preuve.password_hash, contexte.parametresScrypt)) {
+  if (preuve.password_hash !== null && doitEtreRehache(preuve.password_hash, contexte.parametresScrypt)) {
     remplacerEmpreinteMotDePasse(contexte.base, preuve, await hacher(motDePasse, contexte.parametresScrypt), versInstant(maintenant));
   }
   const jeton = nouveauJeton();

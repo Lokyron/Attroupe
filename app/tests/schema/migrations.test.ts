@@ -36,7 +36,7 @@ describe('migrations', () => {
         .prepare("SELECT count(*) FROM sqlite_master WHERE type = 'index' AND name NOT LIKE 'sqlite_%'")
         .pluck()
         .get();
-      expect(index).toBe(45);
+      expect(index).toBe(46);
       expect(sql.pragma('integrity_check', { simple: true })).toBe('ok');
     } finally {
       fermer(base);
@@ -48,7 +48,7 @@ describe('migrations', () => {
     const sql = brut(base);
     try {
       const avant = sql.prepare('SELECT version, applied_at, checksum FROM schema_migrations').all();
-      expect(avant).toHaveLength(10);
+      expect(avant).toHaveLength(11);
       const second = migrer(base, chemin, { dossierMigrations: migrations });
       expect(second).toEqual({ appliquees: [], sauvegarde: undefined });
       expect(sql.prepare('SELECT version, applied_at, checksum FROM schema_migrations').all()).toEqual(avant);
@@ -92,20 +92,20 @@ describe('migrations', () => {
 
   it('une nouvelle migration est jouée dans l’ordre, après une sauvegarde cohérente de l’état précédent', () => {
     fermer(ouvrirEtMigrer(chemin, { dossierMigrations: migrations }));
-    writeFileSync(join(migrations, '0011_ajout.sql'), 'CREATE TABLE ajout (id TEXT NOT NULL PRIMARY KEY) STRICT;');
+    writeFileSync(join(migrations, '0012_ajout.sql'), 'CREATE TABLE ajout (id TEXT NOT NULL PRIMARY KEY) STRICT;');
 
     const base = ouvrirEtMigrer(chemin, { dossierMigrations: migrations });
     const sql = brut(base);
     try {
       const versions = sql.prepare('SELECT version FROM schema_migrations ORDER BY version').pluck().all();
-      expect(versions).toEqual(['0001_socle', '0002_verification_email', '0003_profil_et_push', '0004_agenda_externe', '0005_agenda_externe_details', '0006_notifications_reglement', '0007_listes_type', '0008_preferences_notifications_heritage', '0009_visibilite_agenda_personnel', '0010_carte_connaissances', '0011_ajout']);
+      expect(versions).toEqual(['0001_socle', '0002_verification_email', '0003_profil_et_push', '0004_agenda_externe', '0005_agenda_externe_details', '0006_notifications_reglement', '0007_listes_type', '0008_preferences_notifications_heritage', '0009_visibilite_agenda_personnel', '0010_carte_connaissances', '0011_authentification_google', '0012_ajout']);
       expect(listerTables(sql)).toContain('ajout');
 
       const sauvegardes = readdirSync(join(dossier, 'sauvegardes'));
       expect(sauvegardes).toHaveLength(1);
-      expect(sauvegardes[0]).toMatch(/^avant-0011_ajout-.*-\d+-[0-9a-f]{6}\.sqlite$/);
+      expect(sauvegardes[0]).toMatch(/^avant-0012_ajout-.*-\d+-[0-9a-f]{6}\.sqlite$/);
 
-      // La sauvegarde est l'état d'AVANT : complète (37 tables) et sans la table de la migration 0011.
+      // La sauvegarde est l'état d'AVANT : complète (37 tables) et sans la table de la migration 0012.
       sql.prepare('ATTACH DATABASE ? AS sauvegarde').run(join(dossier, 'sauvegardes', sauvegardes[0] ?? ''));
       const tablesSauvegardees = sql
         .prepare("SELECT name FROM sauvegarde.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
@@ -113,7 +113,7 @@ describe('migrations', () => {
         .all();
       expect(tablesSauvegardees).toHaveLength(37);
       expect(tablesSauvegardees).not.toContain('ajout');
-      expect(sql.prepare('SELECT version FROM sauvegarde.schema_migrations').pluck().all()).toEqual(['0001_socle', '0002_verification_email', '0003_profil_et_push', '0004_agenda_externe', '0005_agenda_externe_details', '0006_notifications_reglement', '0007_listes_type', '0008_preferences_notifications_heritage', '0009_visibilite_agenda_personnel', '0010_carte_connaissances']);
+      expect(sql.prepare('SELECT version FROM sauvegarde.schema_migrations').pluck().all()).toEqual(['0001_socle', '0002_verification_email', '0003_profil_et_push', '0004_agenda_externe', '0005_agenda_externe_details', '0006_notifications_reglement', '0007_listes_type', '0008_preferences_notifications_heritage', '0009_visibilite_agenda_personnel', '0010_carte_connaissances', '0011_authentification_google']);
     } finally {
       fermer(base);
     }

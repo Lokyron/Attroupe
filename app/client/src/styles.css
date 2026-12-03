@@ -18,19 +18,19 @@
    Cible navigateur : `color-mix()` (Safari 16.2, Chrome 111, Firefox 113) n'a pas de repli général ;
    seuls les voiles ci-dessus en ont un, parce que leur perte rendrait du texte illisible. */
 :root {
-  /* ===== Couleurs : marque et accents ===== */
-  --primaire: #4338ca;
-  --primaire-hover: #3730a3;
-  /* Texte indigo (liens, légendes) : séparé de `--primaire` pour qu'un thème sombre éclaircisse le texte
+  /* ===== Couleurs : marque et accents (Terracotta & Miel) ===== */
+  --primaire: #c84b31;
+  --primaire-hover: #b23b22;
+  /* Texte terracotta (liens, légendes) : séparé de `--primaire` pour qu'un thème sombre éclaircisse le texte
      sans éclaircir les boutons à texte blanc. */
-  --primaire-texte: var(--primaire);
+  --primaire-texte: #b23b22;
   /* Rôles « trait » et « texte au survol » : anneau de focus, bordure de champ actif, filet, lien survolé. En thème sombre
      ils s'éclaircissent (3:1 / 4,5:1 sur surface sombre) alors que `--primaire` reste un fond à texte blanc. */
   --primaire-trait: var(--primaire);
-  --primaire-texte-survol: var(--primaire-hover);
+  --primaire-texte-survol: #9a3019;
   --primaire-clair: color-mix(in srgb, var(--primaire) 10%, transparent);
-  /* Fin du dégradé des avatars (indigo plus clair que `--primaire`). */
-  --primaire-degrade: #6366f1;
+  /* Fin du dégradé des avatars (corail doux plus clair que `--primaire`). */
+  --primaire-degrade: #e06d53;
   --accent-agenda: #2563eb;
   --accent-agenda-clair: color-mix(in srgb, var(--accent-agenda) 12%, transparent);
   --accent-perso: #7c3aed;
@@ -67,26 +67,26 @@
   --accent-negatif-fort: #be123c;
 
   /* ===== Couleurs : texte, fonds, bordures ===== */
-  --texte: #0f172a;
-  --texte-doux: #475569;
+  --texte: #29201b;
+  --texte-doux: #6b5b52;
   /* Texte posé sur un fond plein de couleur (bouton, pastille, jour sélectionné). */
   --texte-inverse: #ffffff;
   /* Texte et glyphes posés sur une photo ou son voile sombre : ils restent clairs quel que soit le thème. */
   --texte-sur-photo: #ffffff;
-  --fond-page: #eef2f7;
+  --fond-page: #faf6f0;
   /* Surface opaque claire (plaque de logo, bouton au survol). */
-  --surface: #ffffff;
-  --surface-douce: #f1f5f9;
+  --surface: #fffdf9;
+  --surface-douce: #f5ede2;
   /* Séparateur décoratif (trop pâle pour délimiter un champ) ; `--bordure-champ` atteint 3:1 (WCAG 1.4.11). */
   --bordure: color-mix(in srgb, var(--teinte-gris) 28%, transparent);
-  --bordure-champ: #64748b;
+  --bordure-champ: #7c6c62;
 
   /* ===== Couleurs : bases des transparences =====
      Toute couleur translucide s'écrit `color-mix(in srgb, <base> N%, transparent)`, donc ne recopie
      jamais un triplet rgb : redéfinir la base (ou la teinte de marque) suffit à tout faire suivre. */
-  --teinte-verre: #ffffff;
-  --teinte-gris: #94a3b8;
-  --teinte-ombre: #0f172a;
+  --teinte-verre: #fffdf9;
+  --teinte-gris: #a8998d;
+  --teinte-ombre: #29201b;
 
   /* ===== Couleurs : verre et dérivés partagés ===== */
   --verre-fond: color-mix(in srgb, var(--teinte-verre) 72%, transparent);
@@ -204,31 +204,31 @@
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --texte: #f1f5f9;
-    --texte-doux: #cbd5e1;
-    --fond-page: #0b1120;
-    --surface: #111827;
-    --surface-douce: #1e293b;
-    --bordure: #334155;
-    --bordure-champ: #64748b;
-    --teinte-verre: #1e293b;
-    --teinte-gris: #64748b;
-    --teinte-ombre: #020617;
-    /* Indigo foncé : le texte blanc des boutons, de l'onglet actif et du lien d'évitement garde 6,3:1. */
-    --primaire: #4f46e5;
-    --primaire-hover: #4338ca;
-    --primaire-degrade: #5457e8;
-    --primaire-texte: #c7d2fe;
-    --primaire-trait: #818cf8;
-    --primaire-texte-survol: #e0e7ff;
-    --primaire-clair: rgba(129, 140, 248, 0.22);
-    --verre-fond: rgba(17, 24, 39, 0.78);
-    --verre-fond-fort: rgba(17, 24, 39, 0.92);
-    --verre-bordure: rgba(148, 163, 184, 0.22);
-    --verre-voile: rgba(17, 24, 39, 0.65);
-    --verre-carte: rgba(30, 41, 59, 0.78);
-    --verre-survol: rgba(30, 41, 59, 0.92);
-    --neutre-fond: rgba(148, 163, 184, 0.16);
+    --texte: #faf5ef;
+    --texte-doux: #d6c8bd;
+    --fond-page: #1b1613;
+    --surface: #261f1b;
+    --surface-douce: #312823;
+    --bordure: #483b33;
+    --bordure-champ: #8c7a6e;
+    --teinte-verre: #261f1b;
+    --teinte-gris: #8c7a6e;
+    --teinte-ombre: #0e0b09;
+    /* Terracotta profond : le texte blanc des boutons, de l'onglet actif et du lien d'évitement garde >= 4,6:1. */
+    --primaire: #c84b31;
+    --primaire-hover: #b23b22;
+    --primaire-degrade: #e06d53;
+    --primaire-texte: #fda48e;
+    --primaire-trait: #f58a71;
+    --primaire-texte-survol: #fec4b6;
+    --primaire-clair: rgba(224, 109, 83, 0.22);
+    --verre-fond: rgba(38, 31, 27, 0.78);
+    --verre-fond-fort: rgba(38, 31, 27, 0.92);
+    --verre-bordure: rgba(214, 200, 189, 0.20);
+    --verre-voile: rgba(38, 31, 27, 0.65);
+    --verre-carte: rgba(49, 40, 35, 0.78);
+    --verre-survol: rgba(49, 40, 35, 0.92);
+    --neutre-fond: rgba(214, 200, 189, 0.16);
     /* Les remplissages vifs (`--accent-*`, `--accent-*-fort`) gardent leur valeur claire : ils portent du texte blanc
        (4,7:1 au pire) et les `*-clair` en dérivent. Seuls les textes posés sur surface sombre sont éclaircis. */
     --accent-agenda-texte: #93c5fd;
@@ -5379,4 +5379,280 @@ dialog.apercu-evenement-dialog::backdrop {
 .connaissances-pilule-croisee {
   border-color: color-mix(in srgb, #db2777 38%, transparent);
   color: #be185d;
+}
+
+/* ==================== Justification d'absence (« Je ne viens pas parce que… ») ==================== */
+.boite-excuse {
+  margin-top: var(--espace-3);
+  padding: var(--espace-3);
+  border-radius: var(--rayon-m);
+  border: 1px solid var(--bordure);
+  background: var(--surface-douce);
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-2);
+}
+
+.boite-excuse-entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-2);
+}
+
+.boite-excuse-titre {
+  font-size: var(--taille-s);
+  font-weight: 600;
+}
+
+.lien-discret {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: var(--texte-doux);
+  font-size: var(--taille-xs);
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.boite-excuse-raccourcis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-1);
+}
+
+.puce-excuse {
+  background: var(--surface);
+  color: var(--texte);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-pilule);
+  padding: var(--espace-1) var(--espace-2);
+  font-size: var(--taille-xs);
+  cursor: pointer;
+}
+
+.puce-excuse:hover {
+  border-color: var(--primaire-trait);
+}
+
+.boite-excuse-ligne {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-2);
+}
+
+.boite-excuse-ligne input {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.boite-excuse-ok {
+  margin: 0;
+  font-size: var(--taille-xs);
+  color: var(--accent-positif-texte);
+  font-weight: 600;
+}
+
+.ligne-presence-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-1);
+}
+
+.presence-excuse-texte {
+  margin: 0;
+  font-size: var(--taille-s);
+  font-style: italic;
+  color: var(--texte-doux);
+}
+
+/* ==================== Aperçu participants & Stats chaleureuses du tableau de bord ==================== */
+.prochain-presents {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-2);
+  flex-wrap: wrap;
+}
+
+.prochain-avatars {
+  display: flex;
+  align-items: center;
+}
+
+.prochain-avatars .pastille-ami {
+  margin-left: calc(var(--espace-1) * -1);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.prochain-avatars .pastille-ami:first-child {
+  margin-left: 0;
+}
+
+.pastille-ami {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--rayon-pilule);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--taille-xs);
+  font-weight: 700;
+  color: var(--texte-inverse);
+  background: var(--primaire);
+  flex-shrink: 0;
+}
+
+.pastille-ami-1 {
+  background: var(--accent-photos-fort);
+}
+
+.pastille-ami-2 {
+  background: var(--accent-positif-fort);
+}
+
+.bloc-stats {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-3);
+}
+
+.bloc-stats-entete {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--espace-2);
+  flex-wrap: wrap;
+}
+
+.grille-stats {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: var(--espace-3);
+}
+
+@media (min-width: 640px) {
+  .grille-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .grille-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.carte-stat {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--espace-3);
+}
+
+.carte-stat-lien {
+  text-decoration: none;
+  color: inherit;
+}
+
+.carte-stat-haut {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-2);
+}
+
+.liste-amis-stats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-2);
+}
+
+.ligne-ami-stat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-2);
+  font-size: var(--taille-s);
+}
+
+.ligne-ami-nom {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-2);
+  min-width: 0;
+}
+
+.ligne-ami-nom strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ligne-ami-compte {
+  font-size: var(--taille-xs);
+  font-weight: 600;
+  color: var(--primaire-texte);
+  white-space: nowrap;
+}
+
+.stat-grosse-valeur {
+  display: block;
+  font-size: var(--taille-xl);
+  line-height: 1.2;
+}
+
+.stat-titre-groupe {
+  display: block;
+  font-size: var(--taille-m);
+}
+
+.barre-progression {
+  width: 100%;
+  height: 0.5rem;
+  border-radius: var(--rayon-pilule);
+  background: var(--surface-douce);
+  overflow: hidden;
+}
+
+.barre-progression-remplissage {
+  height: 100%;
+  border-radius: var(--rayon-pilule);
+  background: var(--accent-positif);
+}
+
+.lien-stat {
+  font-size: var(--taille-xs);
+  font-weight: 600;
+  color: var(--primaire-texte);
+}
+
+/* ==================== Bouton Google OAuth ==================== */
+.bouton-google {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espace-2);
+  width: 100%;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.connexion-separateur {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-3);
+  color: var(--texte-doux);
+  font-size: var(--taille-xs);
+  margin: var(--espace-2) 0;
+}
+
+.connexion-separateur::before,
+.connexion-separateur::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--bordure);
 }

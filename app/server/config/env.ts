@@ -102,6 +102,8 @@ const schemaEnv = z
     ATTROUPE_VAPID_PUBLIC_KEY: z.preprocess(videEnAbsent, z.string().min(1).optional()),
     ATTROUPE_VAPID_PRIVATE_KEY: z.preprocess(videEnAbsent, z.string().min(1).optional()),
     ATTROUPE_VAPID_SUBJECT: z.preprocess(videEnAbsent, z.string().min(1).optional()),
+    GOOGLE_CLIENT_ID: z.preprocess(videEnAbsent, z.string().min(1).optional()),
+    GOOGLE_CLIENT_SECRET: z.preprocess(videEnAbsent, z.string().min(1).optional()),
     TZ: z.preprocess(videEnAbsent, z.string().min(1).default('Europe/Paris')),
   })
   .superRefine((env, ctx) => {
@@ -151,6 +153,15 @@ const schemaEnv = z
         code: 'custom',
         path: ['BREVO_SENDER_EMAIL'],
         message: 'obligatoire dès que BREVO_API_KEY est renseignée',
+      });
+    }
+
+    // Google OAuth : les deux identifiants vont ensemble (comme VAPID).
+    if ((env.GOOGLE_CLIENT_ID === undefined) !== (env.GOOGLE_CLIENT_SECRET === undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [env.GOOGLE_CLIENT_ID === undefined ? 'GOOGLE_CLIENT_ID' : 'GOOGLE_CLIENT_SECRET'],
+        message: 'GOOGLE_CLIENT_ID et GOOGLE_CLIENT_SECRET vont ensemble : renseigner les deux, ou aucun',
       });
     }
   });

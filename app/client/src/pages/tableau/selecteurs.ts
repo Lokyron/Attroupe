@@ -25,6 +25,8 @@ export type ElementCalendrier =
       readonly time_zone: string;
       readonly location_name: string | null;
       readonly mon_statut: StatutPresence;
+      readonly nb_presents?: number | undefined;
+      readonly presents_apercu?: readonly string[] | undefined;
     }
   | {
       readonly sorte: 'perso';
@@ -110,6 +112,8 @@ export function elementsCalendrier(
           time_zone: e.time_zone,
           location_name: e.location_name,
           mon_statut: e.mon_statut,
+          nb_presents: e.nb_presents,
+          presents_apercu: e.presents_apercu,
         }));
   const persos: ElementCalendrier[] =
     filtreCalendrier === 'groupes'

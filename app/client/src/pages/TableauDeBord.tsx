@@ -12,6 +12,7 @@ import { t } from '../i18n';
 import { etatActionsCreation } from '../lib/actions-creation';
 import { BlocAFaire } from './tableau/BlocAFaire';
 import { BlocSolde } from './tableau/BlocSolde';
+import { BlocStatistiques } from './tableau/BlocStatistiques';
 import { CarteProchain } from './tableau/CarteProchain';
 import { Pli } from './tableau/Pli';
 import { WidgetAgenda } from './tableau/WidgetAgenda';
@@ -25,6 +26,7 @@ import {
   lienElementCalendrier,
   nonTermines,
   prochainEvenement,
+  resumerSoldes,
   soldesParGroupe,
   type ElementCalendrier,
   type FiltreCalendrier,
@@ -45,6 +47,8 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
   const [vueCalendrier, setVueCalendrier] = useState<VueCalendrier>('semaine');
   const [jourSelectionne, setJourSelectionne] = useState<string | null>(null);
   const [envoiRsvpId, setEnvoiRsvpId] = useState<string | null>(null);
+  const [excuseOuverteId, setExcuseOuverteId] = useState<string | null>(null);
+  const [excuseEnregistreeId, setExcuseEnregistreeId] = useState<string | null>(null);
   const [apercu, setApercu] = useState<ApercuCible | null>(null);
   const navigation = useNavigationCalendrier(vueCalendrier);
   const tableau = useTableauDeBord();
@@ -59,8 +63,26 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
   const repondreDirectement = async (groupId: string, eventId: string, status: ReponsePresence): Promise<void> => {
     if (envoiRsvpId !== null) return;
     setEnvoiRsvpId(eventId);
+    setExcuseEnregistreeId(null);
     try {
       await repondre(groupId, eventId, { status, guests_count: 0, comment: null });
+      setExcuseOuverteId(status === 'no' ? eventId : null);
+      await Promise.all([tableau.rafraichir(), fenetre.recharger()]);
+    } finally {
+      setEnvoiRsvpId(null);
+    }
+  };
+
+  const enregistrerExcuse = async (groupId: string, eventId: string, raison: string): Promise<void> => {
+    if (envoiRsvpId !== null) return;
+    setEnvoiRsvpId(eventId);
+    try {
+      await repondre(groupId, eventId, {
+        status: 'no',
+        guests_count: 0,
+        comment: raison === '' ? null : raison,
+      });
+      setExcuseEnregistreeId(eventId);
       await Promise.all([tableau.rafraichir(), fenetre.recharger()]);
     } finally {
       setEnvoiRsvpId(null);
@@ -113,6 +135,7 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
     [donnees, jourActuel, moi.invitations_en_attente, prochain],
   );
   const soldes = useMemo(() => soldesParGroupe(donnees?.soldes ?? []), [donnees]);
+  const resumeSoldes = useMemo(() => resumerSoldes(donnees?.soldes ?? []), [donnees]);
   const groupePhotos = groupeDesPhotos(donnees?.groupes ?? [], []);
   const photos = donnees?.photos ?? [];
 
@@ -158,7 +181,11 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
                 lienCreation={lienCreation}
                 aucunGroupe={donnees.groupes.length === 0}
                 envoiEnCours={prochain !== null && prochain.sorte === 'groupe' && envoiRsvpId === prochain.id}
+                excuseOuverte={prochain !== null && prochain.sorte === 'groupe' && excuseOuverteId === prochain.id}
+                excuseEnregistree={prochain !== null && prochain.sorte === 'groupe' && excuseEnregistreeId === prochain.id}
                 onRepondre={(groupId, id, statut) => void repondreDirectement(groupId, id, statut)}
+                onEnregistrerExcuse={(groupId, id, raison) => void enregistrerExcuse(groupId, id, raison)}
+                onFermerExcuse={() => setExcuseOuverteId(null)}
                 onOuvrir={prochain !== null ? () => ouvrirElement(prochain) : undefined}
               />
               <BlocAFaire
@@ -168,6 +195,12 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
                 onOuvrir={ouvrirElement}
               />
             </div>
+
+            <BlocStatistiques
+              statistiques={donnees.statistiques}
+              resumeSoldes={resumeSoldes}
+              premierGroupeId={donnees.groupes[0]?.group_id ?? null}
+            />
 
             <WidgetAgenda
               elements={elementsAgenda}

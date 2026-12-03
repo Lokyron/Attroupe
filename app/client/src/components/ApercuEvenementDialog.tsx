@@ -9,6 +9,7 @@ import {
 } from '../api/evenements';
 import { t } from '../i18n';
 import { cleAccord } from '../lib/pluriel';
+import { BoiteExcuseAbsence } from './BoiteExcuseAbsence';
 import { Erreur, messageDe } from './Erreur';
 import { FormulaireEvenement } from './FormulaireEvenement';
 import { IconeCalendrier, IconeLieu } from './Icones';
@@ -57,6 +58,8 @@ export function ApercuEvenementDialog({
   const [presences, setPresences] = useState<Presences | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoiRsvp, setEnvoiRsvp] = useState(false);
+  const [excuseOuverte, setExcuseOuverte] = useState(false);
+  const [excuseEnregistree, setExcuseEnregistree] = useState(false);
   const [edition, setEdition] = useState(false);
 
   useEffect(() => {
@@ -97,6 +100,8 @@ export function ApercuEvenementDialog({
     setDetail(null);
     setPresences(null);
     setErreur(null);
+    setExcuseOuverte(false);
+    setExcuseEnregistree(false);
     setEdition(false);
     if (cible === null || cible.sorte !== 'groupe') return;
     let abandonne = false;
@@ -115,18 +120,30 @@ export function ApercuEvenementDialog({
     };
   }, [cible]);
 
-  const envoyerReponse = async (statut: ReponsePresence): Promise<void> => {
+  const envoyerReponse = async (statut: ReponsePresence, raison?: string): Promise<void> => {
     if (cible === null || cible.sorte !== 'groupe' || envoiRsvp) return;
     setEnvoiRsvp(true);
     setErreur(null);
+    setExcuseEnregistree(false);
     try {
+      const commentaire =
+        raison !== undefined
+          ? raison === ''
+            ? null
+            : raison
+          : (detail?.ma_presence?.comment ?? null);
       const maj = await repondre(cible.groupId, cible.eventId, {
         status: statut,
-        guests_count: detail?.ma_presence?.guests_count ?? 0,
-        comment: detail?.ma_presence?.comment ?? null,
+        guests_count: statut === 'no' ? 0 : (detail?.ma_presence?.guests_count ?? 0),
+        comment: commentaire,
       });
       setDetail(maj);
       setPresences(await lirePresences(cible.groupId, cible.eventId));
+      if (raison !== undefined) {
+        setExcuseEnregistree(true);
+      } else {
+        setExcuseOuverte(statut === 'no');
+      }
       onRsvpChange?.();
     } catch (err: unknown) {
       setErreur(messageDe(err));
@@ -266,6 +283,15 @@ export function ApercuEvenementDialog({
                       })}
                       {` · ${t('presence.n_yes', { n: String(presences.compteurs.yes) })} · ${t('presence.n_maybe', { n: String(presences.compteurs.maybe) })} · ${t('presence.n_no', { n: String(presences.compteurs.no) })}`}
                     </p>
+                  )}
+                  {excuseOuverte && monStatut === 'no' && (
+                    <BoiteExcuseAbsence
+                      valeurInitiale={detail?.ma_presence?.comment ?? ''}
+                      enCours={envoiRsvp}
+                      enregistree={excuseEnregistree}
+                      onEnregistrer={(raison) => envoyerReponse('no', raison)}
+                      onFermer={() => setExcuseOuverte(false)}
+                    />
                   )}
                 </div>
               )}

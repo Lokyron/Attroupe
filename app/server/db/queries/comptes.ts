@@ -33,10 +33,10 @@ export interface CompteAuthentifiable {
   readonly password_hash: string | null;
 }
 
-/** Compte dont l'identité vient d'être PROUVÉE (mot de passe vérifié) : non fabricable hors de ce module. */
+/** Compte dont l'identité vient d'être PROUVÉE (mot de passe ou fournisseur externe vérifié) : non fabricable hors de ce module. */
 export interface CompteProuve {
   readonly [MARQUE_PREUVE]: true;
-  readonly password_hash: string;
+  readonly password_hash: string | null;
 }
 
 /** Les identifiants des comptes ne sortent pas de ce module. Deux tables distinctes : un compte non prouvé ne sert jamais de preuve, même à l'exécution. */
@@ -90,6 +90,112 @@ export async function prouverParMotDePasse(
   const preuve: CompteProuve = Object.freeze({ [MARQUE_PREUVE]: true as const, password_hash: compte.password_hash });
   IDENTIFIANTS_PROUVES.set(preuve, identifiantDe(compte));
   return preuve;
+}
+
+export interface ProfilGoogle {
+  readonly googleSub: string;
+  readonly email: string;
+  readonly emailVerifie: boolean;
+  readonly nomAffiche: string;
+  readonly inscriptionOuverte: boolean;
+}
+
+export type ResultatAuthGoogle =
+  | { readonly ok: true; readonly preuve: CompteProuve; readonly cree: boolean }
+  | { readonly ok: false; readonly raison: 'inscription_fermee' | 'email_non_verifie' | 'compte_desactive' };
+
+function fabriquerUsernameUnique(base: Base, email: string): string {
+  const brut = (email.split('@')[0] ?? 'ami')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9_]/g, '_')
+    .replace(/^_+|_+$/g, '');
+  const racine = brut.length >= 3 ? brut.slice(0, 20) : 'ami_attroupe';
+  let candidat = racine;
+  let suffixe = 1;
+  while (preparer(base, 'SELECT 1 FROM users WHERE lower(username) = lower(?)').get(candidat) !== undefined) {
+    candidat = `${racine.slice(0, 20)}_${suffixe}`;
+    suffixe += 1;
+  }
+  return candidat;
+}
+
+/**
+ * Authentifie (ou crée si l'inscription est ouverte) un compte à partir d'un profil Google vérifié.
+ * Fabrique un `CompteProuve` uniquement après correspondance sur `google_sub` ou e-mail vérifié.
+ */
+export function authentifierParGoogle(base: Base, profil: ProfilGoogle, maintenant: string): ResultatAuthGoogle {
+  return executerEnTransaction(base, () => {
+    const parSub = preparer(
+      base,
+      'SELECT id, display_name, password_hash, disabled_at, anonymized_at FROM users WHERE google_sub = ?',
+    ).get(profil.googleSub);
+
+    if (parSub !== undefined) {
+      const ligne = z
+        .object({
+          id: z.string(),
+          password_hash: z.string().nullable(),
+          disabled_at: z.string().nullable(),
+          anonymized_at: z.string().nullable(),
+        })
+        .parse(parSub);
+      if (ligne.disabled_at !== null || ligne.anonymized_at !== null) {
+        return { ok: false, raison: 'compte_desactive' } as const;
+      }
+      const preuve: CompteProuve = Object.freeze({ [MARQUE_PREUVE]: true as const, password_hash: ligne.password_hash });
+      IDENTIFIANTS_PROUVES.set(preuve, ligne.id);
+      return { ok: true, preuve, cree: false } as const;
+    }
+
+    if (!profil.emailVerifie) {
+      return { ok: false, raison: 'email_non_verifie' } as const;
+    }
+
+    const parEmail = preparer(
+      base,
+      'SELECT id, password_hash, email_verified_at, disabled_at, anonymized_at FROM users WHERE lower(email) = lower(?) AND anonymized_at IS NULL',
+    ).get(profil.email);
+
+    if (parEmail !== undefined) {
+      const ligne = z
+        .object({
+          id: z.string(),
+          password_hash: z.string().nullable(),
+          email_verified_at: z.string().nullable(),
+          disabled_at: z.string().nullable(),
+        })
+        .parse(parEmail);
+      if (ligne.disabled_at !== null) {
+        return { ok: false, raison: 'compte_desactive' } as const;
+      }
+      preparer(
+        base,
+        'UPDATE users SET google_sub = ?, email_verified_at = COALESCE(email_verified_at, ?), updated_at = ? WHERE id = ?',
+      ).run(profil.googleSub, maintenant, maintenant, ligne.id);
+      const preuve: CompteProuve = Object.freeze({ [MARQUE_PREUVE]: true as const, password_hash: ligne.password_hash });
+      IDENTIFIANTS_PROUVES.set(preuve, ligne.id);
+      return { ok: true, preuve, cree: false } as const;
+    }
+
+    if (!profil.inscriptionOuverte) {
+      return { ok: false, raison: 'inscription_fermee' } as const;
+    }
+
+    const id = nouvelIdentifiant();
+    const username = fabriquerUsernameUnique(base, profil.email);
+    const nomAffiche = profil.nomAffiche.trim().slice(0, 80) || username;
+    preparer(
+      base,
+      `INSERT INTO users (id, email, email_verified_at, username, display_name, password_hash, google_sub, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?)`,
+    ).run(id, profil.email.toLowerCase(), maintenant, username, nomAffiche, profil.googleSub, maintenant, maintenant);
+
+    const preuve: CompteProuve = Object.freeze({ [MARQUE_PREUVE]: true as const, password_hash: null });
+    IDENTIFIANTS_PROUVES.set(preuve, id);
+    return { ok: true, preuve, cree: true } as const;
+  });
 }
 
 // --- Inscription -------------------------------------------------------------------------------

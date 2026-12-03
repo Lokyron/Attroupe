@@ -260,6 +260,9 @@ paire est générée au premier usage).
 `ATTROUPE_IMMICH_ALLOW_PRIVATE` ne s'applique **pas** au push : la tolérance accordée à Immich en
 homelab ne vaut pas pour une URL choisie par le client.
 
+**Authentification Google** (facultatif, terrain préparé) : `GOOGLE_CLIENT_ID` et
+`GOOGLE_CLIENT_SECRET` (vont ensemble ; sans elles, seule la connexion classique reste active).
+
 Licence du dépôt : **AGPL-3.0**. Dépôt public : <https://github.com/Lokyron/Attroupe>.
 
 ## 5. Guide d'installation & démarrage local

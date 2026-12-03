@@ -312,3 +312,76 @@ export function lirePresences(scope: GroupScope, evenementId: string): Presences
     sans_reponse: sansReponse,
   };
 }
+
+const ligneStatRythme = z.object({
+  nb_evenements_groupe: z.number(),
+  nb_yes: z.number(),
+  nb_reponses: z.number(),
+  nb_hote: z.number(),
+});
+
+const lignePresenceSimple = z.object({
+  event_id: z.string(),
+  membership_id: z.string(),
+});
+
+export interface StatistiquesGroupeMembre {
+  readonly nb_evenements_groupe: number;
+  readonly nb_yes: number;
+  readonly nb_reponses: number;
+  readonly nb_hote: number;
+  readonly amis_vus: Array<{ readonly user_id: string; readonly display_name: string; readonly nb_sorties: number }>;
+}
+
+/**
+ * Statistiques de participation du membre courant et des amis croisés sur les événements publiés du groupe
+ * depuis `depuisIso`. Toutes les requêtes filtrent explicitement sur `group_id = ?`.
+ */
+export function statistiquesGroupeMembre(scope: GroupScope, depuisIso: string): StatistiquesGroupeMembre {
+  const base = baseDeScope(scope);
+  const rythme = ligneStatRythme.parse(
+    preparer(
+      base,
+      `SELECT COUNT(DISTINCT e.id) AS nb_evenements_groupe,
+         COALESCE(SUM(CASE WHEN a.status = 'yes' THEN 1 ELSE 0 END), 0) AS nb_yes,
+         COALESCE(SUM(CASE WHEN a.status IS NOT NULL THEN 1 ELSE 0 END), 0) AS nb_reponses,
+         COALESCE(SUM(CASE WHEN e.host_membership_id = ? THEN 1 WHEN e.created_by_membership_id = ? THEN 1 ELSE 0 END), 0) AS nb_hote
+       FROM events AS e
+       LEFT JOIN event_attendances AS a ON a.event_id = e.id AND a.group_id = e.group_id AND a.membership_id = ?
+       WHERE e.group_id = ? AND e.status = 'published' AND e.starts_at >= ?`,
+    ).get(scope.membershipId, scope.membershipId, scope.membershipId, scope.groupId, depuisIso),
+  );
+
+  const presencesOui = preparer(
+    base,
+    `SELECT a.event_id AS event_id, a.membership_id AS membership_id
+     FROM event_attendances AS a
+     JOIN events AS e ON e.id = a.event_id AND e.group_id = a.group_id
+     WHERE a.group_id = ? AND e.status = 'published' AND e.starts_at >= ? AND a.status = 'yes'`,
+  )
+    .all(scope.groupId, depuisIso)
+    .map((ligne) => lignePresenceSimple.parse(ligne));
+
+  const mesEvenementsOui = new Set(
+    presencesOui.filter((p) => p.membership_id === scope.membershipId).map((p) => p.event_id),
+  );
+  const membresActifs = new Map(
+    listerMembres(scope)
+      .filter((m) => m.status === 'active' && m.id !== scope.membershipId)
+      .map((m) => [m.id, m]),
+  );
+  const sortiesParAmi = new Map<string, { user_id: string; display_name: string; nb_sorties: number }>();
+  for (const p of presencesOui) {
+    if (!mesEvenementsOui.has(p.event_id)) continue;
+    const membre = membresActifs.get(p.membership_id);
+    if (membre === undefined) continue;
+    const courant = sortiesParAmi.get(membre.id);
+    sortiesParAmi.set(membre.id, {
+      user_id: membre.id,
+      display_name: membre.display_name,
+      nb_sorties: (courant?.nb_sorties ?? 0) + 1,
+    });
+  }
+
+  return { ...rythme, amis_vus: [...sortiesParAmi.values()] };
+}
