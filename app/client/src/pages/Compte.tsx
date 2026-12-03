@@ -30,6 +30,44 @@ import { t } from '../i18n';
 import { ChampsPeriode } from '../components/ChampsPeriode';
 import { IconeDeconnexion } from '../components/Icones';
 import { initialesDe } from '../lib/initiales';
+import { enregistrerPreferenceTheme, lirePreferenceTheme, type PreferenceTheme } from '../lib/theme';
+
+const OPTIONS_THEME: ReadonlyArray<{ valeur: PreferenceTheme; cle: 'compte.theme_clair' | 'compte.theme_sombre' | 'compte.theme_auto' }> = [
+  { valeur: 'clair', cle: 'compte.theme_clair' },
+  { valeur: 'sombre', cle: 'compte.theme_sombre' },
+  { valeur: 'auto', cle: 'compte.theme_auto' },
+];
+
+function CarteApparence() {
+  const [preference, setPreference] = useState<PreferenceTheme>(() => lirePreferenceTheme());
+
+  const choisir = (nouvelle: PreferenceTheme): void => {
+    setPreference(nouvelle);
+    enregistrerPreferenceTheme(nouvelle);
+  };
+
+  return (
+    <section className="carte" aria-labelledby="titre-apparence">
+      <div className="carte-entete">
+        <h3 id="titre-apparence">{t('compte.apparence_titre')}</h3>
+      </div>
+      <p className="texte-doux">{t('compte.apparence_aide')}</p>
+      <div className="votes-segmentes" role="group" aria-label={t('compte.apparence_titre')}>
+        {OPTIONS_THEME.map((opt) => (
+          <button
+            key={opt.valeur}
+            type="button"
+            className="vote-btn"
+            aria-pressed={preference === opt.valeur}
+            onClick={() => choisir(opt.valeur)}
+          >
+            {t(opt.cle)}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 const LOCALE = 'fr-FR';
 
@@ -747,6 +785,7 @@ export function Compte({
         <>
           <CarteProfil moi={moi} onProfilChange={onProfilChange} />
           <CartePhotoProfil moi={moi} onProfilChange={onProfilChange} />
+          <CarteApparence />
           <CarteSecurite />
         </>
       )}

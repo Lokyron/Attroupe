@@ -201,8 +201,7 @@
   }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+:root[data-theme='sombre'] {
     color-scheme: dark;
     --texte: #faf5ef;
     --texte-doux: #d6c8bd;
@@ -239,16 +238,15 @@
     --accent-perso-texte: #c4b5fd;
     --accent-negatif-profond: #fda4af;
     --accent-positif-profond: #6ee7b7;
-  }
+}
 
-  @supports (color: color-mix(in srgb, red 50%, transparent)) {
-    :root {
-      --voile-photo-fort: color-mix(in srgb, var(--teinte-ombre) 82%, transparent);
-      --voile-photo-leger: color-mix(in srgb, var(--teinte-ombre) 10%, transparent);
-      --voile-photo-plus: color-mix(in srgb, var(--teinte-ombre) 55%, transparent);
-      --voile-photo-bouton: color-mix(in srgb, var(--teinte-ombre) 72%, transparent);
-      --voile-visionneuse: color-mix(in srgb, var(--teinte-ombre) 90%, transparent);
-    }
+@supports (color: color-mix(in srgb, red 50%, transparent)) {
+  :root[data-theme='sombre'] {
+    --voile-photo-fort: color-mix(in srgb, var(--teinte-ombre) 82%, transparent);
+    --voile-photo-leger: color-mix(in srgb, var(--teinte-ombre) 10%, transparent);
+    --voile-photo-plus: color-mix(in srgb, var(--teinte-ombre) 55%, transparent);
+    --voile-photo-bouton: color-mix(in srgb, var(--teinte-ombre) 72%, transparent);
+    --voile-visionneuse: color-mix(in srgb, var(--teinte-ombre) 90%, transparent);
   }
 }
 

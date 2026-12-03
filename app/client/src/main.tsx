@@ -1,7 +1,10 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { initialiserTheme } from './lib/theme';
 import './styles.css';
+
+initialiserTheme();
 
 const racine = document.getElementById('racine');
 if (racine === null) throw new Error("Élément #racine introuvable dans index.html.");
