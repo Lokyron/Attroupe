@@ -8,7 +8,12 @@ import {
   supprimerGroupe as supprimerGroupeEnBase,
   type Groupe,
 } from '../db/queries/groupes.js';
-import { inviterParEmail, inviterParNomUtilisateur, revoquerInvitation as revoquerInvitationEnBase } from '../db/queries/invitations.js';
+import {
+  inviterParEmail,
+  inviterParNomUtilisateur,
+  renvoyerInvitation as renvoyerInvitationEnBase,
+  revoquerInvitation as revoquerInvitationEnBase,
+} from '../db/queries/invitations.js';
 import { changerRole as changerRoleEnBase, quitter as quitterEnBase, retirerMembre as retirerMembreEnBase } from '../db/queries/membres.js';
 import { lireProfil } from '../db/queries/comptes.js';
 import { lireConfigImmich } from '../db/queries/immich.js';
@@ -141,4 +146,24 @@ export function revoquerInvitation(contexte: Contexte, scope: GroupScope, invita
   const resultat = revoquerInvitationEnBase(scope, invitationId, versInstant(contexte.horloge()));
   if (resultat === 'introuvable') throw new ErreurHttp(404, 'invitation.introuvable');
   if (resultat === 'non_en_attente') throw new ErreurHttp(409, 'invitation.non_en_attente');
+}
+
+export function renvoyerInvitation(contexte: Contexte, auth: Authentification, scope: GroupScope, invitationId: string): void {
+  const maintenant = contexte.horloge();
+  const expireLe = versInstant(plus(maintenant, DUREE_INVITATION_MS));
+  const groupe = detailGroupe(scope);
+  const invitant = lireProfil(auth.portee).display_name;
+  const resultat = renvoyerInvitationEnBase(
+    scope,
+    invitationId,
+    {
+      expireLe,
+      fabriquerEmail: (nouvelId, email, message) =>
+        emailInvitation({ to: email, invitant, groupe: groupe.name, groupeId: scope.groupId, message }, nouvelId),
+    },
+    versInstant(maintenant),
+  );
+  if (resultat === 'introuvable') throw new ErreurHttp(404, 'invitation.introuvable');
+  if (resultat === 'non_en_attente') throw new ErreurHttp(409, 'invitation.non_en_attente');
+  if (resultat === 'pas_par_email') throw new ErreurHttp(409, 'invitation.non_renvoyable');
 }

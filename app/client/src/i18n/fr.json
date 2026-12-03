@@ -109,6 +109,8 @@
   "invitations_emises.inviter": "Inviter",
   "invitations_emises.envoyee": "Si la personne peut être invitée, l’invitation apparaît dans la liste ci-dessous.",
   "invitations_emises.revoquer": "Révoquer",
+  "invitations_emises.renvoyer": "Renvoyer le lien",
+  "invitations_emises.renvoyee": "Nouveau lien d’invitation envoyé par e-mail.",
   "invitations_emises.statut_pending": "en attente",
   "invitations_emises.statut_accepted": "acceptée",
   "invitations_emises.statut_declined": "refusée",

@@ -11,6 +11,7 @@ import {
   inviter,
   modifierGroupe,
   quitter,
+  renvoyerInvitation,
   retirerMembre,
   revoquerInvitation,
   supprimerGroupeService,
@@ -110,6 +111,11 @@ function routesDuGroupe(contexte: Contexte): Router {
   routeur.delete('/invitations/:invitationId', exigerAdminGroupe, (req, res) => {
     revoquerInvitation(contexte, scopeDe(req), parametre(req, 'invitationId'));
     res.json({ ok: true });
+  });
+
+  routeur.post('/invitations/:invitationId/renvoyer', exigerAdminGroupe, cadence(contexte, 'invitation'), (req, res) => {
+    renvoyerInvitation(contexte, exigerSession(req), scopeDe(req), parametre(req, 'invitationId'));
+    res.status(202).json({ ok: true });
   });
 
   // Disponibilités partagées dans ce groupe, sous le plafond de chaque membre (lot 8, ADR-0017).

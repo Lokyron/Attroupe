@@ -215,6 +215,7 @@ export const REGISTRE: readonly EntreeRoute[] = [
   { methode: 'GET', chemin: '/api/groupes/:groupId/invitations', exige: 'admin' },
   { methode: 'POST', chemin: '/api/groupes/:groupId/invitations', exige: 'admin', corps: { emails: ['forge@exemple.test', 'forge2@exemple.test'] } },
   { methode: 'DELETE', chemin: '/api/groupes/:groupId/invitations/:invitationId', exige: 'admin', ressources: { invitationId: 'invitation' } },
+  { methode: 'POST', chemin: '/api/groupes/:groupId/invitations/:invitationId/renvoyer', exige: 'admin', ressources: { invitationId: 'invitation' } },
   // Disponibilités partagées dans le groupe (lot 8), sous le plafond de chaque membre (ADR-0017).
   { methode: 'GET', chemin: '/api/groupes/:groupId/disponibilites', exige: 'appartenance', requete: { du: '2027-03-01', au: '2027-03-31' } },
 

@@ -279,6 +279,10 @@ export async function revoquerInvitation(groupId: string, invitationId: string):
   await appeler('DELETE', `/api/groupes/${encodeURIComponent(groupId)}/invitations/${encodeURIComponent(invitationId)}`);
 }
 
+export async function renvoyerInvitation(groupId: string, invitationId: string): Promise<void> {
+  await appeler('POST', `/api/groupes/${encodeURIComponent(groupId)}/invitations/${encodeURIComponent(invitationId)}/renvoyer`);
+}
+
 export async function listerInvitationsRecues(): Promise<InvitationRecue[]> {
   const r = await appeler('GET', '/api/moi/invitations');
   return liste(champ(r, 'invitations')).map((i) => ({

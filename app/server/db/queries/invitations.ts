@@ -159,6 +159,44 @@ export function revoquerInvitation(scope: GroupScope, invitationId: string, main
   });
 }
 
+export type ResultatRenvoi = 'renvoyee' | 'introuvable' | 'non_en_attente' | 'pas_par_email';
+
+/**
+ * Révoque l'invitation par e-mail en attente (invalidant l'ancien lien perdu) et en crée une nouvelle
+ * pour la même adresse, avec une nouvelle échéance et un nouvel e-mail en file.
+ */
+export function renvoyerInvitation(
+  scope: GroupScope,
+  invitationId: string,
+  options: { readonly expireLe: string; readonly fabriquerEmail: (nouvelId: string, email: string, message: string | null) => EmailAEnfiler },
+  maintenant: string,
+): ResultatRenvoi {
+  const base = baseDeScope(scope);
+  return scope.transaction(() => {
+    const invitation = scope.un<{
+      kind: string;
+      status: string;
+      email: string | null;
+      role: 'admin' | 'member';
+      message: string | null;
+    }>('invitations', invitationId);
+    if (invitation === undefined) return 'introuvable' as const;
+    if (invitation.status !== 'pending') return 'non_en_attente' as const;
+    if (invitation.kind !== 'email' || invitation.email === null) return 'pas_par_email' as const;
+
+    scope.modifier('invitations', invitationId, { status: 'revoked', responded_at: maintenant });
+    const nouvelId = scope.inserer('invitations', {
+      kind: 'email',
+      email: invitation.email,
+      role: invitation.role,
+      message: invitation.message,
+      expires_at: options.expireLe,
+    });
+    enfilerEmail(base, options.fabriquerEmail(nouvelId, invitation.email, invitation.message), maintenant);
+    return 'renvoyee' as const;
+  });
+}
+
 /**
  * À l'envoi de l'e-mail : donne son jeton à l'invitation (empreinte + échéance qui part de MAINTENANT). Faux — et l'e-mail ne
  * doit pas partir — si l'invitation n'est plus en attente (révoquée, acceptée, expirée) ou si la demande est trop ancienne.

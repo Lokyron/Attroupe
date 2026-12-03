@@ -6,6 +6,7 @@ import {
   listerMembres,
   modifierGroupe,
   quitterGroupe,
+  renvoyerInvitation,
   retirerMembre,
   revoquerInvitation,
   supprimerGroupe,
@@ -204,6 +205,17 @@ export function Groupe({
         setCible('');
         setInfo(t('invitations_emises.envoyee'));
       },
+    );
+  };
+
+  const renvoyer = (cibleInv: InvitationEmise): void => {
+    agir(
+      revocation,
+      async () => {
+        await renvoyerInvitation(groupId, cibleInv.id);
+        await rafraichir();
+      },
+      () => setInfo(t('invitations_emises.renvoyee')),
     );
   };
 
@@ -431,19 +443,36 @@ export function Groupe({
                         <span className="ligne-meta">{t(`invitations_emises.statut_${i.status}` as CleTexte)}</span>
                       </div>
                       {i.status === 'pending' && (
-                        <button
-                          type="button"
-                          className="bouton-compact"
-                          aria-label={
-                            cibleInvitation(i) === ''
-                              ? undefined
-                              : `${t('invitations_emises.revoquer')} ${cibleInvitation(i)}`
-                          }
-                          disabled={revocation.enCours}
-                          onClick={() => setARevoquer(i)}
-                        >
-                          {t('invitations_emises.revoquer')}
-                        </button>
+                        <div className="barre-compacte">
+                          {i.kind === 'email' && (
+                            <button
+                              type="button"
+                              className="bouton-compact"
+                              aria-label={
+                                cibleInvitation(i) === ''
+                                  ? undefined
+                                  : `${t('invitations_emises.renvoyer')} ${cibleInvitation(i)}`
+                              }
+                              disabled={revocation.enCours}
+                              onClick={() => renvoyer(i)}
+                            >
+                              {t('invitations_emises.renvoyer')}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="bouton-compact"
+                            aria-label={
+                              cibleInvitation(i) === ''
+                                ? undefined
+                                : `${t('invitations_emises.revoquer')} ${cibleInvitation(i)}`
+                            }
+                            disabled={revocation.enCours}
+                            onClick={() => setARevoquer(i)}
+                          >
+                            {t('invitations_emises.revoquer')}
+                          </button>
+                        </div>
                       )}
                     </li>
                   ))}
