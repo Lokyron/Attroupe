@@ -5650,6 +5650,58 @@ dialog.apercu-evenement-dialog::backdrop {
   margin-top: auto;
 }
 
+/* ==================== Bannière d'activation des notifications push ==================== */
+.banniere-push {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-3);
+  margin-bottom: var(--espace-4);
+  padding: var(--espace-3) var(--espace-4);
+  border-radius: var(--rayon-l);
+  border: 1px solid var(--bordure);
+  background: var(--verre-fond-fort);
+  box-shadow: var(--ombre);
+}
+
+.banniere-push-contenu {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espace-3);
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.banniere-push-icone {
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--rayon-pilule);
+  background: var(--primaire-clair);
+  color: var(--primaire-texte);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.banniere-push-texte {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-1);
+}
+
+.banniere-push-texte p {
+  margin: 0;
+}
+
+.banniere-push-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-2);
+  flex-shrink: 0;
+}
+
 /* ==================== Bouton Google OAuth ==================== */
 .bouton-google {
   display: inline-flex;

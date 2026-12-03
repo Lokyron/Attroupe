@@ -13,6 +13,7 @@ import {
 } from './components/Icones';
 import { Erreur, messageDe } from './components/Erreur';
 import { BanniereInstallation } from './components/BanniereInstallation';
+import { BanniereNotificationsPush } from './components/BanniereNotificationsPush';
 import { FeuilleCreation } from './components/FeuilleCreation';
 import { FournisseurGroupe } from './components/FournisseurGroupe';
 import { PiedDePage } from './components/PiedDePage';
@@ -582,6 +583,7 @@ export function App() {
             </a>
           </div>
         </header>
+        <BanniereNotificationsPush />
 
         <div
           key={

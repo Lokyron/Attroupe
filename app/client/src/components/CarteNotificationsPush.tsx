@@ -2,47 +2,19 @@ import { useCallback, useEffect, useState } from 'react';
 import { ErreurApi, ErreurLocale } from '../api/client';
 import { useSoumission } from '../hooks/useSoumission';
 import {
-  enregistrerAbonnementPush,
   lireClePush,
   supprimerAbonnementPush,
   testerNotificationPush,
 } from '../api/notifications';
 import { t } from '../i18n';
 import { cleAccord } from '../lib/pluriel';
+import {
+  activerAbonnementPush,
+  EVENEMENT_PUSH_CHANGE,
+  verifierAbonnementPush,
+  type EtatPush,
+} from '../lib/push-navigateur';
 import { Erreur, messageDe } from './Erreur';
-
-type EtatPush = 'chargement' | 'non_supporte' | 'https_requis' | 'bloquee' | 'inactive' | 'active';
-
-function base64UrlVersUint8Array(base64Url: string): Uint8Array<ArrayBuffer> {
-  const padding = '='.repeat((4 - (base64Url.length % 4)) % 4);
-  const base64 = (base64Url + padding).replace(/-/g, '+').replace(/_/g, '/');
-  const binaire = window.atob(base64);
-  const tampon = new ArrayBuffer(binaire.length);
-  const octets = new Uint8Array(tampon);
-  for (let i = 0; i < binaire.length; i += 1) {
-    octets[i] = binaire.charCodeAt(i);
-  }
-  return octets;
-}
-
-function arrayBufferVersBase64Url(tampon: ArrayBuffer | null): string {
-  if (tampon === null) return '';
-  const octets = new Uint8Array(tampon);
-  let binaire = '';
-  for (let i = 0; i < octets.length; i += 1) {
-    binaire += String.fromCharCode(octets[i] ?? 0);
-  }
-  return window.btoa(binaire).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-function supportPushNavigateur(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    'serviceWorker' in navigator &&
-    'PushManager' in window &&
-    'Notification' in window
-  );
-}
 
 /** Carte réutilisable pour activer, tester et désactiver les notifications Push Web sur l'appareil courant. */
 export function CarteNotificationsPush() {
@@ -57,36 +29,10 @@ export function CarteNotificationsPush() {
   const [erreur, setErreur] = useState<string | null>(null);
 
   const verifierEtat = useCallback(async (): Promise<void> => {
-    if (!supportPushNavigateur()) {
-      setEtat('non_supporte');
-      return;
-    }
-    if (!window.isSecureContext) {
-      setEtat('https_requis');
-      return;
-    }
-    if (Notification.permission === 'denied') {
-      setEtat('bloquee');
-      return;
-    }
-
-    try {
-      const [cle, registration] = await Promise.all([
-        lireClePush().catch((err: unknown) => {
-          console.error('Push : lecture de la clé publique impossible', err);
-          return null;
-        }),
-        navigator.serviceWorker.getRegistration(),
-      ]);
-      if (cle !== null) setNbAppareils(cle.nb_appareils);
-      const sub = registration !== undefined ? await registration.pushManager.getSubscription() : null;
-      setAbonnement(sub);
-      setEtat(sub !== null && Notification.permission === 'granted' ? 'active' : 'inactive');
-    } catch (err: unknown) {
-      // Service worker absent ou injoignable : on journalise, sinon le bouton d'activation échouerait sans explication.
-      console.error('Push : état de l\'abonnement illisible', err);
-      setEtat('inactive');
-    }
+    const res = await verifierAbonnementPush({ lireCompteur: true });
+    setEtat(res.etat);
+    setAbonnement(res.abonnement);
+    if (res.nbAppareils !== null) setNbAppareils(res.nbAppareils);
   }, []);
 
   // Le compteur est secondaire : son échec est journalisé mais ne remet pas en cause l'action qui vient de réussir.
@@ -101,6 +47,11 @@ export function CarteNotificationsPush() {
 
   useEffect(() => {
     void verifierEtat();
+    const surChangement = (): void => {
+      void verifierEtat();
+    };
+    window.addEventListener(EVENEMENT_PUSH_CHANGE, surChangement);
+    return () => window.removeEventListener(EVENEMENT_PUSH_CHANGE, surChangement);
   }, [verifierEtat]);
 
   const activer = (): void => {
@@ -108,45 +59,19 @@ export function CarteNotificationsPush() {
     setInfo(null);
     activation
       .lancer(async () => {
-        const permission = await Notification.requestPermission();
-        if (permission !== 'granted') {
-          setEtat(permission === 'denied' ? 'bloquee' : 'inactive');
+        const res = await activerAbonnementPush();
+        if (res.statut !== 'active') {
+          setEtat(res.statut === 'bloquee' ? 'bloquee' : 'inactive');
           setErreur(t('push.permission_refusee'));
           return;
         }
-
-        const registration = await navigator.serviceWorker.ready;
-        const { cle_publique } = await lireClePush();
-        const applicationServerKey = base64UrlVersUint8Array(cle_publique);
-
-        const existant = await registration.pushManager.getSubscription();
-        const sub =
-          existant ??
-          (await registration.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey,
-          }));
-
-        const json = sub.toJSON();
-        const p256dh = json.keys?.['p256dh'] ?? arrayBufferVersBase64Url(sub.getKey('p256dh'));
-        const auth = json.keys?.['auth'] ?? arrayBufferVersBase64Url(sub.getKey('auth'));
-        if (p256dh === '' || auth === '') {
-          throw new Error(t('push.erreur_abonnement'));
-        }
-
-        await enregistrerAbonnementPush({
-          endpoint: sub.endpoint,
-          keys: { p256dh, auth },
-        });
-
-        setAbonnement(sub);
+        setAbonnement(res.abonnement);
         setEtat('active');
         setInfo(t('push.activee'));
         await rafraichirNbAppareils();
       })
       .catch((err: unknown) => {
         console.error('Push : activation impossible', err);
-        // `messageDe` ne connaît que les erreurs de l'API : toute autre erreur (navigateur, clés vides) reçoit le message générique.
         setErreur(err instanceof ErreurApi || err instanceof ErreurLocale ? messageDe(err) : t('push.erreur_abonnement'));
       });
   };
