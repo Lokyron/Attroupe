@@ -5544,12 +5544,27 @@ dialog.apercu-evenement-dialog::backdrop {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  align-items: stretch;
+  text-align: left;
   gap: var(--espace-3);
 }
 
 .carte-stat-lien {
   text-decoration: none;
   color: inherit;
+  align-items: stretch;
+  text-align: left;
+}
+
+.carte-stat-icone {
+  color: var(--primaire-texte);
+  flex-shrink: 0;
+}
+
+.stat-ligne-icone {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espace-1);
 }
 
 .carte-stat-haut {

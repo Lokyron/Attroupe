@@ -1,4 +1,12 @@
 import type { StatistiquesTableauDeBord } from '../../api/tableau-de-bord';
+import {
+  IconeBalance,
+  IconeCalendrier,
+  IconeCamera,
+  IconeEtincelles,
+  IconeGroupes,
+  IconeLieu,
+} from '../../components/Icones';
 import { t } from '../../i18n';
 import { cleAccord } from '../../lib/pluriel';
 import { formaterMontant } from './formats';
@@ -46,6 +54,7 @@ export function BlocStatistiques({
     <section className="bloc-stats" aria-labelledby="stats-tableau-titre">
       <div className="bloc-stats-entete">
         <h2 id="stats-tableau-titre" className="bloc-titre">
+          <IconeEtincelles className="widget-titre-icone icone-indigo" />
           <span>{t('tableau.stats_titre')}</span>
         </h2>
         <span className="discret">{t('tableau.stats_periode')}</span>
@@ -55,6 +64,7 @@ export function BlocStatistiques({
         <article className="carte carte-stat">
           <div className="carte-stat-haut">
             <span className="kpi-etiquette">{t('tableau.stats_amis_titre')}</span>
+            <IconeGroupes className="icone-mini carte-stat-icone" />
           </div>
           {statistiques.amis_les_plus_vus.length === 0 ? (
             <p className="discret">{t('tableau.stats_amis_vide')}</p>
@@ -80,6 +90,7 @@ export function BlocStatistiques({
         <article className="carte carte-stat">
           <div className="carte-stat-haut">
             <span className="kpi-etiquette">{t('tableau.stats_rythme_titre')}</span>
+            <IconeCalendrier className="icone-mini carte-stat-icone" />
           </div>
           <div>
             <strong className="stat-grosse-valeur">
@@ -100,6 +111,7 @@ export function BlocStatistiques({
         <article className="carte carte-stat">
           <div className="carte-stat-haut">
             <span className="kpi-etiquette">{t('tableau.stats_qg_titre')}</span>
+            <IconeLieu className="icone-mini carte-stat-icone" />
           </div>
           {statistiques.qg_groupe_nom === null ? (
             <p className="discret">{t('tableau.stats_qg_vide')}</p>
@@ -119,10 +131,13 @@ export function BlocStatistiques({
                 </p>
               </div>
               {statistiques.nb_photos_total > 0 && (
-                <p className="discret">
-                  {t(cleAccord('tableau.stats_qg_photos', statistiques.nb_photos_total), {
-                    n: String(statistiques.nb_photos_total),
-                  })}
+                <p className="discret stat-ligne-icone">
+                  <IconeCamera className="icone-mini" />
+                  <span>
+                    {t(cleAccord('tableau.stats_qg_photos', statistiques.nb_photos_total), {
+                      n: String(statistiques.nb_photos_total),
+                    })}
+                  </span>
                 </p>
               )}
             </>
@@ -132,6 +147,7 @@ export function BlocStatistiques({
         <a href={lienDepenses} className="carte carte-stat carte-stat-lien">
           <div className="carte-stat-haut">
             <span className="kpi-etiquette">{t('tableau.stats_comptes_titre')}</span>
+            <IconeBalance className="icone-mini carte-stat-icone" />
           </div>
           <div>
             <strong className={`stat-grosse-valeur ${classeBalance}`}>{libelleBalance}</strong>
