@@ -54,6 +54,7 @@ describe('fils de discussion libres et notifications (intégration HTTP)', () =>
     ]);
 
     // 3. Alice poste un message : Carole reçoit une notification, Alice non, Bob non
+    d.sql.prepare("DELETE FROM notifications WHERE kind = 'member_joined'").run();
     const msgRes = await alice.client.post(`/api/groupes/${gA.groupId}/fils/${filId}/messages`, {
       body: 'On part à la montagne ?',
     });

@@ -107,6 +107,7 @@ describe('suppression d’un remboursement (intégration HTTP)', () => {
   });
 
   it('la notification « règlement à confirmer » du bénéficiaire disparaît avec le règlement ; ses autres notifications restent', async () => {
+    d.sql.prepare("DELETE FROM notifications WHERE kind = 'member_joined'").run();
     await depenseDeBob(); // notifie Alice (expense_added)
     const id = await rembourser(alice); // notifie Bob (settlement_created)
     expect((await notificationsDe(bob)).map((n) => n.kind)).toContain('settlement_created');
