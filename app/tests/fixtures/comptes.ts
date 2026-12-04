@@ -136,7 +136,10 @@ export function decor(surcharges: Partial<OptionsApp> = {}, env: NodeJS.ProcessE
       t.nettoyer();
     },
     jetonMail: async (to, gabarit) => {
-      await remettre();
+      for (let i = 0; i < 20; i++) {
+        const bilan = await remettre();
+        if (bilan.envoyes === 0 && bilan.reportes === 0 && bilan.definitifs === 0 && bilan.abandonnes === 0) break;
+      }
       // Le sujet d'une invitation porte le nom du groupe : on compare ce qui précède le premier `{variable}` du gabarit.
       const debutSujet = fr.emails[gabarit].sujet.split('{')[0] ?? '';
       const message = envoyes.filter((m) => m.to === to && m.sujet.startsWith(debutSujet)).at(-1);
