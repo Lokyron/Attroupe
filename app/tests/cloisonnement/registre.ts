@@ -90,6 +90,7 @@ export const INTROUVABLE: Readonly<Record<Ressource, string>> = {
   invitation: 'invitation.introuvable',
   invitationRecue: 'invitation.introuvable',
   jeton: 'invitation.introuvable',
+  codeQr: 'invitation.introuvable',
   session: 'session.introuvable',
   abonnement: 'flux.introuvable',
   jetonFlux: 'flux.introuvable',
