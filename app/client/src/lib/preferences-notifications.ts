@@ -13,9 +13,13 @@ export const GENRES_NOTIFICATION = [
   'event_created',
   'event_updated',
   'event_cancelled',
+  'rsvp_going',
+  'rsvp_declined_maybe',
   'poll_opened',
   'poll_closing',
   'item_claimed',
+  'item_unclaimed',
+  'item_added',
   'task_assigned',
   'message_posted',
   'expense_added',
@@ -39,15 +43,15 @@ export const GENRES_NON_EMIS: readonly GenreNotification[] = [];
 export type ThemeNotification = 'groupe' | 'evenements' | 'sondages' | 'organisation' | 'messages' | 'depenses';
 
 export const THEMES_NOTIFICATION: readonly { readonly cle: ThemeNotification; readonly genres: readonly GenreNotification[] }[] = [
-  { cle: 'groupe', genres: ['member_joined', 'invitation_received'] },
-  { cle: 'evenements', genres: ['event_created', 'event_updated', 'event_cancelled'] },
+  { cle: 'organisation', genres: ['item_claimed', 'item_unclaimed', 'item_added', 'task_assigned'] },
+  { cle: 'evenements', genres: ['rsvp_going', 'rsvp_declined_maybe', 'event_created', 'event_updated', 'event_cancelled'] },
   { cle: 'sondages', genres: ['poll_opened', 'poll_closing'] },
-  { cle: 'organisation', genres: ['item_claimed', 'task_assigned'] },
   { cle: 'messages', genres: ['message_posted'] },
   {
     cle: 'depenses',
     genres: ['expense_added', 'expense_updated', 'expense_deleted', 'settlement_created', 'settlement_confirmed', 'accounts_closed'],
   },
+  { cle: 'groupe', genres: ['invitation_received', 'member_joined'] },
 ];
 
 /** Une ligne telle que le serveur la rend : `null` = non posé, hérité de la ligne globale (jamais `null` pour `'*'`). */

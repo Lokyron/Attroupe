@@ -6065,3 +6065,248 @@ dialog.scanner-qr-dialog::backdrop {
 .invitations-attente-resume:hover {
   color: var(--texte);
 }
+
+/* ===== Préférences de notification (Mon compte → Notifications) ===== */
+.pref-notifs-boite {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-4);
+}
+
+.pref-pilules-portee {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--espace-2);
+  overflow-x: auto;
+  padding-bottom: var(--espace-1);
+}
+
+.pref-pilule {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espace-2);
+  padding: var(--espace-2) var(--espace-3);
+  border-radius: var(--rayon-pilule);
+  border: 1px solid var(--bordure);
+  background: var(--verre-carte);
+  color: var(--texte);
+  font-size: var(--taille-s);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--duree) ease, border-color var(--duree) ease, color var(--duree) ease;
+}
+
+.pref-pilule:hover {
+  background: var(--verre-survol);
+}
+
+.pref-pilule.actif {
+  background: var(--primaire);
+  border-color: var(--primaire);
+  color: var(--texte-inverse);
+  box-shadow: var(--ombre-primaire-s);
+}
+
+.pref-pilule-point {
+  width: var(--espace-2);
+  height: var(--espace-2);
+  border-radius: var(--rayon-pilule);
+  background: var(--primaire);
+}
+
+.pref-pilule.actif .pref-pilule-point {
+  background: var(--texte-inverse);
+}
+
+.pref-notifs-contenu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-4);
+}
+
+.pref-statut-portee {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-2);
+  padding: var(--espace-3);
+  border-radius: var(--rayon-s);
+  border: 1px solid var(--bordure);
+  background: var(--surface-douce);
+}
+
+.pref-statut-portee .texte-doux {
+  margin: 0;
+}
+
+.pref-bloc-email {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-2);
+}
+
+.pref-bloc-entete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-2);
+}
+
+.pref-libelle {
+  margin: 0;
+  font-size: var(--taille-m);
+  font-weight: 600;
+  color: var(--texte);
+}
+
+.pref-modes-email {
+  width: 100%;
+}
+
+.pref-modes-email .vote-btn[aria-checked='true'] {
+  background: var(--primaire);
+  color: var(--texte-inverse);
+  border-color: var(--primaire);
+}
+
+.pref-categories-barre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--espace-3);
+}
+
+.pref-categories-barre .texte-doux {
+  margin: var(--espace-1) 0 0;
+}
+
+.pref-categories-outils {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espace-2);
+}
+
+.pref-recherche {
+  min-width: 12rem;
+  padding: var(--espace-2) var(--espace-3);
+  border-radius: var(--rayon-s);
+  border: 1px solid var(--bordure-champ);
+  background: var(--surface);
+  color: var(--texte);
+  font-size: var(--taille-s);
+}
+
+.pref-accordeons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-2);
+}
+
+.pref-accordeon {
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-m);
+  background: var(--verre-carte);
+  overflow: hidden;
+}
+
+.pref-accordeon-entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-2);
+  padding: var(--espace-3);
+}
+
+.pref-accordeon-bascule {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--espace-2);
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--texte);
+  text-align: left;
+  cursor: pointer;
+}
+
+.pref-accordeon-chevron {
+  display: inline-block;
+  color: var(--texte-doux);
+  transition: transform var(--duree) ease;
+}
+
+.pref-accordeon.ouvert .pref-accordeon-chevron {
+  transform: rotate(180deg);
+}
+
+.pref-accordeon-titre {
+  font-size: var(--taille-m);
+  font-weight: 600;
+}
+
+.pref-liste-genres {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--bordure);
+}
+
+.pref-ligne-genre {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-3);
+  padding: var(--espace-3);
+  border-bottom: 1px solid var(--bordure);
+}
+
+.pref-ligne-genre:last-child {
+  border-bottom: none;
+}
+
+.pref-genre-libelle {
+  font-size: var(--taille-s);
+  color: var(--texte);
+}
+
+.interrupteur {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  width: var(--espace-10);
+  height: var(--espace-6);
+  padding: 0;
+  border: 1px solid var(--bordure-champ);
+  border-radius: var(--rayon-pilule);
+  background: var(--surface-douce);
+  cursor: pointer;
+  transition: background-color var(--duree) ease, border-color var(--duree) ease;
+}
+
+.interrupteur[aria-checked='true'] {
+  background: var(--primaire);
+  border-color: var(--primaire);
+}
+
+.interrupteur-pouce {
+  width: var(--espace-4);
+  height: var(--espace-4);
+  border-radius: var(--rayon-pilule);
+  background: var(--texte-doux);
+  transform: translateX(var(--espace-1));
+  transition: transform var(--duree) ease, background-color var(--duree) ease;
+}
+
+.interrupteur[aria-checked='true'] .interrupteur-pouce {
+  background: var(--texte-inverse);
+  transform: translateX(var(--espace-5));
+}

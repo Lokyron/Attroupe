@@ -50,6 +50,11 @@
   "notifications_push": {
     "member_joined": "Un nouveau membre a rejoint le groupe",
     "event_created": "Nouvel événement dans le groupe",
+    "rsvp_going": "Quelqu’un a confirmé sa venue à un événement",
+    "rsvp_declined_maybe": "Quelqu’un a mis à jour sa présence à un événement",
+    "item_claimed": "Quelqu’un prend un élément de la liste",
+    "item_unclaimed": "Quelqu’un se désiste sur un élément de la liste",
+    "item_added": "Un élément a été ajouté à une liste",
     "expense_added": "Une dépense vous concerne",
     "expense_updated": "Une dépense qui vous concerne a été modifiée",
     "expense_deleted": "Une dépense qui vous concerne a été supprimée",

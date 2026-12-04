@@ -24,6 +24,11 @@ const LIBELLES_PUSH = z
   .object({
     member_joined: z.string(),
     event_created: z.string(),
+    rsvp_going: z.string(),
+    rsvp_declined_maybe: z.string(),
+    item_claimed: z.string(),
+    item_unclaimed: z.string(),
+    item_added: z.string(),
     expense_added: z.string(),
     expense_updated: z.string(),
     expense_deleted: z.string(),
@@ -76,6 +81,11 @@ export function libelleNotificationPush(kind: NotificationKind, payload: Readonl
   // Libellés génériques : ni titre, ni montant, ni nom (même discipline que le message, dont le texte ne part jamais).
   if (kind === 'member_joined') return LIBELLES_PUSH.member_joined;
   if (kind === 'event_created') return LIBELLES_PUSH.event_created;
+  if (kind === 'rsvp_going') return LIBELLES_PUSH.rsvp_going;
+  if (kind === 'rsvp_declined_maybe') return LIBELLES_PUSH.rsvp_declined_maybe;
+  if (kind === 'item_claimed') return LIBELLES_PUSH.item_claimed;
+  if (kind === 'item_unclaimed') return LIBELLES_PUSH.item_unclaimed;
+  if (kind === 'item_added') return LIBELLES_PUSH.item_added;
   if (kind === 'expense_added') return LIBELLES_PUSH.expense_added;
   if (kind === 'expense_updated') return LIBELLES_PUSH.expense_updated;
   if (kind === 'expense_deleted') return LIBELLES_PUSH.expense_deleted;

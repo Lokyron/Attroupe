@@ -8,7 +8,6 @@ import {
 } from '../api/notifications';
 import { CarteNotificationsPush } from '../components/CarteNotificationsPush';
 import { Erreur, messageDe } from '../components/Erreur';
-import { PreferencesNotifications } from '../components/PreferencesNotifications';
 import { ReponseInvitation } from '../components/ReponseInvitation';
 import { t } from '../i18n';
 import { cleStatutInvitation, detailInvitation, invitationActionnable, invitationsSansNotification } from '../lib/notifications-vue';
@@ -25,11 +24,13 @@ function lienNotification(n: Notification): string | null {
   const g = encodeURIComponent(n.group_id);
   const eventId = typeof n.payload['event_id'] === 'string' ? n.payload['event_id'] : null;
   if (eventId !== null) return `#/groupe/${g}/evenement/${encodeURIComponent(eventId)}`;
+  const listId = typeof n.payload['list_id'] === 'string' ? n.payload['list_id'] : null;
+  if (listId !== null) return `#/groupe/${g}/liste/${encodeURIComponent(listId)}`;
   const threadId = typeof n.payload['thread_id'] === 'string' ? n.payload['thread_id'] : null;
   if (threadId !== null) return `#/groupe/${g}/fil/${encodeURIComponent(threadId)}`;
-  if (n.kind.startsWith('expense_') || n.kind.startsWith('settlement_')) return `#/groupe/${g}/depenses`;
+  if (n.kind.startsWith('expense_') || n.kind.startsWith('settlement_') || n.kind === 'accounts_closed') return `#/groupe/${g}/depenses`;
   if (n.kind.startsWith('poll_') || n.kind.startsWith('date_poll_')) return `#/groupe/${g}/sondages`;
-  if (n.kind.startsWith('list_')) return `#/groupe/${g}/listes`;
+  if (n.kind.startsWith('list_') || n.kind.startsWith('item_')) return `#/groupe/${g}/listes`;
   return `#/groupe/${g}`;
 }
 
@@ -42,17 +43,29 @@ function libelleNotification(n: Notification): string {
       : typeof n.payload['label'] === 'string'
         ? n.payload['label']
         : null;
+  const rsvpStatut = typeof n.payload['rsvp_status'] === 'string' ? n.payload['rsvp_status'] : null;
   const actions: Readonly<Record<string, string>> = {
     member_joined: 'Nouveau membre',
     event_created: 'Nouvel événement',
     event_updated: 'Événement modifié',
     event_cancelled: 'Événement annulé',
+    rsvp_going: 'Vient à',
+    rsvp_declined_maybe: rsvpStatut === 'maybe' ? 'Met « Peut-être » pour' : 'Ne vient pas à',
+    item_claimed: 'Prend',
+    item_unclaimed: 'Ne prend plus',
+    item_added: 'A ajouté à la liste',
+    task_assigned: 'Tâche attribuée',
+    expense_added: 'Nouvelle dépense',
     expense_created: 'Nouvelle dépense',
     expense_updated: 'Dépense modifiée',
     expense_deleted: 'Dépense supprimée',
     settlement_created: 'Remboursement déclaré',
     settlement_confirmed: 'Remboursement confirmé',
+    accounts_closed: 'Comptes clôturés',
+    message_posted: 'Nouveau message',
     message_created: 'Nouveau message',
+    poll_opened: 'Nouveau sondage',
+    poll_closing: 'Sondage bientôt clos',
     poll_created: 'Nouveau sondage',
   };
   const action = actions[n.kind];
@@ -67,7 +80,7 @@ function libelleNotification(n: Notification): string {
  * en attente, qui s'y répondent sur place. `onChange` relit le badge ; `onInvitationRepondue` relit aussi `moi` (groupes, invitations).
  */
 export function Notifications({
-  groupes,
+  groupes: _groupes,
   onChange,
   onInvitationRepondue,
 }: {
@@ -281,7 +294,11 @@ export function Notifications({
         </>
       )}
 
-      <PreferencesNotifications groupes={groupes} />
+      <p className="barre-compacte">
+        <a href="#/compte" className="bouton-compact">
+          {t('notifications.lien_parametres')}
+        </a>
+      </p>
     </section>
   );
 }

@@ -23,6 +23,7 @@ import {
   type Presence,
   type Presences,
 } from '../db/queries/evenements.js';
+import { listerMembres } from '../db/queries/membres.js';
 import { notifierMembresGroupe, type DestinatairePush } from '../db/queries/notifications.js';
 import type { GroupScope } from '../db/scope.js';
 import { champsHoraireInvalides } from '../domain/evenements.js';
@@ -149,7 +150,34 @@ export function repondrePresence(
 ): DetailEvenement {
   const evenement = trouver(scope, evenementId);
   if (evenement.status === 'cancelled') throw new ErreurHttp(409, 'evenement.annule');
-  repondre(scope, evenement.id, reponse, versInstant(contexte.horloge()));
+  const maintenant = versInstant(contexte.horloge());
+  const { destinataires, genre } = scope.transaction(() => {
+    const precedente = maPresence(scope, evenement.id);
+    repondre(scope, evenement.id, reponse, maintenant);
+    if (precedente?.status === reponse.status) {
+      return { destinataires: [] as DestinatairePush[], genre: null };
+    }
+    const kind: 'rsvp_going' | 'rsvp_declined_maybe' = reponse.status === 'yes' ? 'rsvp_going' : 'rsvp_declined_maybe';
+    const nomActeur = listerMembres(scope).find((m) => m.id === scope.membershipId)?.display_name;
+    const dests = notifierMembresGroupe(scope, {
+      kind,
+      subjectType: 'event',
+      subjectId: evenement.id,
+      payload: {
+        event_id: evenement.id,
+        title: evenement.title,
+        rsvp_status: reponse.status,
+        ...(nomActeur !== undefined ? { actor_name: nomActeur } : {}),
+      },
+      baseUrl: contexte.env.ATTROUPE_BASE_URL,
+      lienChemin: `/#/groupe/${encodeURIComponent(scope.groupId)}/evenement/${encodeURIComponent(evenement.id)}`,
+      maintenant,
+    });
+    return { destinataires: dests, genre: kind };
+  });
+  if (genre !== null) {
+    pousserNotificationsWebPush(contexte, destinataires, libelleNotificationPush(genre, {}));
+  }
   return detailEvenement(scope, evenement.id);
 }
 

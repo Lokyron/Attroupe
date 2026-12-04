@@ -19,6 +19,7 @@ import {
   type Moi,
 } from '../api/groupes';
 import { CarteNotificationsPush } from '../components/CarteNotificationsPush';
+import { PreferencesNotifications } from '../components/PreferencesNotifications';
 import { CarteProfil } from '../components/CarteProfil';
 import { CarteSecurite } from '../components/CarteSecurite';
 import { ChampFuseau } from '../components/ChampFuseau';
@@ -790,7 +791,12 @@ export function Compte({
         </>
       )}
 
-      {ongletCompte === 'notifications' && <CarteNotificationsPush />}
+      {ongletCompte === 'notifications' && (
+        <>
+          <CarteNotificationsPush />
+          <PreferencesNotifications groupes={groupes} />
+        </>
+      )}
 
       {ongletCompte === 'agenda' && (
         <>

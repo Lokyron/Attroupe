@@ -19,10 +19,12 @@ import {
   type TypeListe,
 } from '../db/queries/listes.js';
 import { listerMembres } from '../db/queries/membres.js';
+import { notifierMembresGroupe, type DestinatairePush } from '../db/queries/notifications.js';
 import type { GroupScope } from '../db/scope.js';
 import { versInstant } from '../domain/instant.js';
 import type { Contexte } from '../http/contexte.js';
 import { ErreurHttp } from '../http/erreurs.js';
+import { libelleNotificationPush, pousserNotificationsWebPush } from './notifications.js';
 
 // Cas d'usage des listes de courses (lot 6). Deux vérifications, jamais confondues (architecture §4) : le cloisonnement (une liste ou un
 // article qui n'est pas de CE groupe, ou pas de CETTE liste, n'existe pas : 404) et, pour les conflits de données, 409. Aucun droit fin ici :
@@ -137,11 +139,33 @@ function rendre(scope: GroupScope, article: Article): ArticlePublic {
 
 export function ajouterArticle(contexte: Contexte, scope: GroupScope, listeId: string, champs: { label: string; quantity: string | null }): ArticlePublic {
   const liste = trouverListe(scope, listeId);
-  const id = creerArticleEnBase(scope, liste.id, champs);
-  if (id === undefined) throw new ErreurHttp(409, 'liste.pleine');
-  const article = lireArticle(scope, liste.id, id);
-  if (article === undefined) throw new Error("Article créé puis introuvable dans sa liste.");
+  const maintenant = versInstant(contexte.horloge());
+  const { article, destinataires } = scope.transaction(() => {
+    const id = creerArticleEnBase(scope, liste.id, champs);
+    if (id === undefined) throw new ErreurHttp(409, 'liste.pleine');
+    const cree = lireArticle(scope, liste.id, id);
+    if (cree === undefined) throw new Error("Article créé puis introuvable dans sa liste.");
+    const nomActeur = noms(scope).get(scope.membershipId);
+    const dests = notifierMembresGroupe(scope, {
+      kind: 'item_added',
+      subjectType: 'shopping_item',
+      subjectId: cree.id,
+      payload: {
+        list_id: liste.id,
+        item_id: cree.id,
+        title: cree.label,
+        list_title: liste.title,
+        ...(nomActeur !== undefined ? { actor_name: nomActeur } : {}),
+        ...(liste.event_id !== null ? { event_id: liste.event_id } : {}),
+      },
+      baseUrl: contexte.env.ATTROUPE_BASE_URL,
+      lienChemin: `/#/groupe/${encodeURIComponent(scope.groupId)}/liste/${encodeURIComponent(liste.id)}`,
+      maintenant,
+    });
+    return { article: cree, destinataires: dests };
+  });
   diffuserArticle(contexte, scope, 'ajoute', article);
+  pousserNotificationsWebPush(contexte, destinataires, libelleNotificationPush('item_added', {}));
   return rendre(scope, article);
 }
 
@@ -183,11 +207,39 @@ function leverConflit(scope: GroupScope, resultat: ResultatArticle): void {
 
 /** « Je le prends » / « finalement non » : toujours MON marquage, aucun identifiant de membre ne transite par le corps. */
 export function definirPreneur(contexte: Contexte, scope: GroupScope, listeId: string, articleId: string, prend: boolean): ArticlePublic {
-  trouverListe(scope, listeId);
-  const resultat = definirPreneurEnBase(scope, listeId, articleId, prend, versInstant(contexte.horloge()));
-  leverConflit(scope, resultat);
-  const article = trouverArticle(scope, listeId, articleId);
-  if (resultat.etat === 'ok' && resultat.change) diffuserArticle(contexte, scope, prend ? 'pris' : 'libere', article);
+  const liste = trouverListe(scope, listeId);
+  const maintenant = versInstant(contexte.horloge());
+  const genre = prend ? 'item_claimed' : 'item_unclaimed';
+  const { article, change, destinataires } = scope.transaction(() => {
+    const resultat = definirPreneurEnBase(scope, listeId, articleId, prend, maintenant);
+    leverConflit(scope, resultat);
+    const courant = trouverArticle(scope, listeId, articleId);
+    if (resultat.etat !== 'ok' || !resultat.change) {
+      return { article: courant, change: false, destinataires: [] as DestinatairePush[] };
+    }
+    const nomActeur = noms(scope).get(scope.membershipId);
+    const dests = notifierMembresGroupe(scope, {
+      kind: genre,
+      subjectType: 'shopping_item',
+      subjectId: courant.id,
+      payload: {
+        list_id: liste.id,
+        item_id: courant.id,
+        title: courant.label,
+        list_title: liste.title,
+        ...(nomActeur !== undefined ? { actor_name: nomActeur } : {}),
+        ...(liste.event_id !== null ? { event_id: liste.event_id } : {}),
+      },
+      baseUrl: contexte.env.ATTROUPE_BASE_URL,
+      lienChemin: `/#/groupe/${encodeURIComponent(scope.groupId)}/liste/${encodeURIComponent(liste.id)}`,
+      maintenant,
+    });
+    return { article: courant, change: true, destinataires: dests };
+  });
+  if (change) {
+    diffuserArticle(contexte, scope, prend ? 'pris' : 'libere', article);
+    pousserNotificationsWebPush(contexte, destinataires, libelleNotificationPush(genre, {}));
+  }
   return rendre(scope, article);
 }
 
