@@ -5,7 +5,7 @@ import { nouvelIdentifiant } from '../identifiant.js';
 import { baseDe, type PorteeUtilisateur } from '../portee-utilisateur.js';
 import { baseDeScope, type GroupScope } from '../scope.js';
 import { executerEnTransaction, preparer } from '../sql.js';
-import { notifierInvitation } from './notifications.js';
+import { notifierInvitation, notifierNouveauMembre, type DestinatairePush } from './notifications.js';
 import { enfilerEmail, type EmailAEnfiler } from './transverse.js';
 
 // Invitations ÉMISES par un groupe (lot 3). Toutes prennent un `GroupScope` : l'invitation appartient au groupe du scope, une
@@ -356,8 +356,17 @@ function marquerNotificationInvitationLue(base: Base, userId: string, invitation
   ).run(maintenant, userId, invitationId);
 }
 
+export type ResultatAcceptationRecue =
+  | { readonly statut: 'acceptee'; readonly destinataires: readonly DestinatairePush[] }
+  | Exclude<ResultatReponse, 'acceptee'>;
+
 /** Accepte une invitation ADRESSÉE À CE COMPTE. Une invitation d'un autre compte est introuvable (404), comme une invitation inconnue. */
-export function accepterInvitationRecue(portee: PorteeUtilisateur, invitationId: string, maintenant: string): ResultatReponse {
+export function accepterInvitationRecue(
+  portee: PorteeUtilisateur,
+  invitationId: string,
+  maintenant: string,
+  baseUrl: string,
+): ResultatAcceptationRecue {
   const base = baseDe(portee);
   try {
     return executerEnTransaction(base, () => {
@@ -371,6 +380,15 @@ export function accepterInvitationRecue(portee: PorteeUtilisateur, invitationId:
       if (invitation.status !== 'pending' || invitation.expires_at <= maintenant) return 'introuvable' as const;
       const resultat = entrer(base, portee, invitation, maintenant);
       if (resultat === 'acceptee' || resultat === 'deja_membre') marquerNotificationInvitationLue(base, portee.userId, invitation.id, maintenant);
+      if (resultat === 'acceptee') {
+        const destinataires = notifierNouveauMembre(base, {
+          groupId: invitation.id_groupe,
+          nouveauUserId: portee.userId,
+          baseUrl,
+          maintenant,
+        });
+        return { statut: 'acceptee' as const, destinataires };
+      }
       return resultat;
     });
   } catch (erreur) {
@@ -441,14 +459,24 @@ export function apercuParJeton(base: Base, empreinte: string, maintenant: string
   return { etat: etatDuLien(lue, maintenant), group_name: lue.group_name, invited_by_name: lue.invited_by_name, role: lue.role, expires_at: lue.expires_at };
 }
 
-export type ResultatLien = 'acceptee' | 'deja_membre' | 'introuvable' | 'adresse_non_verifiee' | EtatLien;
+export type ResultatLien =
+  | { readonly statut: 'acceptee'; readonly destinataires: readonly DestinatairePush[] }
+  | 'deja_membre'
+  | 'introuvable'
+  | 'adresse_non_verifiee'
+  | EtatLien;
 
 /**
  * Accepte une invitation par son lien. Le lien seul ne suffit pas : le compte doit avoir une adresse VÉRIFIÉE (`email_verified_at`
  * non nul, sinon quelqu'un qui inscrit l'adresse d'un autre avant lui récupérerait ses invitations) ET identique à celle invitée.
  * Une adresse différente répond `introuvable` : le lien n'est pas pour ce compte, rien de plus.
  */
-export function accepterParJeton(portee: PorteeUtilisateur, empreinte: string, maintenant: string): ResultatLien {
+export function accepterParJeton(
+  portee: PorteeUtilisateur,
+  empreinte: string,
+  maintenant: string,
+  baseUrl: string,
+): ResultatLien {
   const base = baseDe(portee);
   try {
     return executerEnTransaction(base, () => {
@@ -462,9 +490,19 @@ export function accepterParJeton(portee: PorteeUtilisateur, empreinte: string, m
       const etat = etatDuLien(lue, maintenant);
       if (etat !== 'en_attente') return etat;
       const resultat = entrer(base, portee, lue, maintenant);
-      return resultat === 'indisponible' ? ('introuvable' as const) : resultat;
+      if (resultat === 'indisponible') return 'introuvable' as const;
+      if (resultat === 'acceptee') {
+        const destinataires = notifierNouveauMembre(base, {
+          groupId: lue.id_groupe,
+          nouveauUserId: portee.userId,
+          baseUrl,
+          maintenant,
+        });
+        return { statut: 'acceptee' as const, destinataires };
+      }
+      return resultat;
     });
-    } catch (erreur) {
+  } catch (erreur) {
     if (erreur instanceof ErreurReponseConcurrente) return 'utilisee';
     throw erreur;
   }
@@ -590,7 +628,7 @@ export function apercuParCodeQr(base: Base, empreinte: string, maintenant: strin
 }
 
 export type ResultatAcceptationQr =
-  | { readonly statut: 'acceptee'; readonly group_id: string }
+  | { readonly statut: 'acceptee'; readonly group_id: string; readonly destinataires: readonly DestinatairePush[] }
   | 'introuvable'
   | 'deja_membre'
   | 'compte_inactif'
@@ -598,7 +636,12 @@ export type ResultatAcceptationQr =
   | 'expiree';
 
 /** Accepte une invitation QR pour un compte actif (ajoute comme `member` ou signale `deja_membre`). */
-export function accepterParCodeQr(portee: PorteeUtilisateur, empreinte: string, maintenant: string): ResultatAcceptationQr {
+export function accepterParCodeQr(
+  portee: PorteeUtilisateur,
+  empreinte: string,
+  maintenant: string,
+  baseUrl: string,
+): ResultatAcceptationQr {
   const base = baseDe(portee);
   return executerEnTransaction(base, () => {
     const lue = lireQrParEmpreinte(base, empreinte);
@@ -630,6 +673,12 @@ export function accepterParCodeQr(portee: PorteeUtilisateur, empreinte: string, 
          WHERE id = ? AND group_id = ? AND user_id = ?`,
       ).run(maintenant, maintenant, ligne.id, lue.group_id, portee.userId);
     }
-    return { statut: 'acceptee' as const, group_id: lue.group_id };
+    const destinataires = notifierNouveauMembre(base, {
+      groupId: lue.group_id,
+      nouveauUserId: portee.userId,
+      baseUrl,
+      maintenant,
+    });
+    return { statut: 'acceptee' as const, group_id: lue.group_id, destinataires };
   });
 }

@@ -120,4 +120,37 @@ describe('/api/groupes/:groupId/qr-invitation et /api/invitations/qr/*', () => {
     expect((await charlie.post(`/api/groupes/${groupId}/qr-invitation/regenerer`)).statut).toBe(404);
     expect((await charlie.delete(`/api/groupes/${groupId}/qr-invitation`)).statut).toBe(404);
   });
+
+  it('notifie les membres existants (member_joined) à l’acceptation du QR code, sans notifier le nouvel arrivant ni un autre groupe', async () => {
+    const autreGroupe = await charlie.post('/api/groupes', { name: 'Autre groupe' });
+    expect(autreGroupe.statut).toBe(201);
+
+    const qr = await alice.get(`/api/groupes/${groupId}/qr-invitation`);
+    const code = qr.corps['code'] as string;
+
+    const accept = await bob.post('/api/invitations/qr/acceptation', { code });
+    expect(accept.statut).toBe(200);
+
+    const notifsAlice = (await alice.get('/api/moi/notifications')).corps['notifications'] as Array<{
+      kind: string;
+      group_id: string | null;
+      subject_type: string | null;
+      subject_id: string | null;
+      payload: Record<string, unknown>;
+    }>;
+    expect(notifsAlice).toHaveLength(1);
+    expect(notifsAlice[0]).toMatchObject({
+      kind: 'member_joined',
+      group_id: groupId,
+      subject_type: 'group',
+      subject_id: groupId,
+      payload: { group_id: groupId, actor_name: 'bob_qr' },
+    });
+
+    const notifsBob = (await bob.get('/api/moi/notifications')).corps['notifications'] as unknown[];
+    expect(notifsBob).toEqual([]);
+
+    const notifsCharlie = (await charlie.get('/api/moi/notifications')).corps['notifications'] as unknown[];
+    expect(notifsCharlie).toEqual([]);
+  });
 });

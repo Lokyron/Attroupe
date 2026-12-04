@@ -22,6 +22,7 @@ import { envoyerNotificationPush } from './push.js';
 
 const LIBELLES_PUSH = z
   .object({
+    member_joined: z.string(),
     event_created: z.string(),
     expense_added: z.string(),
     expense_updated: z.string(),
@@ -73,6 +74,7 @@ export function libelleNotificationPush(kind: NotificationKind, payload: Readonl
     return filTitre !== undefined && filTitre !== '' ? `Nouveau message dans « ${filTitre} »` : 'Nouveau message dans le groupe';
   }
   // Libellés génériques : ni titre, ni montant, ni nom (même discipline que le message, dont le texte ne part jamais).
+  if (kind === 'member_joined') return LIBELLES_PUSH.member_joined;
   if (kind === 'event_created') return LIBELLES_PUSH.event_created;
   if (kind === 'expense_added') return LIBELLES_PUSH.expense_added;
   if (kind === 'expense_updated') return LIBELLES_PUSH.expense_updated;

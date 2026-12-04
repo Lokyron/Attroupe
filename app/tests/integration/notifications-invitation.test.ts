@@ -171,4 +171,60 @@ describe('notifications : invitation reçue et pastille', () => {
       expect(await pastille(alice)).toBe(0);
     });
   });
+
+  describe('notification de bienvenue (member_joined)', () => {
+    it('notifie les autres membres lors d’une acceptation par pseudo, sans notifier le nouvel arrivant ni un autre groupe', async () => {
+      await groupe(d, 'Autre', [{ personne: carole, role: 'admin' }]);
+      await inviter({ username: 'bob_i' });
+      const [invitation] = invitationsDe(bob.userId);
+      expect((await bob.client.post(`/api/moi/invitations/${invitation?.id}/acceptation`, {})).statut).toBe(200);
+
+      const notifsAlice = notifsDe(alice.userId);
+      expect(notifsAlice).toHaveLength(1);
+      expect(notifsAlice[0]).toMatchObject({
+        group_id: g.groupId,
+        kind: 'member_joined',
+        subject_type: 'group',
+        subject_id: g.groupId,
+        read_at: null,
+      });
+      expect(JSON.parse(notifsAlice[0]?.payload_json ?? '{}')).toMatchObject({
+        group_id: g.groupId,
+        actor_name: 'bob_i',
+      });
+      expect(notifsDe(bob.userId).filter((n) => n.kind === 'member_joined')).toEqual([]);
+      expect(notifsDe(carole.userId)).toEqual([]);
+    });
+
+    it('notifie les autres membres lors d’une acceptation par lien e-mail, sans notifier le nouvel arrivant ni un autre groupe', async () => {
+      await groupe(d, 'Autre', [{ personne: carole, role: 'admin' }]);
+      await inviter({ email: bob.email });
+      const jeton = await d.jetonMail(bob.email, 'invitation_groupe');
+      expect((await bob.client.post('/api/invitations/acceptation', { token: jeton })).statut).toBe(200);
+
+      const notifsAlice = notifsDe(alice.userId);
+      expect(notifsAlice).toHaveLength(1);
+      expect(notifsAlice[0]).toMatchObject({
+        group_id: g.groupId,
+        kind: 'member_joined',
+        subject_type: 'group',
+        subject_id: g.groupId,
+      });
+      expect(JSON.parse(notifsAlice[0]?.payload_json ?? '{}')).toMatchObject({
+        group_id: g.groupId,
+        actor_name: 'bob_i',
+      });
+      expect(notifsDe(bob.userId)).toEqual([]);
+      expect(notifsDe(carole.userId)).toEqual([]);
+    });
+
+    it('respecte le genre member_joined coupé dans les préférences de notification', async () => {
+      const coupe = await alice.client.put('/api/moi/preferences-notifications', { group_id: '*', muted_kinds: ['member_joined'] });
+      expect(coupe.statut).toBe(200);
+      await inviter({ username: 'bob_i' });
+      const [invitation] = invitationsDe(bob.userId);
+      expect((await bob.client.post(`/api/moi/invitations/${invitation?.id}/acceptation`, {})).statut).toBe(200);
+      expect(notifsDe(alice.userId)).toEqual([]);
+    });
+  });
 });

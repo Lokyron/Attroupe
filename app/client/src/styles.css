@@ -5813,3 +5813,255 @@ dialog.scanner-qr-dialog::backdrop {
   border: 1px solid var(--bordure);
   background: var(--surface-douce);
 }
+
+/* ==================== Sélecteur de période (calendrier + créneau) ==================== */
+.periode-grille-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espace-4);
+  padding: var(--espace-3);
+  border-radius: var(--rayon-m);
+  border: 1px solid var(--bordure);
+  background: var(--verre-carte);
+}
+
+@media (min-width: 768px) {
+  .periode-grille-2 {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    align-items: start;
+  }
+}
+
+.periode-calendrier {
+  display: grid;
+  gap: var(--espace-2);
+  min-width: 0;
+}
+
+.periode-calendrier-entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-2);
+}
+
+.periode-mois-titre {
+  font-size: var(--taille-m);
+  font-weight: 700;
+  color: var(--texte);
+  text-align: center;
+}
+
+.periode-mois-titre::first-letter {
+  text-transform: uppercase;
+}
+
+.periode-nav-bouton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--grille-cible);
+  min-height: var(--grille-cible);
+  padding: 0;
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-s);
+  background: var(--verre-fond);
+  color: var(--texte);
+  font-size: var(--taille-s);
+  cursor: pointer;
+  transition: background-color var(--duree) ease, border-color var(--duree) ease;
+}
+
+.periode-nav-bouton:hover {
+  background: var(--verre-survol);
+  border-color: var(--primaire-bord-survol);
+}
+
+.periode-jours-semaine,
+.periode-jours-grille {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--espace-1);
+}
+
+.periode-jour-entete {
+  text-align: center;
+  font-size: var(--taille-xs);
+  font-weight: 600;
+  color: var(--texte-doux);
+  padding: var(--espace-1) 0;
+}
+
+.periode-jour {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: var(--grille-cible);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--rayon-s);
+  background: transparent;
+  color: var(--texte);
+  font-size: var(--taille-s);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--duree) ease, border-color var(--duree) ease, color var(--duree) ease;
+}
+
+.periode-jour:hover:not(.selectionne) {
+  background: var(--verre-survol);
+  border-color: var(--primaire-bord-survol);
+}
+
+.periode-jour.hors-mois {
+  color: var(--texte-doux);
+  opacity: 0.55;
+}
+
+.periode-jour.aujourdhui:not(.selectionne) {
+  border-color: var(--primaire-trait);
+  color: var(--primaire-texte);
+  font-weight: 700;
+}
+
+.periode-jour.selectionne {
+  background: var(--primaire);
+  color: var(--texte-inverse);
+  font-weight: 700;
+  box-shadow: var(--ombre-primaire-s);
+}
+
+.periode-creneau {
+  display: grid;
+  gap: var(--espace-3);
+  min-width: 0;
+}
+
+.periode-date-selectionnee {
+  margin: 0;
+  padding: var(--espace-2) var(--espace-3);
+  border-radius: var(--rayon-s);
+  background: var(--primaire-clair);
+  color: var(--primaire-texte);
+  font-size: var(--taille-s);
+  font-weight: 600;
+}
+
+.periode-date-selectionnee.discret {
+  background: var(--neutre-fond);
+  color: var(--texte-doux);
+  font-weight: 400;
+}
+
+.periode-date-selectionnee::first-letter {
+  text-transform: uppercase;
+}
+
+.periode-champ-groupe {
+  display: grid;
+  gap: var(--espace-1);
+}
+
+.periode-champ-entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-2);
+}
+
+.periode-champ-titre {
+  font-size: var(--taille-s);
+  font-weight: 600;
+  color: var(--texte);
+}
+
+.periode-fin-champs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--espace-2);
+}
+
+/* ==================== Sélecteur slide & invitations en attente ==================== */
+.selecteur-slide {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: var(--espace-1);
+  border-radius: var(--rayon-pilule);
+  background: var(--neutre-fond);
+}
+
+.selecteur-slide-curseur {
+  position: absolute;
+  top: var(--espace-1);
+  bottom: var(--espace-1);
+  left: var(--espace-1);
+  width: calc((100% - var(--espace-2)) / 3);
+  border-radius: var(--rayon-pilule);
+  background: var(--primaire);
+  box-shadow: var(--ombre-primaire-s);
+  transition: transform var(--duree-moyenne) var(--courbe-transition);
+  pointer-events: none;
+}
+
+.selecteur-slide[data-index='0'] .selecteur-slide-curseur {
+  transform: translateX(0%);
+}
+
+.selecteur-slide[data-index='1'] .selecteur-slide-curseur {
+  transform: translateX(100%);
+}
+
+.selecteur-slide[data-index='2'] .selecteur-slide-curseur {
+  transform: translateX(200%);
+}
+
+.selecteur-slide button {
+  position: relative;
+  z-index: var(--z-grille-bloc);
+  min-height: var(--grille-cible);
+  padding: 0 var(--espace-2);
+  border: none;
+  border-radius: var(--rayon-pilule);
+  background: transparent;
+  font-size: var(--taille-s);
+  font-weight: 600;
+  color: var(--texte-doux);
+  cursor: pointer;
+  transition: color var(--duree) ease;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.selecteur-slide button:hover:not([aria-pressed='true']) {
+  color: var(--texte);
+}
+
+.selecteur-slide button[aria-pressed='true'] {
+  color: var(--texte-inverse);
+}
+
+.invitations-attente-vide {
+  margin: var(--espace-2) 0 0;
+  font-size: var(--taille-s);
+}
+
+.invitations-attente-pli {
+  margin-top: var(--espace-2);
+  border-top: 1px solid var(--bordure);
+  padding-top: var(--espace-2);
+}
+
+.invitations-attente-resume {
+  cursor: pointer;
+  font-size: var(--taille-s);
+  font-weight: 600;
+  color: var(--texte-doux);
+  padding: var(--espace-1) 0;
+}
+
+.invitations-attente-resume:hover {
+  color: var(--texte);
+}

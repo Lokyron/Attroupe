@@ -43,6 +43,7 @@ function libelleNotification(n: Notification): string {
         ? n.payload['label']
         : null;
   const actions: Readonly<Record<string, string>> = {
+    member_joined: 'Nouveau membre',
     event_created: 'Nouvel événement',
     event_updated: 'Événement modifié',
     event_cancelled: 'Événement annulé',

@@ -48,6 +48,7 @@
     }
   },
   "notifications_push": {
+    "member_joined": "Un nouveau membre a rejoint le groupe",
     "event_created": "Nouvel événement dans le groupe",
     "expense_added": "Une dépense vous concerne",
     "expense_updated": "Une dépense qui vous concerne a été modifiée",

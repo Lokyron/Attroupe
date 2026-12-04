@@ -189,6 +189,10 @@ délai est commenté sur place — ne le retire pas sans lire le commentaire
 - Messages de commit en **français**, à l'impératif, sujet sous 72 caractères, corps qui explique
   *pourquoi*.
 - **Ne commite et ne pousse que si le propriétaire le demande.**
+- **Toujours donner le lien GitHub Actions après un push** : après tout `git push`, fournir
+  le lien direct vers les workflows GitHub Actions du commit poussé (ou à défaut
+  `https://github.com/Lokyron/Attroupe/actions`) afin que le propriétaire puisse suivre la CI
+  et la publication de l'image en direct.
 
 ## 7. Tenir la documentation à jour
 

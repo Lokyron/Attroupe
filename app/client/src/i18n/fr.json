@@ -1259,5 +1259,20 @@
   "scanner_qr.saisie_label": "Coller un lien ou code d’invitation",
   "scanner_qr.saisie_placeholder": "https://…/invitation#code=… ou code",
   "scanner_qr.valider": "Valider",
-  "scanner_qr.code_invalide": "Ce lien ou code d’invitation n’est pas reconnu."
+  "scanner_qr.code_invalide": "Ce lien ou code d’invitation n’est pas reconnu.",
+  "periode.mois_precedent": "Mois précédent",
+  "periode.mois_suivant": "Mois suivant",
+  "periode.fleche_precedent": "◀",
+  "periode.fleche_suivant": "▶",
+  "periode.aucune_date": "Choisissez une date",
+  "periode.date_debut": "Date de début",
+  "periode.heure_debut": "Heure de début",
+  "periode.date_fin": "Date de fin",
+  "periode.heure_fin": "Heure de fin",
+  "periode.effacer_fin": "Effacer la fin",
+  "invitations_emises.mode_email": "E-mail",
+  "invitations_emises.mode_pseudo": "Pseudo",
+  "invitations_emises.mode_qr": "QR Code",
+  "invitations_emises.en_attente_resume": "Invitations en attente ({n})",
+  "invitations_emises.aucune_en_attente": "Aucune invitation en attente."
 }

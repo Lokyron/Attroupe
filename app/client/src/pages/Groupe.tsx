@@ -305,6 +305,8 @@ export function Groupe({
       await rafraichir();
     });
   const admin = groupe.mon_role === 'admin';
+  const indexMode = mode === 'email' ? 0 : mode === 'username' ? 1 : 2;
+  const invitationsEnAttente = invitations.filter((i) => i.status === 'pending');
   const nbActifs = membres.filter((m) => m.status === 'active').length;
   const libelleMembres = t(nbActifs <= 1 ? 'groupe.nb_membres_singulier' : 'groupe.nb_membres_pluriel', {
     n: String(nbActifs),
@@ -424,15 +426,21 @@ export function Groupe({
                   <span>{t('invitations_emises.titre')}</span>
                 </h3>
               </div>
-              <div className="barre-onglets" role="group" aria-label={t('invitations_emises.titre')}>
+              <div
+                className="selecteur-slide"
+                role="group"
+                aria-label={t('invitations_emises.titre')}
+                data-index={indexMode}
+              >
+                <span className="selecteur-slide-curseur" aria-hidden="true" />
                 <button type="button" aria-pressed={mode === 'email'} onClick={() => setMode('email')}>
-                  {t('invitations_emises.par_email')}
+                  {t('invitations_emises.mode_email')}
                 </button>
                 <button type="button" aria-pressed={mode === 'username'} onClick={() => setMode('username')}>
-                  {t('invitations_emises.par_nom_court')}
+                  {t('invitations_emises.mode_pseudo')}
                 </button>
                 <button type="button" aria-pressed={mode === 'qr'} onClick={ouvrirOngletQr}>
-                  {t('invitations_emises.par_qr')}
+                  {t('invitations_emises.mode_qr')}
                 </button>
               </div>
               {mode === 'qr' ? (
@@ -580,17 +588,20 @@ export function Groupe({
                   {info}
                 </p>
               )}
-              {invitations.length === 0 ? (
-                <p className="discret">{t('invitations_emises.aucune')}</p>
+              {invitationsEnAttente.length === 0 ? (
+                <p className="discret invitations-attente-vide">{t('invitations_emises.aucune_en_attente')}</p>
               ) : (
-                <ul className="liste-elements liste-compacte-haut">
-                  {invitations.map((i) => (
-                    <li key={i.id} className="ligne">
-                      <div className="ligne-principale">
-                        <span className="ligne-titre">{cibleInvitation(i)}</span>
-                        <span className="ligne-meta">{t(`invitations_emises.statut_${i.status}` as CleTexte)}</span>
-                      </div>
-                      {i.status === 'pending' && (
+                <details className="invitations-attente-pli">
+                  <summary className="invitations-attente-resume">
+                    {t('invitations_emises.en_attente_resume', { n: String(invitationsEnAttente.length) })}
+                  </summary>
+                  <ul className="liste-elements liste-compacte-haut">
+                    {invitationsEnAttente.map((i) => (
+                      <li key={i.id} className="ligne">
+                        <div className="ligne-principale">
+                          <span className="ligne-titre">{cibleInvitation(i)}</span>
+                          <span className="ligne-meta">{t('invitations_emises.statut_pending')}</span>
+                        </div>
                         <div className="barre-compacte">
                           {i.kind === 'email' && (
                             <button
@@ -621,10 +632,10 @@ export function Groupe({
                             {t('invitations_emises.revoquer')}
                           </button>
                         </div>
-                      )}
-                    </li>
-                  ))}
-                </ul>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
               )}
             </div>
           )}

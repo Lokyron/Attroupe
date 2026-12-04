@@ -4,7 +4,7 @@ import { estGenreNotification, type GenreNotification } from '../../domain/notif
 import type { Base } from '../base.js';
 import { nouvelIdentifiant } from '../identifiant.js';
 import { baseDe, type PorteeUtilisateur } from '../portee-utilisateur.js';
-import { baseDeScope, type Condition, type GroupScope } from '../scope.js';
+import { baseDeScope, creerScope, type Condition, type GroupScope } from '../scope.js';
 import { executerEnTransaction, preparer } from '../sql.js';
 import { enfilerEmail, listerNotificationsEnAttenteResume, mesGroupes } from './transverse.js';
 
@@ -511,6 +511,36 @@ export function notifierMembresGroupe(scope: GroupScope, options: OptionsNotific
     });
   }
   return aPousser;
+}
+
+export interface OptionsNotificationNouveauMembre {
+  readonly groupId: string;
+  readonly nouveauUserId: string;
+  readonly baseUrl: string;
+  readonly maintenant: string;
+}
+
+/**
+ * Notifie les autres membres actifs qu'un nouveau membre vient de rejoindre le groupe (`member_joined`).
+ * À appeler DANS la transaction qui active l'appartenance ; ouvre un `GroupScope` sur la nouvelle appartenance
+ * afin d'exclure automatiquement le nouvel arrivant et de respecter les préférences de chaque membre.
+ */
+export function notifierNouveauMembre(base: Base, options: OptionsNotificationNouveauMembre): DestinatairePush[] {
+  const ligne = preparer(base, 'SELECT display_name FROM users WHERE id = ?').get(options.nouveauUserId);
+  const nomNouveauMembre = ligne === undefined ? undefined : z.object({ display_name: z.string() }).parse(ligne).display_name;
+  const scope = creerScope(base, options.nouveauUserId, options.groupId);
+  return notifierMembresGroupe(scope, {
+    kind: 'member_joined',
+    subjectType: 'group',
+    subjectId: options.groupId,
+    payload: {
+      group_id: options.groupId,
+      ...(nomNouveauMembre !== undefined ? { actor_name: nomNouveauMembre } : {}),
+    },
+    baseUrl: options.baseUrl,
+    lienChemin: `/#/groupe/${encodeURIComponent(options.groupId)}`,
+    maintenant: options.maintenant,
+  });
 }
 
 function heureDansFuseau(date: Date, fuseau: string): number {

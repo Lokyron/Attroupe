@@ -14,6 +14,7 @@ import { empreinteJeton } from '../domain/jetons.js';
 import type { Contexte } from '../http/contexte.js';
 import { ErreurHttp } from '../http/erreurs.js';
 import type { Authentification } from '../http/middleware/session.js';
+import { libelleNotificationPush, pousserNotificationsWebPush } from './notifications.js';
 
 // Invitations REÇUES (lot 3). Ici, aucune appartenance n'existe encore : tout passe par la `PorteeUtilisateur` du compte
 // (invitation adressée à CE compte) ou par le secret d'un lien. Le cas d'usage traduit les issues de db/queries en erreurs HTTP.
@@ -23,10 +24,18 @@ export function mesInvitations(contexte: Contexte, auth: Authentification): Invi
 }
 
 export function accepter(contexte: Contexte, auth: Authentification, invitationId: string): void {
-  const resultat = accepterInvitationRecue(auth.portee, invitationId, versInstant(contexte.horloge()));
+  const resultat = accepterInvitationRecue(
+    auth.portee,
+    invitationId,
+    versInstant(contexte.horloge()),
+    contexte.env.ATTROUPE_BASE_URL,
+  );
   if (resultat === 'introuvable') throw new ErreurHttp(404, 'invitation.introuvable');
   if (resultat === 'deja_membre') throw new ErreurHttp(409, 'membre.deja');
   if (resultat === 'indisponible') throw new ErreurHttp(409, 'invitation.indisponible');
+  if (typeof resultat === 'object') {
+    pousserNotificationsWebPush(contexte, resultat.destinataires, libelleNotificationPush('member_joined', {}));
+  }
 }
 
 export function refuser(contexte: Contexte, auth: Authentification, invitationId: string): void {
@@ -50,8 +59,16 @@ export function apercu(contexte: Contexte, jeton: string): ApercuInvitation {
 }
 
 export function accepterParJeton(contexte: Contexte, auth: Authentification, jeton: string): void {
-  const resultat = accepterParJetonEnBase(auth.portee, empreinteJeton(jeton), versInstant(contexte.horloge()));
-  if (resultat === 'acceptee') return;
+  const resultat = accepterParJetonEnBase(
+    auth.portee,
+    empreinteJeton(jeton),
+    versInstant(contexte.horloge()),
+    contexte.env.ATTROUPE_BASE_URL,
+  );
+  if (typeof resultat === 'object') {
+    pousserNotificationsWebPush(contexte, resultat.destinataires, libelleNotificationPush('member_joined', {}));
+    return;
+  }
   if (resultat === 'introuvable') throw new ErreurHttp(404, 'invitation.introuvable');
   if (resultat === 'deja_membre') throw new ErreurHttp(409, 'membre.deja');
   if (resultat === 'adresse_non_verifiee') throw new ErreurHttp(403, 'invitation.adresse_non_verifiee');
@@ -68,8 +85,16 @@ export function apercuCodeQr(contexte: Contexte, code: string): { readonly group
 }
 
 export function accepterCodeQr(contexte: Contexte, auth: Authentification, code: string): { readonly ok: true; readonly group_id: string } {
-  const resultat = accepterParCodeQrEnBase(auth.portee, empreinteJeton(code), versInstant(contexte.horloge()));
-  if (typeof resultat === 'object') return { ok: true, group_id: resultat.group_id };
+  const resultat = accepterParCodeQrEnBase(
+    auth.portee,
+    empreinteJeton(code),
+    versInstant(contexte.horloge()),
+    contexte.env.ATTROUPE_BASE_URL,
+  );
+  if (typeof resultat === 'object') {
+    pousserNotificationsWebPush(contexte, resultat.destinataires, libelleNotificationPush('member_joined', {}));
+    return { ok: true, group_id: resultat.group_id };
+  }
   if (resultat === 'introuvable') throw new ErreurHttp(404, 'invitation.introuvable');
   if (resultat === 'deja_membre') throw new ErreurHttp(409, 'membre.deja');
   if (resultat === 'compte_inactif') throw new ErreurHttp(403, 'compte.inactif');
