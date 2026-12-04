@@ -307,3 +307,57 @@ export async function apercuLien(jeton: string): Promise<Apercu> {
 export async function accepterLien(jeton: string): Promise<void> {
   await appeler('POST', '/api/invitations/acceptation', { token: jeton });
 }
+
+export interface QrInvitation {
+  readonly code: string;
+  readonly url: string;
+  readonly expires_at: string;
+}
+
+export interface ApercuQr {
+  readonly group_name: string;
+  readonly member_count: number;
+}
+
+export interface AcceptationQr {
+  readonly ok: true;
+  readonly group_id: string;
+}
+
+function lireQrInvitation(r: unknown): QrInvitation {
+  return {
+    code: texte(champ(r, 'code')),
+    url: texte(champ(r, 'url')),
+    expires_at: texte(champ(r, 'expires_at')),
+  };
+}
+
+export async function obtenirQrInvitation(groupId: string): Promise<QrInvitation> {
+  const r = await appeler('GET', `/api/groupes/${encodeURIComponent(groupId)}/qr-invitation`);
+  return lireQrInvitation(r);
+}
+
+export async function regenererQrInvitation(groupId: string): Promise<QrInvitation> {
+  const r = await appeler('POST', `/api/groupes/${encodeURIComponent(groupId)}/qr-invitation/regenerer`, {});
+  return lireQrInvitation(r);
+}
+
+export async function revoquerQrInvitation(groupId: string): Promise<void> {
+  await appeler('DELETE', `/api/groupes/${encodeURIComponent(groupId)}/qr-invitation`);
+}
+
+export async function apercuCodeQr(code: string): Promise<ApercuQr> {
+  const r = await appeler('POST', '/api/invitations/qr/apercu', { code });
+  return {
+    group_name: texte(champ(r, 'group_name')),
+    member_count: nombre(champ(r, 'member_count')),
+  };
+}
+
+export async function accepterCodeQr(code: string): Promise<AcceptationQr> {
+  const r = await appeler('POST', '/api/invitations/qr/acceptation', { code });
+  return {
+    ok: true,
+    group_id: texte(champ(r, 'group_id')),
+  };
+}

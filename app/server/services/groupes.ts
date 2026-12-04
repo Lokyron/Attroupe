@@ -9,16 +9,21 @@ import {
   type Groupe,
 } from '../db/queries/groupes.js';
 import {
+  creerOuRemplacerQrInvitation,
   inviterParEmail,
   inviterParNomUtilisateur,
+  lireQrInvitationActive,
   renvoyerInvitation as renvoyerInvitationEnBase,
   revoquerInvitation as revoquerInvitationEnBase,
+  revoquerQrInvitation,
 } from '../db/queries/invitations.js';
 import { changerRole as changerRoleEnBase, quitter as quitterEnBase, retirerMembre as retirerMembreEnBase } from '../db/queries/membres.js';
 import { lireProfil } from '../db/queries/comptes.js';
 import { lireConfigImmich } from '../db/queries/immich.js';
 import type { GroupScope } from '../db/scope.js';
+import { chiffrerCleImmich, dechiffrerCleImmich } from '../domain/immich.js';
 import { plus, versInstant } from '../domain/instant.js';
+import { empreinteJeton, nouveauJeton } from '../domain/jetons.js';
 import { DUREE_INVITATION_MS, emailInvitation } from './emails.js';
 
 // Cas d'usage du groupe, des membres et des invitations émises (lot 3). Chaque fonction reçoit le `GroupScope` posé par
@@ -166,4 +171,56 @@ export function renvoyerInvitation(contexte: Contexte, auth: Authentification, s
   if (resultat === 'introuvable') throw new ErreurHttp(404, 'invitation.introuvable');
   if (resultat === 'non_en_attente') throw new ErreurHttp(409, 'invitation.non_en_attente');
   if (resultat === 'pas_par_email') throw new ErreurHttp(409, 'invitation.non_renvoyable');
+}
+
+export interface QrInvitationInfo {
+  readonly code: string;
+  readonly url: string;
+  readonly expires_at: string;
+}
+
+function chiffrerCodeQr(code: string, cleChiffrement: string): string {
+  const chiffree = chiffrerCleImmich(code, cleChiffrement);
+  return `${chiffree.nonce.toString('base64')}:${chiffree.cipher.toString('base64')}`;
+}
+
+function dechiffrerCodeQr(tokenEncrypted: string, cleChiffrement: string): string {
+  const [nonceB64, cipherB64] = tokenEncrypted.split(':');
+  if (nonceB64 === undefined || cipherB64 === undefined || nonceB64 === '' || cipherB64 === '') {
+    throw new Error('Jeton QR chiffré mal formé.');
+  }
+  return dechiffrerCleImmich(Buffer.from(cipherB64, 'base64'), Buffer.from(nonceB64, 'base64'), cleChiffrement);
+}
+
+function urlQrInvitation(contexte: Contexte, code: string): string {
+  const base = contexte.env.ATTROUPE_BASE_URL.replace(/\/+$/, '');
+  return `${base}/invitation#code=${code}`;
+}
+
+function creerNouveauQr(contexte: Contexte, scope: GroupScope): QrInvitationInfo {
+  const maintenant = contexte.horloge();
+  const expireLe = versInstant(plus(maintenant, DUREE_INVITATION_MS));
+  const code = nouveauJeton();
+  const tokenHash = empreinteJeton(code);
+  const tokenEncrypted = chiffrerCodeQr(code, contexte.env.ATTROUPE_ENCRYPTION_KEY);
+  creerOuRemplacerQrInvitation(scope, { tokenHash, tokenEncrypted, expireLe }, versInstant(maintenant));
+  return { code, url: urlQrInvitation(contexte, code), expires_at: expireLe };
+}
+
+export function obtenirQrInvitation(contexte: Contexte, scope: GroupScope): QrInvitationInfo {
+  const maintenant = versInstant(contexte.horloge());
+  const active = lireQrInvitationActive(scope, maintenant);
+  if (active !== undefined) {
+    const code = dechiffrerCodeQr(active.token_encrypted, contexte.env.ATTROUPE_ENCRYPTION_KEY);
+    return { code, url: urlQrInvitation(contexte, code), expires_at: active.expires_at };
+  }
+  return creerNouveauQr(contexte, scope);
+}
+
+export function regenererQrInvitation(contexte: Contexte, scope: GroupScope): QrInvitationInfo {
+  return creerNouveauQr(contexte, scope);
+}
+
+export function revoquerQrInvitationService(contexte: Contexte, scope: GroupScope): void {
+  revoquerQrInvitation(scope, versInstant(contexte.horloge()));
 }

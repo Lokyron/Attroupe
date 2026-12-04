@@ -1,6 +1,8 @@
 import {
   accepterInvitationRecue,
+  accepterParCodeQr as accepterParCodeQrEnBase,
   accepterParJeton as accepterParJetonEnBase,
+  apercuParCodeQr as apercuParCodeQrEnBase,
   apercuParJeton as apercuParJetonEnBase,
   mesInvitations as mesInvitationsEnBase,
   refuserInvitationRecue,
@@ -55,4 +57,22 @@ export function accepterParJeton(contexte: Contexte, auth: Authentification, jet
   if (resultat === 'adresse_non_verifiee') throw new ErreurHttp(403, 'invitation.adresse_non_verifiee');
   if (resultat === 'en_attente') throw new ErreurHttp(409, 'invitation.indisponible');
   throw new ErreurHttp(410, CLE_ETAT[resultat]);
+}
+
+export function apercuCodeQr(contexte: Contexte, code: string): { readonly group_name: string; readonly member_count: number } {
+  const resultat = apercuParCodeQrEnBase(contexte.base, empreinteJeton(code), versInstant(contexte.horloge()));
+  if (resultat === undefined) throw new ErreurHttp(404, 'invitation.introuvable');
+  if (resultat.etat === 'revoquee') throw new ErreurHttp(410, 'invitation.revoquee');
+  if (resultat.etat === 'expiree') throw new ErreurHttp(410, 'invitation.expiree');
+  return { group_name: resultat.group_name, member_count: resultat.member_count };
+}
+
+export function accepterCodeQr(contexte: Contexte, auth: Authentification, code: string): { readonly ok: true; readonly group_id: string } {
+  const resultat = accepterParCodeQrEnBase(auth.portee, empreinteJeton(code), versInstant(contexte.horloge()));
+  if (typeof resultat === 'object') return { ok: true, group_id: resultat.group_id };
+  if (resultat === 'introuvable') throw new ErreurHttp(404, 'invitation.introuvable');
+  if (resultat === 'deja_membre') throw new ErreurHttp(409, 'membre.deja');
+  if (resultat === 'compte_inactif') throw new ErreurHttp(403, 'compte.inactif');
+  if (resultat === 'revoquee') throw new ErreurHttp(410, 'invitation.revoquee');
+  throw new ErreurHttp(410, 'invitation.expiree');
 }

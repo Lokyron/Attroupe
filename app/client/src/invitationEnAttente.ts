@@ -8,9 +8,10 @@
 // `window.sessionStorage` lui-même peut lever. Le parcours continue alors en mode dégradé (le jeton reste en mémoire
 // dans la coque, et dans le fragment de l'URL tant qu'on n'a pas navigué) au lieu de planter.
 
-import { jetonDuFragment } from './lien.js';
+import { codeDuFragment, jetonDuFragment } from './lien.js';
 
 const CLE = 'attroupe.invitation_en_attente';
+const CLE_QR = 'attroupe.code_qr_en_attente';
 
 /** Ce dont le module a besoin du stockage ; permet de le tester sans navigateur. */
 export type Stockage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -64,5 +65,44 @@ export function jetonALArrivee(fragment: string, stockage: Stockage | null = sto
   const frais = jetonDuFragment(fragment);
   if (frais === null) return lireInvitationEnAttente(stockage);
   garderInvitationEnAttente(frais, stockage);
+  return frais;
+}
+
+/** Le code QR gardé, ou `null` (rien de gardé, stockage inaccessible, ou valeur mal formée). */
+export function lireCodeQrEnAttente(stockage: Stockage | null = stockageDeLOnglet()): string | null {
+  if (stockage === null) return null;
+  try {
+    return codeDuFragment(`#code=${stockage.getItem(CLE_QR) ?? ''}`);
+  } catch {
+    return null;
+  }
+}
+
+/** Garde le code QR ; renvoie `false` si le stockage a refusé. */
+export function garderCodeQrEnAttente(code: string, stockage: Stockage | null = stockageDeLOnglet()): boolean {
+  if (stockage === null) return false;
+  try {
+    stockage.setItem(CLE_QR, code);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Efface le code QR gardé. Sans effet, sans erreur, si le stockage est inaccessible. */
+export function effacerCodeQrEnAttente(stockage: Stockage | null = stockageDeLOnglet()): void {
+  if (stockage === null) return;
+  try {
+    stockage.removeItem(CLE_QR);
+  } catch {
+    // Rien à faire.
+  }
+}
+
+/** Code QR à l'arrivée sur la page : le fragment frais l'emporte, sinon on reprend celui qui était gardé. */
+export function codeQrALArrivee(fragment: string, stockage: Stockage | null = stockageDeLOnglet()): string | null {
+  const frais = codeDuFragment(fragment);
+  if (frais === null) return lireCodeQrEnAttente(stockage);
+  garderCodeQrEnAttente(frais, stockage);
   return frais;
 }

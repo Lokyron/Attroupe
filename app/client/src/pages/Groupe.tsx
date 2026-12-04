@@ -5,13 +5,17 @@ import {
   listerInvitationsEmises,
   listerMembres,
   modifierGroupe,
+  obtenirQrInvitation,
   quitterGroupe,
+  regenererQrInvitation,
   renvoyerInvitation,
   retirerMembre,
   revoquerInvitation,
+  revoquerQrInvitation,
   supprimerGroupe,
   type InvitationEmise,
   type Membre,
+  type QrInvitation,
 } from '../api/groupes';
 import {
   configurerImmich,
@@ -39,6 +43,7 @@ import { useSoumission } from '../hooks/useSoumission';
 import { t, type CleTexte } from '../i18n';
 import { ADRESSES_MAX, adressesDeSaisie, premiereAdresseInvalide } from '../lib/adresses-saisies';
 import { initialesDe } from '../lib/initiales';
+import { QrCodeSvg } from '../lib/qr-svg';
 
 /** La cible affichée d'une invitation émise (courriel ou nom d'utilisateur), vide si le serveur n'en donne aucune. */
 function cibleInvitation(i: InvitationEmise): string {
@@ -101,7 +106,12 @@ export function Groupe({
   const [erreur, setErreur] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [modeGestion, setModeGestion] = useState(false);
-  const [mode, setMode] = useState<'email' | 'username'>('email');
+  const [mode, setMode] = useState<'email' | 'username' | 'qr'>('email');
+  const [qrInvitation, setQrInvitation] = useState<QrInvitation | null>(null);
+  const [qrChargement, setQrChargement] = useState(false);
+  const [qrRevoque, setQrRevoque] = useState(false);
+  const [qrCopie, setQrCopie] = useState<boolean | null>(null);
+  const champQrLien = useRef<HTMLInputElement>(null);
   const [lienCopie, setLienCopie] = useState<boolean | null>(null);
   const champLien = useRef<HTMLInputElement>(null);
   const [cible, setCible] = useState('');
@@ -216,6 +226,62 @@ export function Groupe({
         await rafraichir();
       },
       () => setInfo(t('invitations_emises.renvoyee')),
+    );
+  };
+
+  const ouvrirOngletQr = (): void => {
+    setMode('qr');
+    setQrCopie(null);
+    if (qrInvitation !== null || qrChargement || qrRevoque) return;
+    setErreur(null);
+    setInfo(null);
+    setQrChargement(true);
+    obtenirQrInvitation(groupId)
+      .then((qr) => setQrInvitation(qr))
+      .catch((err: unknown) => setErreur(messageDe(err)))
+      .finally(() => setQrChargement(false));
+  };
+
+  const copierLienQr = (): void => {
+    if (qrInvitation === null) return;
+    const repli = (): void => {
+      setQrCopie(false);
+      window.setTimeout(() => champQrLien.current?.select(), 0);
+    };
+    try {
+      if (typeof navigator.clipboard?.writeText !== 'function') {
+        repli();
+        return;
+      }
+      navigator.clipboard.writeText(qrInvitation.url).then(() => setQrCopie(true), repli);
+    } catch {
+      repli();
+    }
+  };
+
+  const regenererQr = (): void => {
+    setQrCopie(null);
+    agir(
+      invitation,
+      async () => {
+        const nouveau = await regenererQrInvitation(groupId);
+        setQrInvitation(nouveau);
+        setQrRevoque(false);
+      },
+      () => setInfo(t('invitations_emises.qr_regenere')),
+    );
+  };
+
+  const revoquerQr = (): void => {
+    setQrCopie(null);
+    agir(
+      revocation,
+      async () => {
+        await revoquerQrInvitation(groupId);
+        setQrInvitation(null);
+        setQrRevoque(true);
+      },
+      () => setInfo(t('invitations_emises.qr_revoque')),
     );
   };
 
@@ -358,46 +424,128 @@ export function Groupe({
                   <span>{t('invitations_emises.titre')}</span>
                 </h3>
               </div>
-              <form onSubmit={soumettreInvitation} className="formulaire-compact">
-                <div className="barre-onglets" role="group" aria-label={t('invitations_emises.titre')}>
-                  <button type="button" aria-pressed={mode === 'email'} onClick={() => setMode('email')}>
-                    {t('invitations_emises.par_email')}
-                  </button>
-                  <button type="button" aria-pressed={mode === 'username'} onClick={() => setMode('username')}>
-                    {t('invitations_emises.par_nom_court')}
-                  </button>
-                </div>
-                <div className="ligne-ajout-compact">
-                  {mode === 'email' ? (
-                    <textarea
-                      value={cible}
-                      onChange={(e) => setCible(e.target.value)}
-                      aria-label={t('invitations_emises.cible_emails')}
-                      placeholder={t('invitations_emises.cible_emails')}
-                      rows={3}
-                      required
-                    />
-                  ) : (
-                    <input
-                      type="text"
-                      value={cible}
-                      onChange={(e) => setCible(e.target.value)}
-                      aria-label={t('invitations_emises.cible_nom')}
-                      placeholder={t('invitations_emises.cible_nom')}
-                      required
-                    />
+              <div className="barre-onglets" role="group" aria-label={t('invitations_emises.titre')}>
+                <button type="button" aria-pressed={mode === 'email'} onClick={() => setMode('email')}>
+                  {t('invitations_emises.par_email')}
+                </button>
+                <button type="button" aria-pressed={mode === 'username'} onClick={() => setMode('username')}>
+                  {t('invitations_emises.par_nom_court')}
+                </button>
+                <button type="button" aria-pressed={mode === 'qr'} onClick={ouvrirOngletQr}>
+                  {t('invitations_emises.par_qr')}
+                </button>
+              </div>
+              {mode === 'qr' ? (
+                <div className="qr-invitation-bloc">
+                  {qrChargement && <p className="discret">{t('commun.chargement')}</p>}
+                  {!qrChargement && qrInvitation !== null && (
+                    <>
+                      <div className="qr-invitation-cadre">
+                        <QrCodeSvg
+                          valeur={qrInvitation.url}
+                          taille={180}
+                          label={t('invitations_emises.qr_alt', { groupe: groupe.name })}
+                        />
+                      </div>
+                      <p className="qr-invitation-expiration">
+                        {t('invitations_emises.qr_expiration', {
+                          date: new Date(qrInvitation.expires_at).toLocaleDateString('fr-FR', {
+                            day: 'numeric',
+                            month: 'long',
+                            year: 'numeric',
+                          }),
+                        })}
+                      </p>
+                      <div className="barre-compacte">
+                        <button type="button" className="bouton-compact" onClick={copierLienQr}>
+                          <IconeCopier className="icone-mini" /> {t('invitations_emises.qr_copier')}
+                        </button>
+                        <button
+                          type="button"
+                          className="bouton-compact"
+                          disabled={invitation.enCours || revocation.enCours}
+                          onClick={regenererQr}
+                        >
+                          {t('invitations_emises.qr_regenerer')}
+                        </button>
+                        <button
+                          type="button"
+                          className="bouton-compact bouton-danger-discret"
+                          disabled={invitation.enCours || revocation.enCours}
+                          onClick={revoquerQr}
+                        >
+                          {t('invitations_emises.qr_revoquer')}
+                        </button>
+                      </div>
+                      {qrCopie === true && (
+                        <p role="status" className="message-succes">
+                          {t('invitations_emises.qr_copie')}
+                        </p>
+                      )}
+                      {qrCopie === false && (
+                        <>
+                          <p role="alert">{t('invitations_emises.copie_impossible')}</p>
+                          <input
+                            ref={champQrLien}
+                            type="text"
+                            readOnly
+                            className="champ-adresse"
+                            value={qrInvitation.url}
+                            aria-label={t('invitations_emises.lien_champ')}
+                            onFocus={(e) => e.target.select()}
+                          />
+                        </>
+                      )}
+                    </>
                   )}
-                  <button type="submit" disabled={invitation.enCours}>
-                    {invitation.enCours ? t('commun.envoi') : t('invitations_emises.inviter')}
-                  </button>
+                  {!qrChargement && qrInvitation === null && (
+                    <>
+                      <p className="discret">{t('invitations_emises.qr_absent')}</p>
+                      <button
+                        type="button"
+                        className="bouton-primaire"
+                        disabled={invitation.enCours}
+                        onClick={regenererQr}
+                      >
+                        {t('invitations_emises.qr_generer')}
+                      </button>
+                    </>
+                  )}
                 </div>
-                {mode === 'email' && (
-                  <p className="texte-doux">
-                    {t('invitations_emises.aide_emails', { max: String(ADRESSES_MAX) })}{' '}
-                    {adresses.length > 0 && t('invitations_emises.adresses_reconnues', { nombre: String(adresses.length) })}
-                  </p>
-                )}
-              </form>
+              ) : (
+                <form onSubmit={soumettreInvitation} className="formulaire-compact">
+                  <div className="ligne-ajout-compact">
+                    {mode === 'email' ? (
+                      <textarea
+                        value={cible}
+                        onChange={(e) => setCible(e.target.value)}
+                        aria-label={t('invitations_emises.cible_emails')}
+                        placeholder={t('invitations_emises.cible_emails')}
+                        rows={3}
+                        required
+                      />
+                    ) : (
+                      <input
+                        type="text"
+                        value={cible}
+                        onChange={(e) => setCible(e.target.value)}
+                        aria-label={t('invitations_emises.cible_nom')}
+                        placeholder={t('invitations_emises.cible_nom')}
+                        required
+                      />
+                    )}
+                    <button type="submit" disabled={invitation.enCours}>
+                      {invitation.enCours ? t('commun.envoi') : t('invitations_emises.inviter')}
+                    </button>
+                  </div>
+                  {mode === 'email' && (
+                    <p className="texte-doux">
+                      {t('invitations_emises.aide_emails', { max: String(ADRESSES_MAX) })}{' '}
+                      {adresses.length > 0 && t('invitations_emises.adresses_reconnues', { nombre: String(adresses.length) })}
+                    </p>
+                  )}
+                </form>
+              )}
               {serviceEmail === 'non_configure' && (
                 <>
                   <p className="texte-doux">{t('invitations_emises.sans_email')}</p>

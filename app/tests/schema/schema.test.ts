@@ -49,8 +49,8 @@ describe('schéma : cloisonnement structurel', () => {
     listerTables(t.sql).filter((n) => !TABLES_TRANSVERSES.includes(n));
   const aGroupe = (table: string): boolean => colonnesDe(t.sql, table).some((c) => c.name === 'group_id');
 
-  it('la base compte les 37 tables du modèle', () => {
-    expect(listerTables(t.sql)).toHaveLength(37);
+  it('la base compte les 38 tables du modèle', () => {
+    expect(listerTables(t.sql)).toHaveLength(38);
   });
 
   it('chaque table métier porte group_id, sauf l’exception inscrite en dur', () => {

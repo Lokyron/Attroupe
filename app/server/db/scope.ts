@@ -49,6 +49,7 @@ const TABLES = {
   expense_shares: { ...SANS_ID, suppressionReelle: true, creeLe: true, majLe: true, cle: ['expense_id', 'membership_id'] },
   expenses: { ...AVEC_ID, supprimable: true, creeLe: true, majLe: true, auteur: 'created_by_membership_id' },
   group_immich_configs: { ...SANS_ID, creeLe: true, majLe: true, auteur: 'configured_by_membership_id', cle: [], pkContientPortee: true },
+  group_qr_invites: { ...AVEC_ID, supprimable: false, creeLe: true, majLe: false, auteur: 'created_by_membership_id' },
   // `memberships` et `invitations` (colonnes de membre dans leurs lignes) : contrôles de rôle du lot 3, pas du moteur.
   invitations: { ...AVEC_ID, supprimable: false, creeLe: true, majLe: false, auteur: 'invited_by_membership_id' },
   memberships: { ...AVEC_ID, supprimable: false, creeLe: true, majLe: true, auteur: null },

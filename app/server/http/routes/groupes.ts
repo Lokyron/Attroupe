@@ -10,10 +10,13 @@ import {
   detailGroupe,
   inviter,
   modifierGroupe,
+  obtenirQrInvitation,
   quitter,
+  regenererQrInvitation,
   renvoyerInvitation,
   retirerMembre,
   revoquerInvitation,
+  revoquerQrInvitationService,
   supprimerGroupeService,
 } from '../../services/groupes.js';
 import type { Contexte } from '../contexte.js';
@@ -116,6 +119,19 @@ function routesDuGroupe(contexte: Contexte): Router {
   routeur.post('/invitations/:invitationId/renvoyer', exigerAdminGroupe, cadence(contexte, 'invitation'), (req, res) => {
     renvoyerInvitation(contexte, exigerSession(req), scopeDe(req), parametre(req, 'invitationId'));
     res.status(202).json({ ok: true });
+  });
+
+  routeur.get('/qr-invitation', exigerAdminGroupe, (req, res) => {
+    res.json(obtenirQrInvitation(contexte, scopeDe(req)));
+  });
+
+  routeur.post('/qr-invitation/regenerer', exigerAdminGroupe, cadence(contexte, 'invitation'), (req, res) => {
+    res.json(regenererQrInvitation(contexte, scopeDe(req)));
+  });
+
+  routeur.delete('/qr-invitation', exigerAdminGroupe, (req, res) => {
+    revoquerQrInvitationService(contexte, scopeDe(req));
+    res.json({ ok: true });
   });
 
   // Disponibilités partagées dans ce groupe, sous le plafond de chaque membre (lot 8, ADR-0017).

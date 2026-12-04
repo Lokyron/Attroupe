@@ -26,3 +26,27 @@ export function jetonDuFragment(fragment: string): string | null {
   const jeton = new URLSearchParams(fragment.replace(/^#/, '')).get('jeton');
   return jeton !== null && FORME_JETON.test(jeton) ? jeton : null;
 }
+
+/** Le code QR porté par le fragment (`/invitation#code=...`), ou `null` si absent ou mal formé. */
+export function codeDuFragment(fragment: string): string | null {
+  const code = new URLSearchParams(fragment.replace(/^#/, '')).get('code');
+  return code !== null && FORME_JETON.test(code) ? code : null;
+}
+
+/** Extrait un code d'invitation QR depuis une URL complète, un chemin `/invitation#code=…` ou un code brut. */
+export function extraireCodeInvitation(saisie: string): string | null {
+  const propre = saisie.trim();
+  if (propre === '') return null;
+  if (FORME_JETON.test(propre)) return propre;
+  const idxHash = propre.indexOf('#');
+  if (idxHash !== -1) {
+    const depuisHash = codeDuFragment(propre.slice(idxHash));
+    if (depuisHash !== null) return depuisHash;
+  }
+  try {
+    const url = new URL(propre, 'https://attroupe.invalid');
+    return codeDuFragment(url.hash);
+  } catch {
+    return null;
+  }
+}

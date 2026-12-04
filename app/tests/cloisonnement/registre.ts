@@ -37,6 +37,7 @@ export type Ressource =
   | 'invitation'
   | 'invitationRecue'
   | 'jeton'
+  | 'codeQr'
   | 'session'
   | 'abonnement'
   | 'jetonFlux'
@@ -203,6 +204,8 @@ export const REGISTRE: readonly EntreeRoute[] = [
   // Le jeton est dans le CORPS (jamais dans l'URL, donc jamais dans un journal d'accès).
   { methode: 'POST', chemin: '/api/invitations/apercu', exige: 'aucune', corps: { token: '' }, ressourcesCorps: { token: 'jeton' } },
   { methode: 'POST', chemin: '/api/invitations/acceptation', exige: 'session', corps: { token: '' }, ressourcesCorps: { token: 'jeton' } },
+  { methode: 'POST', chemin: '/api/invitations/qr/apercu', exige: 'aucune', corps: { code: '' }, ressourcesCorps: { code: 'codeQr' } },
+  { methode: 'POST', chemin: '/api/invitations/qr/acceptation', exige: 'session', corps: { code: '' }, ressourcesCorps: { code: 'codeQr' } },
 
   // --- Le groupe (appartenance obligatoire, posée une fois sur le préfixe) ----------------------------------------
   { methode: 'GET', chemin: '/api/groupes/:groupId', exige: 'appartenance' },
@@ -216,6 +219,9 @@ export const REGISTRE: readonly EntreeRoute[] = [
   { methode: 'POST', chemin: '/api/groupes/:groupId/invitations', exige: 'admin', corps: { emails: ['forge@exemple.test', 'forge2@exemple.test'] } },
   { methode: 'DELETE', chemin: '/api/groupes/:groupId/invitations/:invitationId', exige: 'admin', ressources: { invitationId: 'invitation' } },
   { methode: 'POST', chemin: '/api/groupes/:groupId/invitations/:invitationId/renvoyer', exige: 'admin', ressources: { invitationId: 'invitation' } },
+  { methode: 'GET', chemin: '/api/groupes/:groupId/qr-invitation', exige: 'admin' },
+  { methode: 'POST', chemin: '/api/groupes/:groupId/qr-invitation/regenerer', exige: 'admin' },
+  { methode: 'DELETE', chemin: '/api/groupes/:groupId/qr-invitation', exige: 'admin' },
   // Disponibilités partagées dans le groupe (lot 8), sous le plafond de chaque membre (ADR-0017).
   { methode: 'GET', chemin: '/api/groupes/:groupId/disponibilites', exige: 'appartenance', requete: { du: '2027-03-01', au: '2027-03-31' } },
 

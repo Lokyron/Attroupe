@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { ErreurApi } from '../api/client';
 import { renvoyerVerificationEmail } from '../api/compte';
-import { accepterLien, apercuLien, type Apercu } from '../api/groupes';
+import { accepterCodeQr, accepterLien, apercuCodeQr, apercuLien, type Apercu, type ApercuQr } from '../api/groupes';
 import { DialogueConfirmation } from '../components/DialogueConfirmation';
 import { Erreur, messageDe } from '../components/Erreur';
 import { useSoumission } from '../hooks/useSoumission';
 import { t } from '../i18n';
-import { effacerInvitationEnAttente } from '../invitationEnAttente';
+import { effacerCodeQrEnAttente, effacerInvitationEnAttente } from '../invitationEnAttente';
 
 /**
  * Lien d'invitation reçu par e-mail. Le jeton arrive dans le fragment (`/invitation#jeton=…`, que le navigateur
@@ -19,21 +19,24 @@ import { effacerInvitationEnAttente } from '../invitationEnAttente';
  */
 export function InvitationLien({
   jeton,
+  codeQr = null,
   connecte,
   onAcceptee,
   onRefusee,
   onAbandon,
 }: {
   jeton: string | null;
+  codeQr?: string | null;
   connecte: boolean;
-  /** Invitation acceptée : la coque recharge le profil (nouveau groupe, compteur d'invitations). */
-  onAcceptee: () => void;
+  /** Invitation acceptée : la coque recharge le profil (nouveau groupe, compteur d'invitations) et peut rediriger vers le groupe. */
+  onAcceptee: (groupId?: string) => void;
   /** Lien refusé : la coque a oublié le jeton et ramène à l'accueil. */
   onRefusee: () => void;
   /** Lien mort (inconnu, révoqué, expiré, utilisé) : la coque oublie le jeton, l'écran garde son message d'erreur. */
   onAbandon: () => void;
 }) {
   const [apercu, setApercu] = useState<Apercu | null>(null);
+  const [apercuQr, setApercuQr] = useState<ApercuQr | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [adresseNonVerifiee, setAdresseNonVerifiee] = useState(false);
   const [lienRenvoye, setLienRenvoye] = useState(false);
@@ -41,7 +44,20 @@ export function InvitationLien({
   const [confirmerRefus, setConfirmerRefus] = useState(false);
   const { enCours, lancer } = useSoumission();
 
+  const estQr = codeQr !== null && codeQr !== undefined;
+
   useEffect(() => {
+    setApercu(null);
+    setApercuQr(null);
+    if (codeQr !== null && codeQr !== undefined) {
+      apercuCodeQr(codeQr)
+        .then(setApercuQr)
+        .catch((err: unknown) => {
+          setErreur(messageDe(err));
+          if (err instanceof ErreurApi && (err.statut === 404 || err.statut === 410)) onAbandon();
+        });
+      return;
+    }
     if (jeton === null) return;
     apercuLien(jeton)
       .then(setApercu)
@@ -50,8 +66,8 @@ export function InvitationLien({
         // Un lien mort le reste : on ne le garde pas pour proposer éternellement de le « reprendre ».
         if (err instanceof ErreurApi && (err.statut === 404 || err.statut === 410)) onAbandon();
       });
-    // `onAbandon` change à chaque rendu de la coque : l'aperçu ne doit être demandé qu'une fois par jeton.
-  }, [jeton]);
+    // `onAbandon` change à chaque rendu de la coque : l'aperçu ne doit être demandé qu'une fois par jeton/code.
+  }, [jeton, codeQr]);
 
   if (acceptee) {
     return (
@@ -63,20 +79,29 @@ export function InvitationLien({
     );
   }
 
-  // Un lien mort rend `jeton` nul (la coque l'oublie) : le message d'erreur reste alors affiché à la place de « incomplet ».
-  if (jeton === null && erreur === null) return <p role="alert">{t('lien.absent')}</p>;
+  // Un lien mort rend `jeton` et `codeQr` nuls (la coque les oublie) : le message d'erreur reste alors affiché à la place de « incomplet ».
+  if (jeton === null && !estQr && erreur === null) return <p role="alert">{t('lien.absent')}</p>;
+
+  const aApercu = apercu !== null || apercuQr !== null;
 
   const accepter = (): void => {
-    if (jeton === null) return;
+    if (!estQr && jeton === null) return;
     setErreur(null);
     setAdresseNonVerifiee(false);
-    lancer(() =>
-      accepterLien(jeton).then(() => {
-        effacerInvitationEnAttente();
+    lancer(async () => {
+      if (estQr) {
+        const res = await accepterCodeQr(codeQr);
+        effacerCodeQrEnAttente();
         setAcceptee(true);
-        onAcceptee();
-      }),
-    ).catch((err: unknown) => {
+        onAcceptee(res.group_id);
+        return;
+      }
+      if (jeton === null) return;
+      await accepterLien(jeton);
+      effacerInvitationEnAttente();
+      setAcceptee(true);
+      onAcceptee();
+    }).catch((err: unknown) => {
       // Adresse à confirmer : le bloc d'avertissement dit déjà quoi faire, l'erreur brute le contredirait.
       const aConfirmer = err instanceof ErreurApi && err.cle === 'invitation.adresse_non_verifiee';
       setAdresseNonVerifiee(aConfirmer);
@@ -118,8 +143,18 @@ export function InvitationLien({
           })}
         </p>
       )}
-      {apercu !== null && !connecte && <p>{t('lien.connexion_requise')}</p>}
-      {apercu !== null && (
+      {apercuQr !== null && (
+        <p>
+          {t('lien.qr_texte', {
+            groupe: apercuQr.group_name,
+            membres: t(apercuQr.member_count <= 1 ? 'lien.qr_membres_singulier' : 'lien.qr_membres_pluriel', {
+              n: String(apercuQr.member_count),
+            }),
+          })}
+        </p>
+      )}
+      {aApercu && !connecte && <p>{t('lien.connexion_requise')}</p>}
+      {aApercu && (
         <div className="barre-compacte">
           {connecte && (
             <button type="button" className="bouton-primaire" disabled={enCours} onClick={accepter}>
@@ -142,6 +177,7 @@ export function InvitationLien({
         onConfirmer={() => {
           setConfirmerRefus(false);
           effacerInvitationEnAttente();
+          effacerCodeQrEnAttente();
           onRefusee();
         }}
         onAnnuler={() => setConfirmerRefus(false)}

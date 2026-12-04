@@ -8,6 +8,7 @@ import {
   IconeDeconnexion,
   IconeGroupes,
   IconePlus,
+  IconeQrCode,
   IconeTableauDeBord,
   IconeUtilisateur,
 } from './components/Icones';
@@ -17,10 +18,14 @@ import { BanniereNotificationsPush } from './components/BanniereNotificationsPus
 import { FeuilleCreation } from './components/FeuilleCreation';
 import { FournisseurGroupe } from './components/FournisseurGroupe';
 import { PiedDePage } from './components/PiedDePage';
+import { ScannerQrDialog } from './components/ScannerQrDialog';
 import { t } from './i18n';
 import {
+  codeQrALArrivee,
+  effacerCodeQrEnAttente,
   effacerInvitationEnAttente,
   jetonALArrivee,
+  lireCodeQrEnAttente,
   lireInvitationEnAttente,
 } from './invitationEnAttente';
 import { pageDuLien } from './lien';
@@ -210,8 +215,12 @@ export function App() {
   const [jetonInvitation, setJetonInvitation] = useState<string | null>(() =>
     lien === 'invitation' ? jetonALArrivee(window.location.hash) : lireInvitationEnAttente(),
   );
+  const [codeQrInvitation, setCodeQrInvitation] = useState<string | null>(() =>
+    lien === 'invitation' ? codeQrALArrivee(window.location.hash) : lireCodeQrEnAttente(),
+  );
   // L'écran d'invitation est ouvert tant qu'on n'a pas navigué ailleurs ou qu'on ne l'a pas fermé.
   const [invitationOuverte, setInvitationOuverte] = useState(lien === 'invitation');
+  const [scannerOuvert, setScannerOuvert] = useState(false);
   const [avis, setAvis] = useState<string | null>(null);
 
   // Le jeton est désormais gardé : il quitte la barre d'adresse, donc l'historique du navigateur. Sans cela, après une
@@ -310,7 +319,9 @@ export function App() {
 
   const oublierInvitation = useCallback((): void => {
     effacerInvitationEnAttente();
+    effacerCodeQrEnAttente();
     setJetonInvitation(null);
+    setCodeQrInvitation(null);
   }, []);
 
   const refuserInvitation = (): void => {
@@ -321,9 +332,14 @@ export function App() {
     setAvis(t('lien.refusee'));
   };
 
-  const accepterInvitation = (): void => {
+  const accepterInvitation = (groupId?: string): void => {
     oublierInvitation();
     recharger();
+    if (groupId !== undefined) {
+      setInvitationOuverte(false);
+      history.replaceState(null, '', `/#/groupe/${encodeURIComponent(groupId)}`);
+      setRoute(lireRoute());
+    }
   };
 
   // Confirmation d'adresse et réinitialisation ne dépendent pas de la session : elles s'affichent seules,
@@ -354,6 +370,7 @@ export function App() {
         {invitationOuverte && (
           <InvitationLien
             jeton={jetonInvitation}
+            codeQr={codeQrInvitation}
             connecte={false}
             onAcceptee={accepterInvitation}
             onRefusee={refuserInvitation}
@@ -554,6 +571,14 @@ export function App() {
             ))}
           </select>
           <div className="entete-actions-mobile">
+            <button
+              type="button"
+              className="bouton-icone-entete"
+              aria-label={t('scanner_qr.ouvrir')}
+              onClick={() => setScannerOuvert(true)}
+            >
+              <IconeQrCode className="icone-bouton" />
+            </button>
             <a
               href="#/notifications"
               className="bouton-icone-entete"
@@ -597,13 +622,14 @@ export function App() {
           {invitationOuverte && (
             <InvitationLien
               jeton={jetonInvitation}
+              codeQr={codeQrInvitation}
               connecte
               onAcceptee={accepterInvitation}
               onRefusee={refuserInvitation}
               onAbandon={oublierInvitation}
             />
           )}
-          {!invitationOuverte && jetonInvitation !== null && (
+          {!invitationOuverte && (jetonInvitation !== null || codeQrInvitation !== null) && (
             <div className="message-avertissement">
               <p>{t('lien.en_attente')}</p>
               <button type="button" className="bouton-primaire" onClick={() => setInvitationOuverte(true)}>
@@ -761,6 +787,7 @@ export function App() {
         boutonsOuvrants={boutonsOuvrants}
         onFermer={() => setFeuilleOuverte(false)}
       />
+      <ScannerQrDialog ouvert={scannerOuvert} onFermer={() => setScannerOuvert(false)} />
       <BanniereInstallation />
     </div>
   );

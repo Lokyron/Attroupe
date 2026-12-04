@@ -31,8 +31,8 @@ describe('lot 12 : version et dernière migration', () => {
   it('derniereMigration retourne la dernière migration appliquée sur une base migrée', () => {
     const derniere = derniereMigration(b.base);
     expect(derniere).toBeDefined();
-    expect(derniere?.version).toBe('0011');
-    expect(derniere?.nom).toBe('0011_authentification_google');
+    expect(derniere?.version).toBe('0012');
+    expect(derniere?.nom).toBe('0012_invitation_qr_code');
   });
 
   it('routesVersion renvoie name, version, tag, migration et migration_nom', () => {
@@ -54,8 +54,8 @@ describe('lot 12 : version et dernière migration', () => {
       name: 'attroupe',
       version: '0.1.0-test',
       tag: process.env['ATTROUPE_TAG'] ?? '0.1.0-test',
-      migration: '0011',
-      migration_nom: '0011_authentification_google',
+      migration: '0012',
+      migration_nom: '0012_invitation_qr_code',
     });
   });
 });

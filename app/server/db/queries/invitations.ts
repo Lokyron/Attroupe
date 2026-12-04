@@ -464,8 +464,172 @@ export function accepterParJeton(portee: PorteeUtilisateur, empreinte: string, m
       const resultat = entrer(base, portee, lue, maintenant);
       return resultat === 'indisponible' ? ('introuvable' as const) : resultat;
     });
-  } catch (erreur) {
+    } catch (erreur) {
     if (erreur instanceof ErreurReponseConcurrente) return 'utilisee';
     throw erreur;
   }
+}
+
+// --- Par QR Code --------------------------------------------------------------------------------------------------------
+
+export interface QrInvitationActive {
+  readonly id: string;
+  readonly token_encrypted: string;
+  readonly expires_at: string;
+  readonly created_at: string;
+}
+
+const ligneQrActive = z.object({
+  id: z.string(),
+  token_encrypted: z.string(),
+  expires_at: z.string(),
+  created_at: z.string(),
+});
+
+/** Lit l'invitation QR active et non expirée du groupe, ou `undefined`. */
+export function lireQrInvitationActive(scope: GroupScope, maintenant: string): QrInvitationActive | undefined {
+  const lignes = scope.tous(
+    'group_qr_invites',
+    [
+      { colonne: 'status', operateur: '=', valeur: 'active' },
+      { colonne: 'expires_at', operateur: '>', valeur: maintenant },
+    ],
+    { ordre: [{ colonne: 'created_at', sens: 'DESC' }], limite: 1 },
+  );
+  const premiere = lignes[0];
+  return premiere === undefined ? undefined : ligneQrActive.parse(premiere);
+}
+
+/** Révoque les éventuelles invitations QR actives du groupe et en crée une nouvelle. */
+export function creerOuRemplacerQrInvitation(
+  scope: GroupScope,
+  options: { readonly tokenHash: string; readonly tokenEncrypted: string; readonly expireLe: string },
+  maintenant: string,
+): { readonly id: string; readonly expires_at: string } {
+  return scope.transaction(() => {
+    const actives = scope.tous<{ id: string }>('group_qr_invites', [
+      { colonne: 'status', operateur: '=', valeur: 'active' },
+    ]);
+    for (const active of actives) {
+      scope.modifier('group_qr_invites', active.id, { status: 'revoked', revoked_at: maintenant });
+    }
+    const id = scope.inserer('group_qr_invites', {
+      token_hash: options.tokenHash,
+      token_encrypted: options.tokenEncrypted,
+      role: 'member',
+      status: 'active',
+      expires_at: options.expireLe,
+    });
+    return { id, expires_at: options.expireLe };
+  });
+}
+
+/** Révoque l'invitation QR active du groupe. */
+export function revoquerQrInvitation(scope: GroupScope, maintenant: string): boolean {
+  return scope.transaction(() => {
+    const actives = scope.tous<{ id: string }>('group_qr_invites', [
+      { colonne: 'status', operateur: '=', valeur: 'active' },
+    ]);
+    let modifiee = false;
+    for (const active of actives) {
+      if (scope.modifier('group_qr_invites', active.id, { status: 'revoked', revoked_at: maintenant })) {
+        modifiee = true;
+      }
+    }
+    return modifiee;
+  });
+}
+
+export type EtatQr = 'active' | 'revoquee' | 'expiree';
+
+export interface ApercuQrInvitation {
+  readonly etat: EtatQr;
+  readonly group_name: string;
+  readonly member_count: number;
+}
+
+const ligneQrLue = z.object({
+  id: z.string(),
+  group_id: z.string(),
+  token_hash: z.string(),
+  role: z.enum(['admin', 'member']),
+  status: z.enum(['active', 'revoked']),
+  expires_at: z.string(),
+});
+
+function lireQrParEmpreinte(base: Base, empreinte: string): z.infer<typeof ligneQrLue> | undefined {
+  const ligne = preparer(
+    base,
+    'SELECT id, group_id, token_hash, role, status, expires_at FROM group_qr_invites WHERE token_hash = ?',
+  ).get(empreinte);
+  if (ligne === undefined) return undefined;
+  const lue = ligneQrLue.parse(ligne);
+  return egalTempsConstant(lue.token_hash, empreinte) ? lue : undefined;
+}
+
+function etatQr(lue: z.infer<typeof ligneQrLue>, maintenant: string): EtatQr {
+  if (lue.status === 'revoked') return 'revoquee';
+  if (lue.expires_at <= maintenant) return 'expiree';
+  return 'active';
+}
+
+/** Aperçu public d'une invitation QR (nom du groupe et nombre de membres actifs). */
+export function apercuParCodeQr(base: Base, empreinte: string, maintenant: string): ApercuQrInvitation | undefined {
+  const lue = lireQrParEmpreinte(base, empreinte);
+  if (lue === undefined) return undefined;
+  const nom = nomDuGroupe(base, lue.group_id);
+  if (nom === undefined) return undefined;
+  const compte = z
+    .object({ member_count: z.number() })
+    .parse(preparer(base, "SELECT count(*) AS member_count FROM memberships WHERE group_id = ? AND status = 'active'").get(lue.group_id));
+  return {
+    etat: etatQr(lue, maintenant),
+    group_name: nom,
+    member_count: compte.member_count,
+  };
+}
+
+export type ResultatAcceptationQr =
+  | { readonly statut: 'acceptee'; readonly group_id: string }
+  | 'introuvable'
+  | 'deja_membre'
+  | 'compte_inactif'
+  | 'revoquee'
+  | 'expiree';
+
+/** Accepte une invitation QR pour un compte actif (ajoute comme `member` ou signale `deja_membre`). */
+export function accepterParCodeQr(portee: PorteeUtilisateur, empreinte: string, maintenant: string): ResultatAcceptationQr {
+  const base = baseDe(portee);
+  return executerEnTransaction(base, () => {
+    const lue = lireQrParEmpreinte(base, empreinte);
+    if (lue === undefined) return 'introuvable' as const;
+    const etat = etatQr(lue, maintenant);
+    if (etat !== 'active') return etat;
+    if (nomDuGroupe(base, lue.group_id) === undefined) return 'introuvable' as const;
+    const compte = preparer(
+      base,
+      'SELECT id FROM users WHERE id = ? AND disabled_at IS NULL AND anonymized_at IS NULL',
+    ).get(portee.userId);
+    if (compte === undefined) return 'compte_inactif' as const;
+    const existante = preparer(base, 'SELECT id, status FROM memberships WHERE group_id = ? AND user_id = ?').get(
+      lue.group_id,
+      portee.userId,
+    );
+    if (existante === undefined) {
+      preparer(
+        base,
+        `INSERT INTO memberships (id, group_id, user_id, role, status, joined_at, created_at, updated_at)
+         VALUES (?, ?, ?, 'member', 'active', ?, ?, ?)`,
+      ).run(nouvelIdentifiant(), lue.group_id, portee.userId, maintenant, maintenant, maintenant);
+    } else {
+      const ligne = z.object({ id: z.string(), status: z.string() }).parse(existante);
+      if (ligne.status === 'active') return 'deja_membre' as const;
+      preparer(
+        base,
+        `UPDATE memberships SET status = 'active', ended_at = NULL, role = 'member', joined_at = ?, updated_at = ?
+         WHERE id = ? AND group_id = ? AND user_id = ?`,
+      ).run(maintenant, maintenant, ligne.id, lue.group_id, portee.userId);
+    }
+    return { statut: 'acceptee' as const, group_id: lue.group_id };
+  });
 }

@@ -334,9 +334,14 @@ export async function monde(): Promise<Monde> {
       .prepare("INSERT INTO notification_preferences (user_id, group_id, channel_email, digest, muted_kinds, created_at, updated_at) VALUES (?, ?, 0, 'off', NULL, ?, ?)")
       .run(personne.userId, g.groupId, maintenant, maintenant);
   }
+  const qrA = await frank.client.get(`/api/groupes/${c.groupId}/qr-invitation`);
+  if (qrA.statut !== 200) throw new Error(`QR A refusé : ${JSON.stringify(qrA.corps)}`);
+  const qrB = await bob.client.get(`/api/groupes/${b.groupId}/qr-invitation`);
+  if (qrB.statut !== 200) throw new Error(`QR B refusé : ${JSON.stringify(qrB.corps)}`);
+
   const ressources = {
-    a: { membre: membreDe(a, carole), membreAutre: membreDe(a, erin), evenement: evenementA, invitation: invitationA, session: await idSession(alice), abonnement: abonnementAlice.id, jetonFlux: flux.erin.jeton, sondage: sondageA.sondage, optionSondage: sondageA.optionSondage, creneauPerso: creneauPersoA, sourceAgenda: sourceAgendaA, ...coursesA, ...financeA, ...filA, ...photosA, ...recueA, utilisateur: alice.userId, groupe: a.groupId },
-    b: { membre: membreDe(b, dave), membreAutre: membreDe(b, manon), evenement: evenementB, invitation: invitationB, session: await idSession(bob), abonnement: abonnementBob.id, jetonFlux: flux.dave.jeton, sondage: sondageB.sondage, optionSondage: sondageB.optionSondage, creneauPerso: creneauPersoB, sourceAgenda: sourceAgendaB, ...coursesB, ...financeB, ...filB, ...photosB, ...recueB, utilisateur: bob.userId, groupe: b.groupId },
+    a: { membre: membreDe(a, carole), membreAutre: membreDe(a, erin), evenement: evenementA, invitation: invitationA, codeQr: qrA.corps['code'] as string, session: await idSession(alice), abonnement: abonnementAlice.id, jetonFlux: flux.erin.jeton, sondage: sondageA.sondage, optionSondage: sondageA.optionSondage, creneauPerso: creneauPersoA, sourceAgenda: sourceAgendaA, ...coursesA, ...financeA, ...filA, ...photosA, ...recueA, utilisateur: alice.userId, groupe: a.groupId },
+    b: { membre: membreDe(b, dave), membreAutre: membreDe(b, manon), evenement: evenementB, invitation: invitationB, codeQr: qrB.corps['code'] as string, session: await idSession(bob), abonnement: abonnementBob.id, jetonFlux: flux.dave.jeton, sondage: sondageB.sondage, optionSondage: sondageB.optionSondage, creneauPerso: creneauPersoB, sourceAgenda: sourceAgendaB, ...coursesB, ...financeB, ...filB, ...photosB, ...recueB, utilisateur: bob.userId, groupe: b.groupId },
   };
   const marquesDeB = [
     b.groupId,

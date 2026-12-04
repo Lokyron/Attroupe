@@ -51,6 +51,7 @@ export const PORTEE_TABLES: Readonly<Record<string, ColonnePortee>> = {
   expense_shares: 'group_id',
   expenses: 'group_id',
   group_immich_configs: 'group_id',
+  group_qr_invites: 'group_id',
   groups: 'id',
   invitations: 'group_id',
   memberships: 'group_id',
@@ -97,6 +98,7 @@ export const PORTEE_TABLES: Readonly<Record<string, ColonnePortee>> = {
 const ACCES_ALTERNATIFS: Readonly<Record<string, readonly string[]>> = {
   invitations: ['target_user_id', 'token_hash'],
   calendar_feed_tokens: ['token_hash'],
+  group_qr_invites: ['token_hash'],
 };
 
 /** Requête refusée par la garde. */
@@ -625,6 +627,7 @@ export function diagnostiquer(texte: string): string | undefined {
   for (const mp of misesPreuve) {
     // Jeton de flux : la colonne de preuve ne se modifie jamais, sous aucun filtre.
     if (mp.colonne === 'token_hash' && references.some((r) => r.table === 'calendar_feed_tokens')) return "« token_hash » d'un jeton de flux ne se modifie jamais";
+    if (mp.colonne === 'token_hash' && references.some((r) => r.table === 'group_qr_invites')) return "« token_hash » d'une invitation QR ne se modifie jamais";
     if (niInvitations < 0) continue;
     if (mp.colonne === 'target_user_id') return "« target_user_id » ne se modifie pas : une invitation ne se réattribue pas";
     if (!propageables.has(niInvitations)) return "« token_hash » ne se modifie que sous « group_id = ? » (armement du jeton), jamais sous un filtre de preuve";
@@ -634,6 +637,13 @@ export function diagnostiquer(texte: string): string | undefined {
     if (ref.table !== 'calendar_feed_tokens' || propageables.has(n) || !couvertes.has(n)) continue;
     if (mot(0) !== 'select' || references.length !== 1 || jetons.some((_j, i) => mot(i) === 'join')) {
       return "« calendar_feed_tokens » filtrée par token_hash : SELECT d'une seule table, sans jointure";
+    }
+  }
+  // Invitation QR couverte par sa seule preuve (token_hash, sans group_id) : SELECT, une seule table, aucune jointure.
+  for (const [n, ref] of references.entries()) {
+    if (ref.table !== 'group_qr_invites' || propageables.has(n) || !couvertes.has(n)) continue;
+    if (mot(0) !== 'select' || references.length !== 1 || jetons.some((_j, i) => mot(i) === 'join')) {
+      return "« group_qr_invites » filtrée par token_hash : SELECT d'une seule table, sans jointure";
     }
   }
   for (const [n, ref] of references.entries()) {

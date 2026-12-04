@@ -168,6 +168,8 @@ describe('suite générique de cloisonnement : une attaque par route du registre
           if (nature === 'utilisateur' && client !== w.alice.client) continue;
           // Idem pour un groupe : Manon est membre de B, le réglage de SON groupe B lui est légitimement ouvert. Seule Alice est étrangère à B.
           if (nature === 'groupe' && client !== w.alice.client) continue;
+          // Un code QR est un secret au porteur multi-utilisateurs : tout compte authentifié qui détient ce secret rejoint le groupe (testé dans qr-invitation.test.ts).
+          if (nature === 'codeQr') continue;
           const forges: Identifiants = { ...idsA, [endroit]: { ...idsA[endroit], [cleForgee]: w.ressources.b[nature] } };
           await attaquer(`${libelle} (${cleForgee}), par ${attaquante}`, client, forges, 404, INTROUVABLE[nature]);
         }

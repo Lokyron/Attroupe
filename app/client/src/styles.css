@@ -4197,6 +4197,14 @@ a.feuille-creation-entree:hover {
   gap: var(--espace-1-5, 0.375rem);
 }
 
+@media (max-width: 639px) {
+  .prochain-rsvp-rapide {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+}
+
 .bouton-rsvp-rapide {
   padding: var(--espace-1-5, 0.375rem) var(--espace-3);
   min-height: 2.25rem;
@@ -5524,13 +5532,13 @@ dialog.apercu-evenement-dialog::backdrop {
 
 .grille-stats {
   display: grid;
-  grid-template-columns: repeat(1, minmax(0, 1fr));
-  gap: var(--espace-3);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espace-2);
 }
 
 @media (min-width: 640px) {
   .grille-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--espace-3);
   }
 }
 
@@ -5547,6 +5555,13 @@ dialog.apercu-evenement-dialog::backdrop {
   align-items: stretch;
   text-align: left;
   gap: var(--espace-3);
+}
+
+@media (max-width: 639px) {
+  .carte-stat {
+    padding: var(--espace-3);
+    gap: var(--espace-2);
+  }
 }
 
 .carte-stat-lien {
@@ -5728,4 +5743,73 @@ dialog.apercu-evenement-dialog::backdrop {
   flex: 1;
   height: 1px;
   background: var(--bordure);
+}
+
+/* ==================== Invitation QR Code & Scanner ==================== */
+.qr-invitation-bloc {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--espace-3);
+  padding: var(--espace-2) 0;
+}
+
+.qr-invitation-cadre {
+  display: inline-flex;
+  padding: var(--espace-3);
+  border-radius: var(--rayon-m);
+  border: 1px solid var(--bordure);
+  background: var(--surface);
+}
+
+.qr-invitation-expiration {
+  margin: 0;
+  font-size: var(--taille-s);
+  color: var(--texte-doux);
+  text-align: center;
+}
+
+dialog.scanner-qr-dialog {
+  margin: auto;
+  padding: 0;
+  width: min(28rem, calc(100% - var(--espace-8)));
+  max-height: calc(100dvh - var(--espace-8));
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-l);
+  background: var(--surface);
+  color: var(--texte);
+  box-shadow: var(--ombre-modale);
+}
+
+dialog.scanner-qr-dialog::backdrop {
+  background: color-mix(in srgb, var(--teinte-ombre) 50%, transparent);
+  backdrop-filter: blur(var(--flou-s));
+}
+
+.scanner-qr-corps {
+  display: grid;
+  gap: var(--espace-3);
+  padding: var(--espace-5);
+}
+
+.scanner-qr-haut {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-2);
+}
+
+.scanner-qr-titre {
+  margin: 0;
+  font-size: var(--taille-l);
+  font-weight: 700;
+}
+
+.scanner-qr-video {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: var(--rayon-m);
+  border: 1px solid var(--bordure);
+  background: var(--surface-douce);
 }
