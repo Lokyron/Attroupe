@@ -26,26 +26,27 @@ describe('notifications sur listes (qui prend quoi) et présences aux événemen
   afterEach(() => d.nettoyer());
 
   const notifsDe = async (p: Personne): Promise<Notif[]> => {
-    const res = await p.client.get<{ notifications: Notif[] }>('/api/moi/notifications?filtre=toutes');
+    const res = await p.client.get('/api/moi/notifications?filtre=toutes');
     expect(res.statut).toBe(200);
-    return res.corps.notifications.filter((n) => n.kind !== 'member_joined' && n.kind !== 'invitation_received');
+    const liste = res.corps['notifications'] as Notif[];
+    return liste.filter((n) => n.kind !== 'member_joined' && n.kind !== 'invitation_received');
   };
 
   it('ajout, prise et désistement sur une liste notifient les autres membres, et respectent muted_kinds', async () => {
-    const cree = await alice.client.post<{ id: string }>(`/api/groupes/${g.groupId}/listes`, {
+    const cree = await alice.client.post(`/api/groupes/${g.groupId}/listes`, {
       title: 'Barbecue',
       event_id: null,
     });
     expect(cree.statut).toBe(201);
-    const listeId = cree.corps.id;
+    const listeId = cree.corps['id'] as string;
 
     // Alice ajoute du pain -> Bob reçoit item_added, Alice rien.
-    const art = await alice.client.post<{ id: string }>(`/api/groupes/${g.groupId}/listes/${listeId}/articles`, {
+    const art = await alice.client.post(`/api/groupes/${g.groupId}/listes/${listeId}/articles`, {
       label: 'Pain',
       quantity: '2 baguettes',
     });
     expect(art.statut).toBe(201);
-    const articleId = art.corps.id;
+    const articleId = art.corps['id'] as string;
 
     expect((await notifsDe(alice)).map((n) => n.kind)).toEqual([]);
     const notifsBob1 = await notifsDe(bob);
@@ -85,13 +86,13 @@ describe('notifications sur listes (qui prend quoi) et présences aux événemen
   });
 
   it('les réponses RSVP émettent rsvp_going / rsvp_declined_maybe uniquement quand le statut change', async () => {
-    const ev = await alice.client.post<{ id: string }>(`/api/groupes/${g.groupId}/evenements`, {
+    const ev = await alice.client.post(`/api/groupes/${g.groupId}/evenements`, {
       title: 'Soirée jeux',
       starts_at: '2027-03-20T18:00:00Z',
       time_zone: 'Europe/Paris',
     });
     expect(ev.statut).toBe(201);
-    const evId = ev.corps.id;
+    const evId = ev.corps['id'] as string;
 
     // Bob dit "oui" -> Alice reçoit rsvp_going.
     const r1 = await bob.client.put(`/api/groupes/${g.groupId}/evenements/${evId}/ma-presence`, {
