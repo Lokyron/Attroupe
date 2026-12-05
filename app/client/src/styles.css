@@ -18,20 +18,20 @@
    Cible navigateur : `color-mix()` (Safari 16.2, Chrome 111, Firefox 113) n'a pas de repli général ;
    seuls les voiles ci-dessus en ont un, parce que leur perte rendrait du texte illisible. */
 :root {
-  /* ===== Couleurs : marque et accents (Terracotta & Miel) ===== */
-  --primaire: #c84b31;
-  --primaire-hover: #b23b22;
-  /* Texte terracotta (liens, légendes) : séparé de `--primaire` pour qu'un thème sombre éclaircisse le texte
+  /* ===== Couleurs : marque et accents (Caraïbes : Turquoise, Océan & Corail) ===== */
+  --primaire: #0e7490;
+  --primaire-hover: #155e75;
+  /* Texte turquoise profond (liens, légendes) : séparé de `--primaire` pour qu'un thème sombre éclaircisse le texte
      sans éclaircir les boutons à texte blanc. */
-  --primaire-texte: #b23b22;
+  --primaire-texte: #0e7490;
   /* Rôles « trait » et « texte au survol » : anneau de focus, bordure de champ actif, filet, lien survolé. En thème sombre
      ils s'éclaircissent (3:1 / 4,5:1 sur surface sombre) alors que `--primaire` reste un fond à texte blanc. */
-  --primaire-trait: var(--primaire);
-  --primaire-texte-survol: #9a3019;
+  --primaire-trait: #0891b2;
+  --primaire-texte-survol: #164e63;
   --primaire-clair: color-mix(in srgb, var(--primaire) 10%, transparent);
-  /* Fin du dégradé des avatars (corail doux plus clair que `--primaire`). */
-  --primaire-degrade: #e06d53;
-  --accent-agenda: #2563eb;
+  /* Fin du dégradé des avatars (turquoise lagon lumineux). */
+  --primaire-degrade: #22d3ee;
+  --accent-agenda: #0284c7;
   --accent-agenda-clair: color-mix(in srgb, var(--accent-agenda) 12%, transparent);
   --accent-perso: #7c3aed;
   --accent-perso-clair: color-mix(in srgb, var(--accent-perso) 12%, transparent);
@@ -41,20 +41,20 @@
   --accent-negatif-clair: color-mix(in srgb, var(--accent-negatif) 12%, transparent);
   --accent-photos: #d97706;
   --accent-photos-clair: color-mix(in srgb, var(--accent-photos) 13%, transparent);
-  /* Cyan : couleur de groupe (la sixième de la palette), sans rôle métier. */
-  --accent-cyan: #0891b2;
-  --accent-cyan-clair: color-mix(in srgb, var(--accent-cyan) 12%, transparent);
+  /* Turquoise lagon vif : couleur de groupe, sans rôle métier. */
+  --accent-cyan: #06b6d4;
+  --accent-cyan-clair: color-mix(in srgb, var(--accent-cyan) 14%, transparent);
   /* Avertissement (jaune) : sert au seul bandeau `.message-avertissement`. */
   --accent-avertissement: #fbbf24;
   /* Accents « texte » : les accents vifs ci-dessus ne servent qu'aux remplissages, points et
      icônes. Tout `color:` posé sur un fond `*-clair` ou sur du verre utilise ces variantes
      assombries. Elles atteignent 4,5:1 (WCAG AA) sur le pire fond composé réel : verre sur dégradé
      de `body::before`, jour « aujourd'hui » du calendrier, jour hors mois, tuile d'événement. */
-  --accent-agenda-texte: #1d4ed8;
+  --accent-agenda-texte: #0369a1;
   --accent-positif-texte: #065f46;
-  --accent-negatif-texte: #9f1239;
+  --accent-negatif-texte: #be123c;
   --accent-photos-texte: #92400e;
-  --accent-cyan-texte: #155e75;
+  --accent-cyan-texte: #0e7490;
   --accent-perso-texte: #6d28d9;
   /* Variantes « profondes » : texte des bandeaux `.erreur` / `.info`, et fond opaque ambre sous du blanc. */
   --accent-negatif-profond: #9f1239;
@@ -67,26 +67,26 @@
   --accent-negatif-fort: #be123c;
 
   /* ===== Couleurs : texte, fonds, bordures ===== */
-  --texte: #29201b;
-  --texte-doux: #6b5b52;
+  --texte: #0b2530;
+  --texte-doux: #3f5d6b;
   /* Texte posé sur un fond plein de couleur (bouton, pastille, jour sélectionné). */
   --texte-inverse: #ffffff;
   /* Texte et glyphes posés sur une photo ou son voile sombre : ils restent clairs quel que soit le thème. */
   --texte-sur-photo: #ffffff;
-  --fond-page: #faf6f0;
+  --fond-page: #f2fbfc;
   /* Surface opaque claire (plaque de logo, bouton au survol). */
-  --surface: #fffdf9;
-  --surface-douce: #f5ede2;
+  --surface: #ffffff;
+  --surface-douce: #e3f4f7;
   /* Séparateur décoratif (trop pâle pour délimiter un champ) ; `--bordure-champ` atteint 3:1 (WCAG 1.4.11). */
   --bordure: color-mix(in srgb, var(--teinte-gris) 28%, transparent);
-  --bordure-champ: #7c6c62;
+  --bordure-champ: #54727d;
 
   /* ===== Couleurs : bases des transparences =====
      Toute couleur translucide s'écrit `color-mix(in srgb, <base> N%, transparent)`, donc ne recopie
      jamais un triplet rgb : redéfinir la base (ou la teinte de marque) suffit à tout faire suivre. */
-  --teinte-verre: #fffdf9;
-  --teinte-gris: #a8998d;
-  --teinte-ombre: #29201b;
+  --teinte-verre: #ffffff;
+  --teinte-gris: #7fa3b0;
+  --teinte-ombre: #0b2530;
 
   /* ===== Couleurs : verre et dérivés partagés ===== */
   --verre-fond: color-mix(in srgb, var(--teinte-verre) 72%, transparent);
@@ -203,31 +203,31 @@
 
 :root[data-theme='sombre'] {
     color-scheme: dark;
-    --texte: #faf5ef;
-    --texte-doux: #d6c8bd;
-    --fond-page: #1b1613;
-    --surface: #261f1b;
-    --surface-douce: #312823;
-    --bordure: #483b33;
-    --bordure-champ: #8c7a6e;
-    --teinte-verre: #261f1b;
-    --teinte-gris: #8c7a6e;
-    --teinte-ombre: #0e0b09;
-    /* Terracotta profond : le texte blanc des boutons, de l'onglet actif et du lien d'évitement garde >= 4,6:1. */
-    --primaire: #c84b31;
-    --primaire-hover: #b23b22;
-    --primaire-degrade: #e06d53;
-    --primaire-texte: #fda48e;
-    --primaire-trait: #f58a71;
-    --primaire-texte-survol: #fec4b6;
-    --primaire-clair: rgba(224, 109, 83, 0.22);
-    --verre-fond: rgba(38, 31, 27, 0.78);
-    --verre-fond-fort: rgba(38, 31, 27, 0.92);
-    --verre-bordure: rgba(214, 200, 189, 0.20);
-    --verre-voile: rgba(38, 31, 27, 0.65);
-    --verre-carte: rgba(49, 40, 35, 0.78);
-    --verre-survol: rgba(49, 40, 35, 0.92);
-    --neutre-fond: rgba(214, 200, 189, 0.16);
+    --texte: #eef8fa;
+    --texte-doux: #a6cad6;
+    --fond-page: #071921;
+    --surface: #0e2733;
+    --surface-douce: #153544;
+    --bordure: #224b5e;
+    --bordure-champ: #5f8c9e;
+    --teinte-verre: #0e2733;
+    --teinte-gris: #6b96a6;
+    --teinte-ombre: #030c10;
+    /* Turquoise océan profond : le texte blanc des boutons, de l'onglet actif et du lien d'évitement garde >= 5,3:1. */
+    --primaire: #0e7490;
+    --primaire-hover: #0891b2;
+    --primaire-degrade: #22d3ee;
+    --primaire-texte: #67e8f9;
+    --primaire-trait: #22d3ee;
+    --primaire-texte-survol: #a5f3fc;
+    --primaire-clair: rgba(34, 211, 238, 0.18);
+    --verre-fond: rgba(14, 39, 51, 0.78);
+    --verre-fond-fort: rgba(14, 39, 51, 0.92);
+    --verre-bordure: rgba(166, 202, 214, 0.20);
+    --verre-voile: rgba(14, 39, 51, 0.65);
+    --verre-carte: rgba(21, 53, 68, 0.78);
+    --verre-survol: rgba(21, 53, 68, 0.92);
+    --neutre-fond: rgba(166, 202, 214, 0.16);
     /* Les remplissages vifs (`--accent-*`, `--accent-*-fort`) gardent leur valeur claire : ils portent du texte blanc
        (4,7:1 au pire) et les `*-clair` en dérivent. Seuls les textes posés sur surface sombre sont éclaircis. */
     --accent-agenda-texte: #93c5fd;
@@ -376,10 +376,10 @@ body::before {
   z-index: var(--z-fond);
   pointer-events: none;
   background:
-    radial-gradient(circle at 12% 18%, color-mix(in srgb, var(--primaire-degrade) 16%, transparent) 0%, transparent 42%),
+    radial-gradient(circle at 12% 18%, color-mix(in srgb, var(--primaire-degrade) 18%, transparent) 0%, transparent 44%),
     radial-gradient(circle at 86% 14%, color-mix(in srgb, var(--accent-agenda) 14%, transparent) 0%, transparent 38%),
-    radial-gradient(circle at 78% 82%, color-mix(in srgb, var(--accent-photos) 11%, transparent) 0%, transparent 42%),
-    radial-gradient(circle at 18% 84%, color-mix(in srgb, var(--accent-positif) 11%, transparent) 0%, transparent 40%);
+    radial-gradient(circle at 78% 82%, color-mix(in srgb, var(--accent-negatif) 8%, transparent) 0%, transparent 40%),
+    radial-gradient(circle at 18% 84%, color-mix(in srgb, var(--accent-cyan) 14%, transparent) 0%, transparent 42%);
 }
 
 a {
