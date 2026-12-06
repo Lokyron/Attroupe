@@ -355,7 +355,7 @@ function CorpsEvenement({ groupId, initial }: { groupId: string; initial: Donnee
                 {groupe?.fonctionnalites.photos === true && albumLie !== undefined && (
                   <p className="liste-compacte-haut">
                     {albumLie !== null ? (
-                      <a className="bouton-compact" href={lienAlbum(groupId, albumLie.id)}>
+                      <a className="bouton bouton-compact" href={lienAlbum(groupId, albumLie.id)}>
                         {t('evenement.voir_album')}
                       </a>
                     ) : (

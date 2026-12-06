@@ -1096,6 +1096,26 @@ a.bouton[aria-disabled='true'] {
   pointer-events: none;
 }
 
+a.bouton-primaire,
+a.bouton-secondaire,
+a.bouton-compact {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espace-2);
+  min-height: 2.75rem;
+  padding: 0 var(--espace-4);
+  border-radius: var(--rayon-pilule);
+  text-decoration: none;
+}
+
+.bouton-secondaire,
+a.bouton-secondaire {
+  background: color-mix(in srgb, var(--teinte-verre) 78%, transparent);
+  border: 1px solid var(--bordure);
+  color: var(--texte);
+}
+
 .bouton-primaire,
 button[type='submit'] {
   background: var(--primaire);
@@ -2121,6 +2141,11 @@ dialog.dialogue-confirmation .dialogue-definitif {
   }
 }
 
+a.tuile-groupe {
+  text-decoration: none;
+  color: inherit;
+}
+
 .tuile-groupe-haut {
   display: flex;
   align-items: center;
@@ -2129,7 +2154,11 @@ dialog.dialogue-confirmation .dialogue-definitif {
 }
 
 .tuile-groupe-nom {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espace-2);
   min-width: 0;
+  min-height: 44px;
   overflow-wrap: anywhere;
   font-size: var(--taille-l);
   font-weight: 700;
@@ -2159,6 +2188,10 @@ dialog.dialogue-confirmation .dialogue-definitif {
   font-weight: 600;
   background: var(--neutre-fond);
   color: var(--texte-doux);
+}
+
+a.pilule {
+  text-decoration: none;
 }
 
 .pilule-role-admin {
@@ -3100,7 +3133,8 @@ dialog.dialogue-confirmation .dialogue-definitif {
   gap: var(--espace-2);
 }
 
-.bouton-compact {
+.bouton-compact,
+a.bouton-compact {
   min-height: 44px;
   padding: 0 var(--espace-3);
   font-size: var(--taille-s);
@@ -6955,4 +6989,30 @@ dialog.scanner-qr-dialog::backdrop {
 .interrupteur[aria-checked='true'] .interrupteur-pouce {
   background: var(--texte-inverse);
   transform: translateX(var(--espace-5));
+}
+
+/* Section À propos & Aide dans Mon compte */
+.compte-apropos-exploitation {
+  margin-top: var(--espace-3);
+  padding-top: var(--espace-2);
+  border-top: 1px solid var(--bordure);
+}
+
+.compte-apropos-exploitation-lien {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-2);
+  min-height: 44px;
+  padding: var(--espace-1) var(--espace-2);
+  border-radius: var(--rayon-s);
+  font-size: var(--taille-s);
+  color: var(--texte-doux);
+  text-decoration: none;
+  transition: color var(--duree) ease, background-color var(--duree) ease;
+}
+
+.compte-apropos-exploitation-lien:hover {
+  color: var(--texte);
+  background: var(--verre-survol);
 }

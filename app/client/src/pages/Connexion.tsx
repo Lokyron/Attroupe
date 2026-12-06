@@ -141,7 +141,7 @@ export function Connexion({ onConnecte, modeInitial = 'connexion', afficherRetou
         {mode === 'oubli' && <p className="discret">{t('oubli.explication')}</p>}
         {googleActif && mode !== 'oubli' && (
           <>
-            <a href="/api/auth/google" className="bouton-secondaire bouton-google">
+            <a href="/api/auth/google" className="bouton bouton-secondaire bouton-google">
               <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
                 <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
                 <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.37 24 12 24Z" />

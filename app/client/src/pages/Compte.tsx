@@ -18,6 +18,7 @@ import {
   type GroupeResume,
   type Moi,
 } from '../api/groupes';
+import type { InfoVersion } from '../api/version';
 import { CarteNotificationsPush } from '../components/CarteNotificationsPush';
 import { PreferencesNotifications } from '../components/PreferencesNotifications';
 import { CarteProfil } from '../components/CarteProfil';
@@ -690,11 +691,13 @@ function LigneAbonnement({ abonnement, onRevoquer }: { abonnement: Abonnement; o
 export function Compte({
   moi,
   groupes,
+  infoVersion = null,
   onProfilChange,
   onDeconnexion,
 }: {
   moi: Moi;
   groupes: GroupeResume[];
+  infoVersion?: InfoVersion | null | undefined;
   onProfilChange?: (() => void) | undefined;
   onDeconnexion?: (() => void) | undefined;
 }) {
@@ -871,6 +874,50 @@ export function Compte({
       </section>
         </>
       )}
+
+      <section className="carte" aria-labelledby="titre-apropos">
+        <div className="carte-entete">
+          <h3 id="titre-apropos">{t('compte.apropos_titre')}</h3>
+        </div>
+        <ul className="liste-elements">
+          <li>
+            <a href="#/mentions-legales" className="ligne-interactive">
+              <span>{t('legal.mentions_lien')}</span>
+              <span className="texte-doux" aria-hidden="true">›</span>
+            </a>
+          </li>
+          <li>
+            <a href="#/confidentialite" className="ligne-interactive">
+              <span>{t('legal.confidentialite_lien')}</span>
+              <span className="texte-doux" aria-hidden="true">›</span>
+            </a>
+          </li>
+          <li>
+            <a
+              href="https://github.com/Lokyron/Attroupe"
+              target="_blank"
+              rel="noreferrer"
+              className="ligne-interactive"
+            >
+              <span>{t('exploitation.sources')}</span>
+              <span className="texte-doux" aria-hidden="true">›</span>
+            </a>
+          </li>
+        </ul>
+        <div className="compte-apropos-exploitation">
+          <a href="#/exploitation" className="compte-apropos-exploitation-lien">
+            <span>
+              {infoVersion !== null
+                ? `${t('exploitation.lien')} · ${t('exploitation.pied', {
+                    tag: infoVersion.tag,
+                    migration: infoVersion.migration ?? t('exploitation.aucune_migration'),
+                  })}`
+                : t('exploitation.lien')}
+            </span>
+            <span aria-hidden="true">›</span>
+          </a>
+        </div>
+      </section>
     </section>
   );
 }

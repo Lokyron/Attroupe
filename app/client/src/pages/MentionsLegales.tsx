@@ -36,7 +36,7 @@ export function MentionsLegales({ onglet, connecte = false, onRetour }: PropsMen
             {t('commun.retour')}
           </button>
         ) : (
-          <a href="#/" className="bouton-secondaire legal-retour">
+          <a href="#/" className="bouton bouton-secondaire legal-retour">
             {t('commun.retour')}
           </a>
         )}

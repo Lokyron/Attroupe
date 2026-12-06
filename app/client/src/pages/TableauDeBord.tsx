@@ -229,7 +229,7 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
                   <h2 id="groupes-tableau-titre" className="bloc-titre">
                     <span>{t('tableau.groupes_titre')}</span>
                   </h2>
-                  <a href="#/nouveau" className="bouton-secondaire">
+                  <a href="#/nouveau" className="bouton bouton-secondaire">
                     {t('nav.nouveau_groupe')}
                   </a>
                 </div>

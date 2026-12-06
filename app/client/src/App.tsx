@@ -17,7 +17,6 @@ import { BanniereInstallation } from './components/BanniereInstallation';
 import { BanniereNotificationsPush } from './components/BanniereNotificationsPush';
 import { FeuilleCreation } from './components/FeuilleCreation';
 import { FournisseurGroupe } from './components/FournisseurGroupe';
-import { PiedDePage } from './components/PiedDePage';
 import { ScannerQrDialog } from './components/ScannerQrDialog';
 import { t } from './i18n';
 import {
@@ -645,35 +644,46 @@ export function App() {
             <section className="page-groupes-mobile">
               <div className="page-entete-ligne">
                 <h2 className="page-titre-visible">{t('nav.mes_groupes')}</h2>
-                <a href="#/nouveau" className="bouton-primaire">
-                  {t('nav.nouveau_groupe')}
+                <a href="#/nouveau" className="bouton bouton-primaire">
+                  <IconePlus />
+                  <span>{t('nav.nouveau_groupe')}</span>
                 </a>
               </div>
               {moi.groupes.length === 0 ? (
                 <p className="discret">{t('tableau.groupes_vide')}</p>
               ) : (
                 <div className="liste-groupes-compacte">
-                  {moi.groupes.map((g, index) => (
-                    <a
-                      key={g.group_id}
-                      href={`#/groupe/${encodeURIComponent(g.group_id)}`}
-                      className="tuile-groupe"
-                    >
-                      <div className="tuile-groupe-haut">
-                        <span className="tuile-groupe-nom">
-                          <span
-                            className="groupe-pastille-nav"
-                            style={{ backgroundColor: couleursPastilles[index % couleursPastilles.length] }}
-                            aria-hidden="true"
-                          />
-                          {g.name}
-                        </span>
-                        <span className={`pilule pilule-role-${g.role}`}>
-                          {t(g.role === 'admin' ? 'tableau.role_admin' : 'tableau.role_member')}
-                        </span>
-                      </div>
-                    </a>
-                  ))}
+                  {moi.groupes.map((g, index) => {
+                    const base = `#/groupe/${encodeURIComponent(g.group_id)}`;
+                    return (
+                      <article key={g.group_id} className="tuile-groupe">
+                        <div className="tuile-groupe-haut">
+                          <a href={base} className="tuile-groupe-nom">
+                            <span
+                              className="groupe-pastille-nav"
+                              style={{ backgroundColor: couleursPastilles[index % couleursPastilles.length] }}
+                              aria-hidden="true"
+                            />
+                            <span>{g.name}</span>
+                          </a>
+                          <span className={`pilule pilule-role-${g.role}`}>
+                            {t(g.role === 'admin' ? 'tableau.role_admin' : 'tableau.role_member')}
+                          </span>
+                        </div>
+                        <div className="tuile-groupe-liens">
+                          <a href={`${base}/agenda`} className="pilule-lien pilule-lien-agenda">
+                            {t('tableau.raccourci_agenda')}
+                          </a>
+                          <a href={`${base}/listes`} className="pilule-lien">
+                            {t('tableau.raccourci_listes')}
+                          </a>
+                          <a href={`${base}/depenses`} className="pilule-lien pilule-lien-depenses">
+                            {t('tableau.raccourci_depenses')}
+                          </a>
+                        </div>
+                      </article>
+                    );
+                  })}
                 </div>
               )}
             </section>
@@ -692,7 +702,13 @@ export function App() {
           )}
           {!invitationOuverte && route.type === 'connaissances' && <Connaissances />}
           {!invitationOuverte && route.type === 'compte' && (
-            <Compte moi={moi} groupes={moi.groupes} onProfilChange={recharger} onDeconnexion={gererDeconnexion} />
+            <Compte
+              moi={moi}
+              groupes={moi.groupes}
+              infoVersion={infoVersion}
+              onProfilChange={recharger}
+              onDeconnexion={gererDeconnexion}
+            />
           )}
           {!invitationOuverte && route.type === 'agenda-perso' && (
             <EvenementPersonnel key={route.creneauId} creneauId={route.creneauId} />
@@ -703,7 +719,7 @@ export function App() {
               <h2>{t('introuvable.titre')}</h2>
               <p>{t('introuvable.message')}</p>
               <p>
-                <a href="#/" className="bouton-primaire">
+                <a href="#/" className="bouton bouton-primaire">
                   {t('introuvable.retour')}
                 </a>
               </p>
@@ -739,7 +755,6 @@ export function App() {
               )}
             </FournisseurGroupe>
           )}
-          <PiedDePage connecte infoVersion={infoVersion} />
         </div>
       </main>
 

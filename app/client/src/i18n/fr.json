@@ -1326,5 +1326,6 @@
   "invitations_emises.mode_pseudo": "Pseudo",
   "invitations_emises.mode_qr": "QR Code",
   "invitations_emises.en_attente_resume": "Invitations en attente ({n})",
-  "invitations_emises.aucune_en_attente": "Aucune invitation en attente."
+  "invitations_emises.aucune_en_attente": "Aucune invitation en attente.",
+  "compte.apropos_titre": "À propos & Aide"
 }

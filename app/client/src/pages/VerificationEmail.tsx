@@ -59,7 +59,7 @@ export function VerificationEmail() {
         )}
         {etat === 'reussie' && invitationEnAttente && (
           <p>
-            <a href="/invitation" className="bouton-primaire">{t('verification.reprendre_invitation')}</a>
+            <a href="/invitation" className="bouton bouton-primaire">{t('verification.reprendre_invitation')}</a>
           </p>
         )}
         {etat === 'reussie' && !invitationEnAttente && <p className="texte-doux">{t('verification.invitation_rouvrir')}</p>}

@@ -295,7 +295,7 @@ export function Notifications({
       )}
 
       <p className="barre-compacte">
-        <a href="#/compte" className="bouton-compact">
+        <a href="#/compte" className="bouton bouton-compact">
           {t('notifications.lien_parametres')}
         </a>
       </p>
