@@ -883,13 +883,13 @@ export function Compte({
           <li>
             <a href="#/mentions-legales" className="ligne-interactive">
               <span>{t('legal.mentions_lien')}</span>
-              <span className="texte-doux" aria-hidden="true">›</span>
+              <svg className="icone-mini texte-doux" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
             </a>
           </li>
           <li>
             <a href="#/confidentialite" className="ligne-interactive">
               <span>{t('legal.confidentialite_lien')}</span>
-              <span className="texte-doux" aria-hidden="true">›</span>
+              <svg className="icone-mini texte-doux" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
             </a>
           </li>
           <li>
@@ -900,7 +900,7 @@ export function Compte({
               className="ligne-interactive"
             >
               <span>{t('exploitation.sources')}</span>
-              <span className="texte-doux" aria-hidden="true">›</span>
+              <svg className="icone-mini texte-doux" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
             </a>
           </li>
         </ul>
@@ -914,7 +914,7 @@ export function Compte({
                   })}`
                 : t('exploitation.lien')}
             </span>
-            <span aria-hidden="true">›</span>
+            <svg className="icone-mini" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
           </a>
         </div>
       </section>
