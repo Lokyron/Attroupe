@@ -18,6 +18,7 @@ import {
   type ResultatArticle,
   type TypeListe,
 } from '../db/queries/listes.js';
+import { enregistrerActionGroupe } from '../db/queries/journal.js';
 import { listerMembres } from '../db/queries/membres.js';
 import { notifierMembresGroupe, type DestinatairePush } from '../db/queries/notifications.js';
 import type { GroupScope } from '../db/scope.js';
@@ -105,7 +106,18 @@ export function creerListe(
   champs: { title: string; event_id: string | null; kind?: TypeListe },
 ): DetailListe {
   if (champs.event_id !== null) verifierEvenement(scope, champs.event_id);
-  const id = creerListeEnBase(scope, champs);
+  const maintenant = versInstant(contexte.horloge());
+  const id = scope.transaction(() => {
+    const creeId = creerListeEnBase(scope, champs);
+    enregistrerActionGroupe(scope, {
+      action: 'list.created',
+      resourceType: 'shopping_list',
+      resourceId: creeId,
+      summary: `Liste « ${champs.title} » créée`,
+      createdAt: maintenant,
+    });
+    return creeId;
+  });
   contexte.diffuseur.diffuser(scope, { type: 'liste.creee', ressource: 'liste', id, parent_id: champs.event_id });
   return detailListe(scope, id);
 }
@@ -125,7 +137,17 @@ export function renommerListe(
 /** Suppression logique de la liste et de ses articles. */
 export function supprimerListe(contexte: Contexte, scope: GroupScope, listeId: string): void {
   const liste = trouverListe(scope, listeId);
-  if (!supprimerListeEnBase(scope, liste.id)) throw new ErreurHttp(404, 'liste.introuvable');
+  const maintenant = versInstant(contexte.horloge());
+  scope.transaction(() => {
+    if (!supprimerListeEnBase(scope, liste.id)) throw new ErreurHttp(404, 'liste.introuvable');
+    enregistrerActionGroupe(scope, {
+      action: 'list.deleted',
+      resourceType: 'shopping_list',
+      resourceId: liste.id,
+      summary: `Liste « ${liste.title} » déplacée dans la corbeille`,
+      createdAt: maintenant,
+    });
+  });
   contexte.diffuseur.diffuser(scope, { type: 'liste.supprimee', ressource: 'liste', id: liste.id, parent_id: liste.event_id });
 }
 
@@ -146,6 +168,13 @@ export function ajouterArticle(contexte: Contexte, scope: GroupScope, listeId: s
     const cree = lireArticle(scope, liste.id, id);
     if (cree === undefined) throw new Error("Article créé puis introuvable dans sa liste.");
     const nomActeur = noms(scope).get(scope.membershipId);
+    enregistrerActionGroupe(scope, {
+      action: 'item.added',
+      resourceType: 'shopping_item',
+      resourceId: cree.id,
+      summary: `Article « ${cree.label} » ajouté à « ${liste.title} »`,
+      createdAt: maintenant,
+    });
     const dests = notifierMembresGroupe(scope, {
       kind: 'item_added',
       subjectType: 'shopping_item',
@@ -193,7 +222,17 @@ export function modifierArticle(
 
 export function retirerArticle(contexte: Contexte, scope: GroupScope, listeId: string, articleId: string): void {
   const article = trouverArticle(scope, listeId, articleId);
-  if (!supprimerArticleEnBase(scope, article.id)) throw new ErreurHttp(404, 'article.introuvable');
+  const maintenant = versInstant(contexte.horloge());
+  scope.transaction(() => {
+    if (!supprimerArticleEnBase(scope, article.id)) throw new ErreurHttp(404, 'article.introuvable');
+    enregistrerActionGroupe(scope, {
+      action: 'item.deleted',
+      resourceType: 'shopping_item',
+      resourceId: article.id,
+      summary: `Article « ${article.label} » déplacé dans la corbeille`,
+      createdAt: maintenant,
+    });
+  });
   diffuserArticle(contexte, scope, 'supprime', article);
 }
 

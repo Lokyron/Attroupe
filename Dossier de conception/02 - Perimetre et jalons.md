@@ -27,9 +27,7 @@ remontés depuis la V2, parce qu'ils portent une grande part de la valeur réell
 - **B3 Abonnement iCal** — une URL privée par membre, à coller dans le calendrier du téléphone.
 - **B4 Agenda personnel** — ses propres événements, partagés soit en détail, soit en simple
   « occupé ».
-- **B5 Sondage de dates** — plusieurs créneaux proposés, chacun coche, le gagnant devient un
-  événement. Seuls son auteur et un administrateur du groupe le modifient, l'annulent ou le
-  convertissent ; tout membre vote.
+- **B5 / E2 Sondages (dates et choix libres)** — plusieurs créneaux ou options libres proposés (ex. « on mange où ? »), chacun vote, le créneau gagnant d'un sondage de dates devient un événement. Seuls son auteur et un administrateur du groupe le modifient, l'annulent ou le convertissent ; l'auteur peut autoriser ou non les membres à ajouter leurs propres suggestions.
 - **B6 Détection des disponibilités** à partir des agendas personnels, remontée depuis la V2
   pendant l'implémentation (voir [`ADR-0012`](../docs/decisions/ADR-0012-push-navigateur.md)).
 
@@ -61,6 +59,7 @@ remontés depuis la V2, parce qu'ils portent une grande part de la valeur réell
   l'implémentation (voir [`ADR-0012`](../docs/decisions/ADR-0012-push-navigateur.md)).
 - **F3 Installation en une commande Docker**.
 - **F5 Sauvegarde et restauration** — base + photos.
+- **F7 Journal d'activité et corbeille** — remonté depuis la V2 : journal d'audit par groupe (réservé aux administrateurs du groupe) et corbeille de groupe + groupes supprimés avec rétention de 30 jours.
 - **F6 Authentification** — inscription et mot de passe, invitations par e-mail (Brevo),
   **connexion Google en V2**.
 - Interface en **français**, textes externalisés.
@@ -73,8 +72,8 @@ remontés depuis la V2, parce qu'ils portent une grande part de la valeur réell
 - **C6 Covoiturage**, **C8 idées de sorties**, **C10 météo du jour J**.
 - **D3 Rangement automatique par date**, **D6 réactions et commentaires**,
   **D7 liens de partage** révocables, **D9 « il y a un an »**.
-- **E1 Statistiques du groupe**, **E2 sondages libres**, **E4 compte à rebours**.
-- **F7 journal d'audit**, **F8 export et suppression de ses données**.
+- **E1 Statistiques du groupe**, **E4 compte à rebours**.
+- **F8 export et suppression de ses données**.
 - **Connexion Google** (si elle n'est pas prête en V1).
 
 ## Plus tard

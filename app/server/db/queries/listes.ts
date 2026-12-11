@@ -1,5 +1,7 @@
 import { z } from 'zod';
-import type { GroupScope } from '../scope.js';
+import { instantUtc } from '../moteur.js';
+import { baseDeScope, type GroupScope } from '../scope.js';
+import { preparer } from '../sql.js';
 
 // Listes de courses et articles (lot 6). Toutes les fonctions prennent un `GroupScope` : le groupe est celui du scope, jamais un
 // paramètre. `category` (réservé V2) n'est ni écrite ni lue : `ligneArticle` ne la déclare pas, donc elle ne sort jamais.
@@ -86,12 +88,22 @@ export function renommerListe(
 
 /**
  * Suppression logique de la liste ET de ses articles, dans la même transaction (cascade logique) : un article ne survit pas à sa
- * liste, même lu par un chemin qui ne regarderait pas la liste d'abord.
+ * liste, même lu par un chemin qui ne regarderait pas la liste d'abord. Les deux reçoivent exactement le même `deleted_at`
+ * afin que la restauration de la liste depuis la corbeille ne restaure que les articles supprimés avec elle.
  */
 export function supprimerListe(scope: GroupScope, listeId: string): boolean {
+  const base = baseDeScope(scope);
+  const maintenant = instantUtc();
   return scope.transaction(() => {
-    if (!scope.supprimerDoux('shopping_lists', listeId)) return false;
-    for (const article of articlesDe(scope, listeId)) scope.supprimerDoux('shopping_items', article.id);
+    const res = preparer(
+      base,
+      'UPDATE shopping_lists SET deleted_at = ?, updated_at = ? WHERE id = ? AND group_id = ? AND deleted_at IS NULL',
+    ).run(maintenant, maintenant, listeId, scope.groupId);
+    if (res.changes === 0) return false;
+    preparer(
+      base,
+      'UPDATE shopping_items SET deleted_at = ?, updated_at = ? WHERE shopping_list_id = ? AND group_id = ? AND deleted_at IS NULL',
+    ).run(maintenant, maintenant, listeId, scope.groupId);
     return true;
   });
 }

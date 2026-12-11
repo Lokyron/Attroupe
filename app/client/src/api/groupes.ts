@@ -68,6 +68,7 @@ export interface DetailGroupe {
   name: string;
   default_currency_code: string;
   time_zone: string;
+  archived_at: string | null;
   mon_role: Role;
   mon_appartenance_id: string;
   fonctionnalites: {
@@ -208,6 +209,7 @@ export async function lireGroupe(groupId: string): Promise<DetailGroupe> {
     name: texte(champ(r, 'name')),
     default_currency_code: texte(champ(r, 'default_currency_code')),
     time_zone: texte(champ(r, 'time_zone')),
+    archived_at: typeof r === 'object' && r !== null && 'archived_at' in r ? texteOuNul(champ(r, 'archived_at')) : null,
     mon_role: role(champ(r, 'mon_role')),
     mon_appartenance_id: texte(champ(r, 'mon_appartenance_id')),
     fonctionnalites: {

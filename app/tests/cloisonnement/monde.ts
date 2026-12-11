@@ -339,9 +339,38 @@ export async function monde(): Promise<Monde> {
   const qrB = await bob.client.get(`/api/groupes/${b.groupId}/qr-invitation`);
   if (qrB.statut !== 200) throw new Error(`QR B refusé : ${JSON.stringify(qrB.corps)}`);
 
+  // Élément déjà en corbeille dans chaque monde (pour attaquer la restauration et la suppression définitive sur de vraies cibles).
+  const tacheCorbeille = async (auteur: Personne, g: GroupeAmorce, titre: string): Promise<string> => {
+    const t = await auteur.client.post(`/api/groupes/${g.groupId}/taches`, { title: titre });
+    if (t.statut !== 201) throw new Error(`Tâche corbeille refusée : ${JSON.stringify(t.corps)}`);
+    const id = t.corps['id'] as string;
+    const sup = await auteur.client.delete(`/api/groupes/${g.groupId}/taches/${id}`);
+    if (sup.statut !== 200) throw new Error(`Suppression tâche corbeille refusée : ${JSON.stringify(sup.corps)}`);
+    return id;
+  };
+  const tacheSupprimeeA = await tacheCorbeille(alice, a, 'Tâche supprimée de A');
+  const tacheSupprimeeB = await tacheCorbeille(bob, b, 'Tâche supprimée secrète de B');
+
+  // Groupe déjà en corbeille dans chaque monde (Manon est simple membre de celui de B pour tester l'absence de droit admin).
+  const groupeCorbeille = async (
+    admin: Personne,
+    nom: string,
+    membres: ReadonlyArray<{ readonly personne: Personne; readonly role: 'admin' | 'member' }>,
+  ): Promise<string> => {
+    const gSup = await groupe(d, nom, membres);
+    const sup = await admin.client.delete(`/api/groupes/${gSup.groupId}`);
+    if (sup.statut !== 200) throw new Error(`Suppression groupe corbeille refusée : ${JSON.stringify(sup.corps)}`);
+    return gSup.groupId;
+  };
+  const groupeSupprimeA = await groupeCorbeille(alice, 'Groupe supprimé A', [{ personne: alice, role: 'admin' }]);
+  const groupeSupprimeB = await groupeCorbeille(bob, 'Groupe supprimé secret de B', [
+    { personne: bob, role: 'admin' },
+    { personne: manon, role: 'member' },
+  ]);
+
   const ressources = {
-    a: { membre: membreDe(a, carole), membreAutre: membreDe(a, erin), evenement: evenementA, invitation: invitationA, codeQr: qrA.corps['code'] as string, session: await idSession(alice), abonnement: abonnementAlice.id, jetonFlux: flux.erin.jeton, sondage: sondageA.sondage, optionSondage: sondageA.optionSondage, creneauPerso: creneauPersoA, sourceAgenda: sourceAgendaA, ...coursesA, ...financeA, ...filA, ...photosA, ...recueA, utilisateur: alice.userId, groupe: a.groupId },
-    b: { membre: membreDe(b, dave), membreAutre: membreDe(b, manon), evenement: evenementB, invitation: invitationB, codeQr: qrB.corps['code'] as string, session: await idSession(bob), abonnement: abonnementBob.id, jetonFlux: flux.dave.jeton, sondage: sondageB.sondage, optionSondage: sondageB.optionSondage, creneauPerso: creneauPersoB, sourceAgenda: sourceAgendaB, ...coursesB, ...financeB, ...filB, ...photosB, ...recueB, utilisateur: bob.userId, groupe: b.groupId },
+    a: { membre: membreDe(a, carole), membreAutre: membreDe(a, erin), evenement: evenementA, invitation: invitationA, codeQr: qrA.corps['code'] as string, session: await idSession(alice), abonnement: abonnementAlice.id, jetonFlux: flux.erin.jeton, sondage: sondageA.sondage, optionSondage: sondageA.optionSondage, creneauPerso: creneauPersoA, sourceAgenda: sourceAgendaA, ...coursesA, ...financeA, ...filA, ...photosA, ...recueA, utilisateur: alice.userId, groupe: a.groupId, tacheSupprimee: tacheSupprimeeA, groupeSupprime: groupeSupprimeA },
+    b: { membre: membreDe(b, dave), membreAutre: membreDe(b, manon), evenement: evenementB, invitation: invitationB, codeQr: qrB.corps['code'] as string, session: await idSession(bob), abonnement: abonnementBob.id, jetonFlux: flux.dave.jeton, sondage: sondageB.sondage, optionSondage: sondageB.optionSondage, creneauPerso: creneauPersoB, sourceAgenda: sourceAgendaB, ...coursesB, ...financeB, ...filB, ...photosB, ...recueB, utilisateur: bob.userId, groupe: b.groupId, tacheSupprimee: tacheSupprimeeB, groupeSupprime: groupeSupprimeB },
   };
   const marquesDeB = [
     b.groupId,
@@ -364,6 +393,8 @@ export async function monde(): Promise<Monde> {
     'Fil libre secret de B',
     'Message secret de B',
     'Album secret de B',
+    'Tâche supprimée secrète de B',
+    'Groupe supprimé secret de B',
     sondageB.optionSecondaire,
     ...Object.values(ressources.b),
   ];

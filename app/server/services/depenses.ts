@@ -22,7 +22,9 @@ import {
   type Remboursement,
 } from '../db/queries/depenses.js';
 import { lireEvenement, peutModifierEvenement } from '../db/queries/evenements.js';
-import { notifierMembresGroupe, retirerNotificationsDuSujet } from '../db/queries/notifications.js';
+import { enregistrerActionGroupe } from '../db/queries/journal.js';
+import { listerMembres } from '../db/queries/membres.js';
+import { notifierMembresGroupe, retirerNotificationsDuSujet, type DestinatairePush } from '../db/queries/notifications.js';
 import type { GroupScope } from '../db/scope.js';
 import { additionnerMontants, convertirMontant, creerMontant, ErreurArgent, UNITE_TAUX_PPM } from '../domain/argent.js';
 import { versInstant } from '../domain/instant.js';
@@ -224,7 +226,7 @@ export function lireDepenseService(scope: GroupScope, depenseId: string): Depens
  * doivent de l'argent). Une part nulle (poids 0, ou montant exact 0) ne change le solde de personne : ce membre n'est pas prévenu.
  * Les autres membres du groupe ne sont jamais notifiés. L'auteur de l'écriture est écarté plus loin, par `notifierMembresGroupe`.
  */
-function membresConcernes(
+export function membresConcernes(
   payerMembershipId: string,
   parts: readonly { readonly membership_id: string; readonly share_minor: number; readonly share_target_minor: number }[],
 ): ReadonlySet<string> {
@@ -235,7 +237,7 @@ function membresConcernes(
   return ids;
 }
 
-function notifierMouvementSolde(
+export function notifierMouvementSolde(
   contexte: Contexte,
   scope: GroupScope,
   options: {
@@ -246,7 +248,7 @@ function notifierMouvementSolde(
     readonly destinataires: ReadonlySet<string>;
     readonly maintenant: string;
   },
-) {
+): DestinatairePush[] {
   return notifierMembresGroupe(scope, {
     kind: options.kind,
     subjectType: options.subjectType,
@@ -311,6 +313,13 @@ export function creerDepenseService(contexte: Contexte, scope: GroupScope, entre
       payload: { expense_id: idCree },
       destinataires: membresConcernes(entree.payer_membership_id, parts),
       maintenant,
+    });
+    enregistrerActionGroupe(scope, {
+      action: 'expense.created',
+      resourceType: 'expense',
+      resourceId: idCree,
+      summary: `Dépense « ${entree.label} » enregistrée`,
+      createdAt: maintenant,
     });
     return { id: idCree, destinataires: aPousser };
   });
@@ -414,7 +423,7 @@ export function modifierDepenseService(
   const concernes = new Set<string>([...anciensConcernes, ...nouveauxConcernes]);
 
   const destinataires = scope.transaction(() => {
-    modifierDepenseEnBase(
+    const ok = modifierDepenseEnBase(
       scope,
       depenseId,
       {
@@ -433,6 +442,14 @@ export function modifierDepenseService(
       },
       nouvellesParts,
     );
+    if (!ok) throw new ErreurHttp(404, 'depense.introuvable');
+    enregistrerActionGroupe(scope, {
+      action: 'expense.updated',
+      resourceType: 'expense',
+      resourceId: depenseId,
+      summary: `Dépense « ${modif.label ?? actuelle.label} » modifiée`,
+      createdAt: maintenant,
+    });
     return notifierMouvementSolde(contexte, scope, {
       kind: 'expense_updated',
       subjectType: 'expense',
@@ -457,7 +474,14 @@ export function supprimerDepenseService(contexte: Contexte, scope: GroupScope, d
   const maintenant = versInstant(contexte.horloge());
   const concernes = membresConcernes(actuelle.payer_membership_id, actuelle.shares);
   const destinataires = scope.transaction(() => {
-    supprimerDepenseEnBase(scope, depenseId);
+    if (!supprimerDepenseEnBase(scope, depenseId)) throw new ErreurHttp(404, 'depense.introuvable');
+    enregistrerActionGroupe(scope, {
+      action: 'expense.deleted',
+      resourceType: 'expense',
+      resourceId: depenseId,
+      summary: `Dépense « ${actuelle.label} » déplacée dans la corbeille`,
+      createdAt: maintenant,
+    });
     return notifierMouvementSolde(contexte, scope, {
       kind: 'expense_deleted',
       subjectType: 'expense',
@@ -504,6 +528,11 @@ export function creerRemboursementService(
   );
 
   const maintenant = versInstant(contexte.horloge());
+  const noms = new Map(listerMembres(scope).map((m) => [m.id, m.display_name]));
+  const nomDe = noms.get(entree.from_membership_id);
+  const nomVers = noms.get(entree.to_membership_id);
+  const resumeRemboursement =
+    nomDe !== undefined && nomVers !== undefined ? `Règlement de ${nomDe} vers ${nomVers} enregistré` : 'Règlement enregistré';
   const { id, destinataires } = scope.transaction(() => {
     const idCree = creerRemboursementEnBase(scope, {
       event_id: entree.event_id,
@@ -516,6 +545,13 @@ export function creerRemboursementService(
       amount_target_minor,
       settled_on: entree.settled_on,
       method_note: entree.method_note,
+    });
+    enregistrerActionGroupe(scope, {
+      action: 'settlement.created',
+      resourceType: 'settlement',
+      resourceId: idCree,
+      summary: resumeRemboursement,
+      createdAt: maintenant,
     });
     const aPousser = notifierMouvementSolde(contexte, scope, {
       kind: 'settlement_created',
@@ -544,7 +580,14 @@ export function confirmerRemboursementService(contexte: Contexte, scope: GroupSc
   verifierNonCloture(scope, actuel.event_id);
   const maintenant = versInstant(contexte.horloge());
   const destinataires = scope.transaction(() => {
-    confirmerRemboursementEnBase(scope, remboursementId);
+    if (!confirmerRemboursementEnBase(scope, remboursementId)) throw new ErreurHttp(404, 'remboursement.introuvable');
+    enregistrerActionGroupe(scope, {
+      action: 'settlement.confirmed',
+      resourceType: 'settlement',
+      resourceId: remboursementId,
+      summary: 'Règlement confirmé',
+      createdAt: maintenant,
+    });
     return notifierMouvementSolde(contexte, scope, {
       kind: 'settlement_confirmed',
       subjectType: 'settlement',
@@ -579,9 +622,17 @@ export function supprimerRemboursementService(contexte: Contexte, scope: GroupSc
   // La notification « un règlement attend votre confirmation » déjà envoyée est retirée avec le règlement : sinon elle pointerait vers
   // un objet disparu. On supprime plutôt que d'ajouter une notification d'annulation (qui n'ajouterait que du bruit à une demande
   // devenue sans objet) ; l'e-mail et la notification Push déjà partis ne se rappellent pas.
+  const maintenant = versInstant(contexte.horloge());
   scope.transaction(() => {
-    supprimerRemboursementEnBase(scope, remboursementId);
+    if (!supprimerRemboursementEnBase(scope, remboursementId)) throw new ErreurHttp(404, 'remboursement.introuvable');
     retirerNotificationsDuSujet(scope, 'settlement_created', 'settlement', remboursementId);
+    enregistrerActionGroupe(scope, {
+      action: 'settlement.deleted',
+      resourceType: 'settlement',
+      resourceId: remboursementId,
+      summary: 'Règlement déplacé dans la corbeille',
+      createdAt: maintenant,
+    });
   });
   contexte.diffuseur?.diffuser(scope, {
     type: 'remboursement.supprime',
@@ -658,12 +709,20 @@ export function cloturerEvenementService(contexte: Contexte, scope: GroupScope, 
           .reduce((acc, d) => additionnerMontants(acc, creerMontant(d.amount_target_minor, currencyCode)), creerMontant(0, currencyCode)).minor,
     );
 
+    const maintenant = versInstant(contexte.horloge());
     const id = creerCloture(scope, {
       event_id: evenementId,
       currency_code: currencyCode,
       snapshot_json: JSON.stringify(calcul),
       total_minor: totalMinor,
-      closed_at: versInstant(contexte.horloge()),
+      closed_at: maintenant,
+    });
+    enregistrerActionGroupe(scope, {
+      action: 'closure.created',
+      resourceType: 'expense_closure',
+      resourceId: id,
+      summary: `Comptes de l’événement « ${evenement.title} » clôturés`,
+      createdAt: maintenant,
     });
     return { clotureId: id, ardoises: calcul };
   });
@@ -678,7 +737,18 @@ export function reouvrirEvenementService(contexte: Contexte, scope: GroupScope, 
   if (!peutModifierEvenement(scope, evenement)) {
     throw new ErreurHttp(403, 'droit.organisateur_requis');
   }
-  supprimerCloture(scope, evenementId, versInstant(contexte.horloge()));
+  const maintenant = versInstant(contexte.horloge());
+  scope.transaction(() => {
+    const cloture = lireCloture(scope, evenementId);
+    if (cloture === undefined || !supprimerCloture(scope, evenementId, maintenant)) return;
+    enregistrerActionGroupe(scope, {
+      action: 'closure.deleted',
+      resourceType: 'expense_closure',
+      resourceId: cloture.id,
+      summary: `Comptes de l’événement « ${evenement.title} » rouverts`,
+      createdAt: maintenant,
+    });
+  });
   contexte.diffuseur?.diffuser(scope, { type: 'evenement.reouvert', ressource: 'evenement', id: evenementId, parent_id: null });
   return calculerSoldesGroupe(scope, evenementId);
 }

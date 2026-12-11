@@ -34,12 +34,16 @@ function usagesInterdits(scope: GroupScope, compte: PorteeUtilisateur, base: Con
     role: 'admin',
     groupe: () => undefined,
     tous: () => [],
+    tousSupprimes: () => [],
     un: () => undefined,
+    unSupprime: () => undefined,
     inserer: (() => undefined) as unknown as GroupScope['inserer'],
     modifier: () => false,
     modifierPar: () => false,
     upsert: () => false,
     supprimerDoux: () => false,
+    restaurer: () => false,
+    supprimerDefinitivement: () => false,
     supprimer: () => false,
     transaction: (fn) => fn(),
   };
@@ -59,6 +63,17 @@ function usagesInterdits(scope: GroupScope, compte: PorteeUtilisateur, base: Con
 
   // @ts-expect-error -- la suppression douce exige une table à deleted_at (memberships n'en a pas)
   scope.supprimerDoux('memberships', 'x');
+
+  // @ts-expect-error -- les lectures/écritures de corbeille exigent une table à deleted_at
+  scope.tousSupprimes('memberships');
+  // @ts-expect-error -- unSupprime exige une table à deleted_at
+  scope.unSupprime('memberships', 'x');
+  // @ts-expect-error -- restaurer exige une table à deleted_at
+  scope.restaurer('memberships', 'x');
+  // @ts-expect-error -- supprimerDefinitivement exige une table à deleted_at
+  scope.supprimerDefinitivement('memberships', 'x');
+  // @ts-expect-error -- unSupprime exige une table à id et deleted_at (album_assets n'a ni l'un ni l'autre)
+  scope.unSupprime('album_assets', 'x');
 
   // @ts-expect-error -- la suppression réelle est réservée aux associations (events garde son historique)
   scope.supprimer('events', { id: 'x' });

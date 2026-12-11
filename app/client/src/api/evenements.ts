@@ -134,6 +134,10 @@ export async function annulerEvenement(groupId: string, id: string): Promise<Det
   return detail(await appeler('DELETE', unEvenement(groupId, id)));
 }
 
+export async function mettreEvenementALaCorbeille(groupId: string, evenementId: string): Promise<void> {
+  await appeler('POST', `${unEvenement(groupId, evenementId)}/corbeille`, {});
+}
+
 export async function repondre(groupId: string, id: string, reponse: MaPresence): Promise<DetailEvenement> {
   return detail(await appeler('PUT', `${unEvenement(groupId, id)}/ma-presence`, reponse));
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { instantUtc } from '../moteur.js';
 import { baseDeScope, type Condition, type GroupScope, type Valeurs } from '../scope.js';
 import { preparer } from '../sql.js';
 import { listerMembres } from './membres.js';
@@ -148,6 +149,26 @@ export function modifierEvenement(scope: GroupScope, evenementId: string, champs
 /** Annulation : le statut passe à `cancelled`, la ligne reste (et `deleted_at` aussi vide). */
 export function annulerEvenement(scope: GroupScope, evenementId: string): boolean {
   return scope.modifier('events', evenementId, { status: 'cancelled' });
+}
+
+/**
+ * Suppression logique de l'événement ET de son fil de discussion (`threads.kind = 'event'`), dans la même transaction.
+ * Les deux reçoivent exactement le même `deleted_at` afin que la restauration de l'événement restaure son fil avec lui.
+ */
+export function supprimerEvenement(scope: GroupScope, evenementId: string, maintenant = instantUtc()): boolean {
+  const base = baseDeScope(scope);
+  return scope.transaction(() => {
+    const res = preparer(
+      base,
+      'UPDATE events SET deleted_at = ?, updated_at = ? WHERE id = ? AND group_id = ? AND deleted_at IS NULL',
+    ).run(maintenant, maintenant, evenementId, scope.groupId);
+    if (res.changes === 0) return false;
+    preparer(
+      base,
+      "UPDATE threads SET deleted_at = ?, updated_at = ? WHERE event_id = ? AND group_id = ? AND kind = 'event' AND deleted_at IS NULL",
+    ).run(maintenant, maintenant, evenementId, scope.groupId);
+    return true;
+  });
 }
 
 /** Le fil de discussion de l'événement (créé avec lui). */

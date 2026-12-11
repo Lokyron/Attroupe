@@ -1,3 +1,4 @@
+import { enregistrerActionGroupe } from '../db/queries/journal.js';
 import { listerMembres } from '../db/queries/membres.js';
 import {
   assigner as assignerEnBase,
@@ -55,7 +56,18 @@ function diffuser(contexte: Contexte, scope: GroupScope, verbe: string, tache: P
 
 export function creerTache(contexte: Contexte, scope: GroupScope, champs: ChampsNouvelleTache): TachePublique {
   if (champs.event_id !== null) verifierEvenement(scope, champs.event_id);
-  const tache = trouver(scope, creerTacheEnBase(scope, champs));
+  const maintenant = versInstant(contexte.horloge());
+  const tache = scope.transaction(() => {
+    const cree = trouver(scope, creerTacheEnBase(scope, champs));
+    enregistrerActionGroupe(scope, {
+      action: 'task.created',
+      resourceType: 'event_task',
+      resourceId: cree.id,
+      summary: `Tâche « ${cree.title} » créée`,
+      createdAt: maintenant,
+    });
+    return cree;
+  });
   diffuser(contexte, scope, 'creee', tache);
   return publier(tache, noms(scope));
 }
@@ -73,7 +85,17 @@ export function modifierTache(contexte: Contexte, scope: GroupScope, tacheId: st
 
 export function supprimerTache(contexte: Contexte, scope: GroupScope, tacheId: string): void {
   const tache = trouver(scope, tacheId);
-  if (!supprimerTacheEnBase(scope, tache.id)) throw new ErreurHttp(404, 'tache.introuvable');
+  const maintenant = versInstant(contexte.horloge());
+  scope.transaction(() => {
+    if (!supprimerTacheEnBase(scope, tache.id)) throw new ErreurHttp(404, 'tache.introuvable');
+    enregistrerActionGroupe(scope, {
+      action: 'task.deleted',
+      resourceType: 'event_task',
+      resourceId: tache.id,
+      summary: `Tâche « ${tache.title} » déplacée dans la corbeille`,
+      createdAt: maintenant,
+    });
+  });
   diffuser(contexte, scope, 'supprimee', tache);
 }
 

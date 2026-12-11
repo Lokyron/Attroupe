@@ -15,6 +15,7 @@ import {
   presencesEvenement,
   repondrePresence,
   retirerOrganisateur,
+  supprimerEvenementService,
 } from '../../services/evenements.js';
 
 // /api/groupes/:groupId/evenements : l'agenda du groupe. Monté sous le préfixe du groupe, donc derrière `exigerAppartenance`
@@ -45,6 +46,12 @@ export function routesEvenements(contexte: Contexte): Router {
   // Annulation, pas suppression : l'événement reste lisible avec `status = 'cancelled'`.
   routeur.delete('/:evenementId', (req, res) => {
     res.json(annulerEvenement(scopeDe(req), parametre(req, 'evenementId')));
+  });
+
+  // Envoi en corbeille : suppression logique de l'événement et de son fil de discussion (réversible 30 jours).
+  routeur.post('/:evenementId/corbeille', (req, res) => {
+    supprimerEvenementService(contexte, scopeDe(req), parametre(req, 'evenementId'));
+    res.json({ ok: true });
   });
 
   // La réponse est TOUJOURS celle de l'appelant : aucun identifiant de membre ne transite par le corps.

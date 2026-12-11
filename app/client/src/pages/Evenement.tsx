@@ -4,6 +4,7 @@ import {
   annulerEvenement,
   lireEvenement,
   lirePresences,
+  mettreEvenementALaCorbeille,
   repondre,
   retirerOrganisateur,
   type DetailEvenement,
@@ -126,6 +127,7 @@ function CorpsEvenement({ groupId, initial }: { groupId: string; initial: Donnee
   const [commentaire, setCommentaire] = useState(initial.evenement.ma_presence?.comment ?? '');
   const [aAjouter, setAAjouter] = useState('');
   const [annulationOuverte, setAnnulationOuverte] = useState(false);
+  const [corbeilleOuverte, setCorbeilleOuverte] = useState(false);
   const [aRetirer, setARetirer] = useState<{ id: string; nom: string } | null>(null);
   const [reponseEnregistree, setReponseEnregistree] = useState(false);
   // UNE SEULE garde pour les boutons de statut ET le bouton « Enregistrer » du bloc dépliable :
@@ -262,6 +264,14 @@ function CorpsEvenement({ groupId, initial }: { groupId: string; initial: Donnee
                   {t('evenement.annuler')}
                 </button>
               )}
+              <button
+                type="button"
+                className="bouton-compact bouton-danger-discret"
+                disabled={action.enCours}
+                onClick={() => setCorbeilleOuverte(true)}
+              >
+                {t('evenement.mettre_corbeille')}
+              </button>
             </div>
           ) : undefined
         }
@@ -597,6 +607,26 @@ function CorpsEvenement({ groupId, initial }: { groupId: string; initial: Donnee
           action.lancer(() => agir(() => annulerEvenement(groupId, evenement.id))).catch((err: unknown) => setErreur(messageDe(err)));
         }}
         onAnnuler={() => setAnnulationOuverte(false)}
+      />
+      <DialogueConfirmation
+        ouvert={corbeilleOuverte}
+        titre={t('confirm.evenement.corbeille.titre', { titre: evenement.title })}
+        consequence={t('confirm.evenement.corbeille.consequence')}
+        reversible
+        libelleConfirmer={t('confirm.evenement.corbeille.action')}
+        danger
+        onConfirmer={() => {
+          setCorbeilleOuverte(false);
+          setErreur(null);
+          action
+            .lancer(() =>
+              mettreEvenementALaCorbeille(groupId, evenement.id).then(() => {
+                window.location.hash = agenda;
+              }),
+            )
+            .catch((err: unknown) => setErreur(messageDe(err)));
+        }}
+        onAnnuler={() => setCorbeilleOuverte(false)}
       />
       <DialogueConfirmation
         ouvert={aRetirer !== null}

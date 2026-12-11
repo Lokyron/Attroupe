@@ -15,6 +15,7 @@ import {
   peutModifierEvenement,
   repondre,
   retirerOrganisateur as retirerOrganisateurEnBase,
+  supprimerEvenement as supprimerEvenementEnBase,
   verifierReferences,
   type ChampsEvenement,
   type Evenement,
@@ -23,6 +24,7 @@ import {
   type Presence,
   type Presences,
 } from '../db/queries/evenements.js';
+import { enregistrerActionGroupe } from '../db/queries/journal.js';
 import { listerMembres } from '../db/queries/membres.js';
 import { notifierMembresGroupe, type DestinatairePush } from '../db/queries/notifications.js';
 import type { GroupScope } from '../db/scope.js';
@@ -112,6 +114,13 @@ export function creerEvenement(contexte: Contexte, scope: GroupScope, champs: Ch
   const maintenant = versInstant(contexte.horloge());
   const { id, destinataires } = scope.transaction(() => {
     const cree = creerEvenementEnBase(scope, champs);
+    enregistrerActionGroupe(scope, {
+      action: 'event.created',
+      resourceType: 'event',
+      resourceId: cree.id,
+      summary: `Événement « ${champs.title} » créé`,
+      createdAt: maintenant,
+    });
     return { id: cree.id, destinataires: notifierEvenementCree(contexte, scope, cree.id, maintenant) };
   });
   // Web Push seulement une fois la transaction validée.
@@ -130,15 +139,57 @@ export function modifierEvenement(scope: GroupScope, evenementId: string, champs
   const invalides = champsHoraireInvalides(horaire);
   if (invalides.length > 0) throw new ErreurHttp(400, 'requete.invalide', undefined, invalides);
   refuserReference(scope, champs);
-  if (!modifierEvenementEnBase(scope, evenement.id, champs)) throw new ErreurHttp(404, 'evenement.introuvable');
+  scope.transaction(() => {
+    if (!modifierEvenementEnBase(scope, evenement.id, champs)) throw new ErreurHttp(404, 'evenement.introuvable');
+    enregistrerActionGroupe(scope, {
+      action: 'event.updated',
+      resourceType: 'event',
+      resourceId: evenement.id,
+      summary: `Événement « ${champs.title ?? evenement.title} » modifié`,
+    });
+  });
   return detailEvenement(scope, evenement.id);
 }
 
 /** DELETE = annulation (`status = 'cancelled'`), idempotente. L'événement reste lisible. */
 export function annulerEvenement(scope: GroupScope, evenementId: string): DetailEvenement {
   const evenement = trouverModifiable(scope, evenementId);
-  if (evenement.status !== 'cancelled' && !annulerEvenementEnBase(scope, evenement.id)) throw new ErreurHttp(404, 'evenement.introuvable');
+  if (evenement.status !== 'cancelled') {
+    scope.transaction(() => {
+      if (!annulerEvenementEnBase(scope, evenement.id)) throw new ErreurHttp(404, 'evenement.introuvable');
+      enregistrerActionGroupe(scope, {
+        action: 'event.cancelled',
+        resourceType: 'event',
+        resourceId: evenement.id,
+        summary: `Événement « ${evenement.title} » annulé`,
+      });
+    });
+  }
   return detailEvenement(scope, evenement.id);
+}
+
+/** Suppression logique de l'événement et de son fil de discussion (envoi en corbeille). */
+export function supprimerEvenementService(contexte: Contexte, scope: GroupScope, evenementId: string): void {
+  const evenement = trouverModifiable(scope, evenementId);
+  const maintenant = versInstant(contexte.horloge());
+  scope.transaction(() => {
+    if (!supprimerEvenementEnBase(scope, evenement.id, maintenant)) {
+      throw new ErreurHttp(404, 'evenement.introuvable');
+    }
+    enregistrerActionGroupe(scope, {
+      action: 'event.deleted',
+      resourceType: 'event',
+      resourceId: evenement.id,
+      summary: `Événement « ${evenement.title} » déplacé dans la corbeille`,
+      createdAt: maintenant,
+    });
+  });
+  contexte.diffuseur?.diffuser(scope, {
+    type: 'evenement.supprime',
+    ressource: 'evenement',
+    id: evenement.id,
+    parent_id: null,
+  });
 }
 
 /** MA réponse, jamais celle d'un autre. Un événement annulé n'en reçoit plus. `capacity` est informatif : il ne bloque rien. */

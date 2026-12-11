@@ -50,6 +50,7 @@ export const PORTEE_TABLES: Readonly<Record<string, ColonnePortee>> = {
   expense_closures: 'group_id',
   expense_shares: 'group_id',
   expenses: 'group_id',
+  group_audit_logs: 'group_id',
   group_immich_configs: 'group_id',
   group_qr_invites: 'group_id',
   groups: 'id',
@@ -748,6 +749,20 @@ export const TEXTES_TRANSVERSES: readonly string[] = Object.freeze([
        WHERE m_moi.group_id = ma.group_id AND m_moi.user_id = moi.id AND m_moi.status = 'active'
      )
    ORDER BY user_a, user_b`,
+  // Corbeille des groupes : groupes supprimés dont le compte est administrateur actif.
+  `SELECT g.id AS group_id, g.name AS name, g.slug AS slug, m.id AS membership_id, m.role AS role, g.deleted_at AS deleted_at
+   FROM memberships AS m JOIN groups AS g ON g.id = m.group_id
+   WHERE m.user_id = ? AND m.status = 'active' AND m.role = 'admin' AND g.deleted_at IS NOT NULL
+   ORDER BY g.deleted_at DESC, g.name, g.id`,
+  // Purge périodique de la corbeille : parcours de tous les groupes (sans portée utilisateur).
+  `SELECT id FROM groups ORDER BY id`,
+  // Purge automatique des groupes supprimés au-delà du délai de rétention.
+  `SELECT id FROM groups WHERE deleted_at < ? ORDER BY deleted_at, id`,
+  // Suppression définitive d'un groupe : nettoyage des tables de compte ou internes portant une référence \`group_id\`.
+  `DELETE FROM calendar_feed_tokens WHERE group_id = ?`,
+  `DELETE FROM notifications WHERE group_id = ?`,
+  `DELETE FROM email_outbox WHERE group_id = ?`,
+  `DELETE FROM notification_preferences WHERE group_id = ? AND group_id <> '*'`,
 ]);
 
 /** Prépare un texte de `TEXTES_TRANSVERSES`, et rien d'autre. */

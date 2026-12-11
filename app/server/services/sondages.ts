@@ -1,9 +1,11 @@
+import { enregistrerActionGroupe } from '../db/queries/journal.js';
 import { listerMembres } from '../db/queries/membres.js';
 import {
   ajouterOption as ajouterOptionEnBase,
   annulerSondage as annulerSondageEnBase,
   convertirSondage as convertirSondageEnBase,
   creerSondage as creerSondageEnBase,
+  estOptionChoix,
   lireOption,
   lireSondage,
   listerSondages as listerSondagesEnBase,
@@ -26,6 +28,7 @@ import {
   optionsOntDoublon,
   sondageOuvert,
   type CompteursOption,
+  type TypeSondage,
   type ValeurVote,
 } from '../domain/sondages.js';
 import type { Contexte } from '../http/contexte.js';
@@ -56,12 +59,16 @@ export interface OptionPublique extends Omit<OptionSondage, 'all_day'> {
   readonly compteurs: CompteursOption;
 }
 
-export interface SondagePublic extends Sondage {
+export interface SondagePublic extends Omit<Sondage, 'allow_member_options'> {
+  readonly allow_member_options: boolean;
+  readonly peut_gerer: boolean;
   readonly auteur: AuteurSondage;
   readonly options_count: number;
 }
 
-export interface DetailSondage extends Sondage {
+export interface DetailSondage extends Omit<Sondage, 'allow_member_options'> {
+  readonly allow_member_options: boolean;
+  readonly peut_gerer: boolean;
   readonly auteur: AuteurSondage;
   readonly options: OptionPublique[];
   readonly option_gagnante_id: string | null;
@@ -77,11 +84,35 @@ function trouverSondage(scope: GroupScope, sondageId: string): Sondage {
   return sondage;
 }
 
-/** Seuls l'auteur du sondage et un administrateur du groupe modifient, annulent ou convertissent (tout membre vote). */
+function peutGererSondage(scope: GroupScope, sondage: Sondage): boolean {
+  return scope.role === 'admin' || sondage.created_by_membership_id === scope.membershipId;
+}
+
+/** Seuls l'auteur du sondage et un administrateur du groupe modifient, annulent, convertissent ou retirent une option. */
 function exigerAuteurOuAdmin(scope: GroupScope, sondage: Sondage): void {
-  if (scope.role === 'admin') return;
-  if (sondage.created_by_membership_id === scope.membershipId) return;
-  throw new ErreurHttp(403, 'droit.auteur_requis');
+  if (!peutGererSondage(scope, sondage)) throw new ErreurHttp(403, 'droit.auteur_requis');
+}
+
+function optionCorrespondAuType(option: NouvelleOption, kind: TypeSondage): boolean {
+  if (kind === 'choice') return estOptionChoix(option) && option.label.trim().length > 0;
+  return !estOptionChoix(option);
+}
+
+function construireEnteteSondage(
+  scope: GroupScope,
+  sondage: Sondage,
+  noms: ReadonlyMap<string, string>,
+): Omit<SondagePublic, 'options_count'> {
+  const { allow_member_options: allowMemberOptions, ...reste } = sondage;
+  return {
+    ...reste,
+    allow_member_options: allowMemberOptions === 1,
+    peut_gerer: peutGererSondage(scope, sondage),
+    auteur: {
+      membership_id: sondage.created_by_membership_id,
+      display_name: noms.get(sondage.created_by_membership_id) ?? '',
+    },
+  };
 }
 
 function trouverOption(scope: GroupScope, sondageId: string, optionId: string): OptionSondage {
@@ -98,11 +129,7 @@ export function listerSondages(scope: GroupScope): SondagePublic[] {
   const noms = nomsMembres(scope);
   const options = toutesLesOptions(scope);
   return listerSondagesEnBase(scope).map((sondage) => ({
-    ...sondage,
-    auteur: {
-      membership_id: sondage.created_by_membership_id,
-      display_name: noms.get(sondage.created_by_membership_id) ?? '',
-    },
+    ...construireEnteteSondage(scope, sondage, noms),
     options_count: options.filter((o) => o.date_poll_id === sondage.id).length,
   }));
 }
@@ -128,11 +155,7 @@ export function detailSondage(scope: GroupScope, sondageId: string): DetailSonda
   });
 
   return {
-    ...sondage,
-    auteur: {
-      membership_id: sondage.created_by_membership_id,
-      display_name: noms.get(sondage.created_by_membership_id) ?? '',
-    },
+    ...construireEnteteSondage(scope, sondage, noms),
     options,
     option_gagnante_id: optionGagnante(options)?.id ?? null,
   };
@@ -145,11 +168,35 @@ export function creerSondage(
     readonly title: string;
     readonly description: string | null;
     readonly closes_at: string | null;
+    readonly kind?: TypeSondage | undefined;
+    readonly allow_member_options?: boolean | undefined;
     readonly options: readonly NouvelleOption[];
   },
 ): DetailSondage {
+  const kind = champs.kind ?? 'date';
+  const allowMemberOptions = champs.allow_member_options ?? true;
+  for (const option of champs.options) {
+    if (!optionCorrespondAuType(option, kind)) {
+      throw new ErreurHttp(400, 'requete.invalide', undefined, ['options']);
+    }
+  }
   if (optionsOntDoublon(champs.options)) throw new ErreurHttp(409, 'sondage.option_dupliquee');
-  const id = creerSondageEnBase(scope, champs);
+  const maintenant = versInstant(contexte.horloge());
+  const id = scope.transaction(() => {
+    const sondageId = creerSondageEnBase(scope, {
+      ...champs,
+      kind,
+      allow_member_options: allowMemberOptions,
+    });
+    enregistrerActionGroupe(scope, {
+      action: 'poll.created',
+      resourceType: 'date_poll',
+      resourceId: sondageId,
+      summary: `Sondage « ${champs.title} » créé`,
+      createdAt: maintenant,
+    });
+    return sondageId;
+  });
   contexte.diffuseur.diffuser(scope, { type: 'sondage.cree', ressource: 'sondage', id, parent_id: null });
   return detailSondage(scope, id);
 }
@@ -174,7 +221,17 @@ export function annulerSondage(contexte: Contexte, scope: GroupScope, sondageId:
   exigerAuteurOuAdmin(scope, sondage);
   if (sondage.status === 'converted') throw new ErreurHttp(409, 'sondage.deja_converti');
   if (sondage.status !== 'cancelled') {
-    if (!annulerSondageEnBase(scope, sondage.id)) throw new ErreurHttp(404, 'sondage.introuvable');
+    const maintenant = versInstant(contexte.horloge());
+    scope.transaction(() => {
+      if (!annulerSondageEnBase(scope, sondage.id)) throw new ErreurHttp(404, 'sondage.introuvable');
+      enregistrerActionGroupe(scope, {
+        action: 'poll.deleted',
+        resourceType: 'date_poll',
+        resourceId: sondage.id,
+        summary: `Sondage « ${sondage.title} » annulé`,
+        createdAt: maintenant,
+      });
+    });
     contexte.diffuseur.diffuser(scope, { type: 'sondage.annule', ressource: 'sondage', id: sondage.id, parent_id: null });
   }
   return detailSondage(scope, sondage.id);
@@ -187,7 +244,11 @@ export function ajouterOption(
   option: NouvelleOption,
 ): DetailSondage {
   const sondage = trouverSondage(scope, sondageId);
-  // Proposer une date reste ouvert à tout membre (sondage collaboratif) ; en retirer une est réservé à l'auteur ou un admin.
+  // Si les propositions des membres sont désactivées, seuls l'auteur du sondage et un admin peuvent ajouter une option.
+  if (sondage.allow_member_options === 0) exigerAuteurOuAdmin(scope, sondage);
+  if (!optionCorrespondAuType(option, sondage.kind)) {
+    throw new ErreurHttp(400, 'requete.invalide');
+  }
   exigerSondageOuvert(sondage, versInstant(contexte.horloge()));
   const optionId = ajouterOptionEnBase(scope, sondage.id, option);
   if (optionId === null) throw new ErreurHttp(409, 'sondage.option_dupliquee');
@@ -235,6 +296,7 @@ export function convertirSondage(
   // Si option_id est fourni, on vérifie d'abord que l'option appartient à CE sondage dans CE groupe (404 avant 403, puis 409).
   const optionExplicite = champs.option_id !== undefined ? trouverOption(scope, sondage.id, champs.option_id) : undefined;
   exigerAuteurOuAdmin(scope, sondage);
+  if (sondage.kind !== 'date') throw new ErreurHttp(409, 'sondage.conversion_impossible');
   if (sondage.status === 'converted') throw new ErreurHttp(409, 'sondage.deja_converti');
   if (sondage.status === 'cancelled') throw new ErreurHttp(409, 'sondage.annule');
 
@@ -250,6 +312,15 @@ export function convertirSondage(
   const maintenant = versInstant(contexte.horloge());
   const { resultat, destinataires } = scope.transaction(() => {
     const converti = convertirSondageEnBase(scope, sondage, optionRetenue, champs);
+    if (converti.etat === 'converti') {
+      enregistrerActionGroupe(scope, {
+        action: 'poll.converted',
+        resourceType: 'date_poll',
+        resourceId: sondage.id,
+        summary: `Sondage « ${sondage.title} » converti en événement`,
+        createdAt: maintenant,
+      });
+    }
     return {
       resultat: converti,
       destinataires: converti.etat === 'converti' ? notifierEvenementCree(contexte, scope, converti.evenementId, maintenant) : [],
@@ -257,6 +328,7 @@ export function convertirSondage(
   });
   if (resultat.etat === 'introuvable') throw new ErreurHttp(404, 'sondage.introuvable');
   if (resultat.etat === 'deja_converti') throw new ErreurHttp(409, 'sondage.deja_converti');
+  if (resultat.etat === 'non_convertible') throw new ErreurHttp(409, 'sondage.conversion_impossible');
   if (resultat.etat !== 'converti') throw new ErreurHttp(409, 'sondage.annule');
   const { evenementId } = resultat;
   // Web Push seulement une fois la transaction validée.

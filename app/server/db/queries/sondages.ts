@@ -1,10 +1,11 @@
 import { z } from 'zod';
-import { memeCreneauOption, type ValeurVote } from '../../domain/sondages.js';
-import { baseDeScope, type GroupScope, type Valeurs } from '../scope.js';
+import { memeCreneauOption, normaliserLibelleOption, type TypeSondage, type ValeurVote } from '../../domain/sondages.js';
+import { baseDeScope, type GroupScope } from '../scope.js';
 import { preparer } from '../sql.js';
 
-// Sondages de dates, créneaux proposés et votes (lot 7). Toutes les requêtes passent par un `GroupScope` : le groupe
-// est celui du scope, jamais un paramètre. La conversion d'un sondage en événement s'exécute en une seule transaction :
+// Sondages de dates ou à choix libres, options proposées et votes (lot 7, étendu aux choix libres).
+// Toutes les requêtes passent par un `GroupScope` : le groupe est celui du scope, jamais un paramètre.
+// La conversion d'un sondage de dates en événement s'exécute en une seule transaction :
 // insertion de l'événement (`events.source_date_poll_id`), création de son fil (`threads.kind = 'event'`) et mise à jour
 // du sondage (`date_polls.status = 'converted'`, `date_polls.resulting_event_id`).
 
@@ -12,6 +13,8 @@ const ligneSondage = z.object({
   id: z.string(),
   title: z.string(),
   description: z.string().nullable(),
+  kind: z.enum(['date', 'choice']),
+  allow_member_options: z.union([z.literal(0), z.literal(1)]),
   status: z.enum(['open', 'closed', 'converted', 'cancelled']),
   closes_at: z.string().nullable(),
   resulting_event_id: z.string().nullable(),
@@ -26,8 +29,9 @@ const ligneOption = z.object({
   id: z.string(),
   date_poll_id: z.string(),
   all_day: z.union([z.literal(0), z.literal(1)]),
-  starts_at: z.string(),
+  starts_at: z.string().nullable(),
   ends_at: z.string().nullable(),
+  label: z.string().nullable(),
   position: z.number().int(),
   created_at: z.string(),
 });
@@ -99,10 +103,47 @@ export function votesDeSondage(scope: GroupScope, sondageId: string): VoteSondag
     .map((ligne) => ligneVote.parse(ligne));
 }
 
-export interface NouvelleOption {
+export interface NouvelleOptionDate {
   readonly all_day: boolean;
   readonly starts_at: string;
   readonly ends_at: string | null;
+  readonly label?: null | undefined;
+}
+
+export interface NouvelleOptionChoix {
+  readonly label: string;
+  readonly all_day?: false | undefined;
+  readonly starts_at?: null | undefined;
+  readonly ends_at?: null | undefined;
+}
+
+export type NouvelleOption = NouvelleOptionDate | NouvelleOptionChoix;
+
+/** Indique si l'option fournie porte un libellé de choix libre plutôt qu'un créneau daté. */
+export function estOptionChoix(option: NouvelleOption): option is NouvelleOptionChoix {
+  return 'label' in option && option.label !== undefined && option.label !== null;
+}
+
+function valeursOptionPourBase(option: NouvelleOption): {
+  readonly all_day: 0 | 1;
+  readonly starts_at: string | null;
+  readonly ends_at: string | null;
+  readonly label: string | null;
+} {
+  if (estOptionChoix(option)) {
+    return {
+      all_day: 0,
+      starts_at: null,
+      ends_at: null,
+      label: option.label.trim(),
+    };
+  }
+  return {
+    all_day: option.all_day ? 1 : 0,
+    starts_at: option.starts_at,
+    ends_at: option.ends_at,
+    label: null,
+  };
 }
 
 /** Crée le sondage et ses options initiales dans la même transaction. */
@@ -112,22 +153,26 @@ export function creerSondage(
     readonly title: string;
     readonly description: string | null;
     readonly closes_at: string | null;
+    readonly kind?: TypeSondage | undefined;
+    readonly allow_member_options?: boolean | undefined;
     readonly options: readonly NouvelleOption[];
   },
 ): string {
+  const kind = champs.kind ?? 'date';
+  const allowMemberOptions = champs.allow_member_options ?? true;
   return scope.transaction(() => {
     const sondageId = scope.inserer('date_polls', {
       title: champs.title,
       description: champs.description,
       closes_at: champs.closes_at,
+      kind,
+      allow_member_options: allowMemberOptions ? 1 : 0,
       status: 'open',
     });
     champs.options.forEach((option, i) => {
       scope.inserer('date_poll_options', {
         date_poll_id: sondageId,
-        all_day: option.all_day ? 1 : 0,
-        starts_at: option.starts_at,
-        ends_at: option.ends_at,
+        ...valeursOptionPourBase(option),
         position: i + 1,
       });
     });
@@ -140,12 +185,17 @@ export interface ModificationSondage {
   readonly description?: string | null | undefined;
   readonly closes_at?: string | null | undefined;
   readonly status?: 'open' | 'closed' | undefined;
+  readonly allow_member_options?: boolean | undefined;
 }
 
 /** Met à jour les champs fournis du sondage ; `false` s'il n'est plus dans ce groupe. */
 export function modifierSondage(scope: GroupScope, sondageId: string, champs: ModificationSondage): boolean {
-  const fournies = Object.entries(champs).filter((entree): entree is [string, string | null] => entree[1] !== undefined);
-  const valeurs: Valeurs = Object.fromEntries(fournies);
+  const valeurs: Record<string, string | number | null> = {};
+  if (champs.title !== undefined) valeurs['title'] = champs.title;
+  if (champs.description !== undefined) valeurs['description'] = champs.description;
+  if (champs.closes_at !== undefined) valeurs['closes_at'] = champs.closes_at;
+  if (champs.status !== undefined) valeurs['status'] = champs.status;
+  if (champs.allow_member_options !== undefined) valeurs['allow_member_options'] = champs.allow_member_options ? 1 : 0;
   return scope.modifier('date_polls', sondageId, valeurs);
 }
 
@@ -156,21 +206,29 @@ export function annulerSondage(scope: GroupScope, sondageId: string): boolean {
 
 /** Ajoute une option en fin de liste (`max(position) + 1`), dans une transaction. Renvoie `null` en cas de doublon concurrent. */
 export function ajouterOption(scope: GroupScope, sondageId: string, option: NouvelleOption): string | null {
+  const valeurs = valeursOptionPourBase(option);
   return scope.transaction(() => {
     const existantes = optionsDe(scope, sondageId);
-    const doublon = existantes.some(
-      (o) =>
-        memeCreneauOption({ all_day: o.all_day === 1, starts_at: o.starts_at, ends_at: o.ends_at }, option) ||
-        (o.starts_at === option.starts_at && o.ends_at === option.ends_at),
-    );
+    const doublon = existantes.some((o) => {
+      if (valeurs.label !== null) {
+        return o.label !== null && normaliserLibelleOption(o.label) === normaliserLibelleOption(valeurs.label);
+      }
+      return (
+        o.starts_at !== null &&
+        valeurs.starts_at !== null &&
+        (memeCreneauOption(
+          { all_day: o.all_day === 1, starts_at: o.starts_at, ends_at: o.ends_at },
+          { all_day: valeurs.all_day === 1, starts_at: valeurs.starts_at, ends_at: valeurs.ends_at },
+        ) ||
+          (o.starts_at === valeurs.starts_at && o.ends_at === valeurs.ends_at))
+      );
+    });
     if (doublon) return null;
     const derniere = existantes.at(-1);
     const position = derniere === undefined ? 1 : derniere.position + 1;
     return scope.inserer('date_poll_options', {
       date_poll_id: sondageId,
-      all_day: option.all_day ? 1 : 0,
-      starts_at: option.starts_at,
-      ends_at: option.ends_at,
+      ...valeurs,
       position,
     });
   });
@@ -216,12 +274,13 @@ export function convertirSondage(
     readonly location_name?: string | null | undefined;
     readonly description?: string | null | undefined;
   },
-): { etat: 'converti'; evenementId: string } | { etat: 'deja_converti' | 'annule' | 'introuvable' } {
+): { etat: 'converti'; evenementId: string } | { etat: 'deja_converti' | 'annule' | 'introuvable' | 'non_convertible' } {
   return scope.transaction(() => {
     const actuel = lireSondage(scope, sondage.id);
     if (actuel === undefined) return { etat: 'introuvable' };
     if (actuel.status === 'converted') return { etat: 'deja_converti' };
     if (actuel.status === 'cancelled') return { etat: 'annule' };
+    if (actuel.kind !== 'date' || option.starts_at === null) return { etat: 'non_convertible' };
     const groupe = scope.groupe<{ time_zone: string }>();
     const fuseau = champs.time_zone ?? groupe?.time_zone ?? 'Europe/Paris';
     const evenementId = scope.inserer('events', {

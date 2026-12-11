@@ -132,6 +132,47 @@ describe('GroupScope : cloisonnement', () => {
       expect(d.scopeA.supprimerDoux('events', id)).toBe(false);
       expect(d.scopeA.modifier('events', id, { title: 'Ressuscitée' })).toBe(false);
     });
+
+    it('tousSupprimes, unSupprime, restaurer et supprimerDefinitivement respectent la corbeille et le cloisonnement', () => {
+      const idA = d.scopeA.inserer('event_tasks', { title: 'Tâche A', position: 1 });
+      const idB = d.scopeB.inserer('event_tasks', { title: 'Tâche B', position: 1 });
+
+      // Tant qu'une ligne est active, la corbeille ne la voit pas et ne la restaure/purge pas.
+      expect(d.scopeA.tousSupprimes('event_tasks')).toEqual([]);
+      expect(d.scopeA.unSupprime('event_tasks', idA)).toBeUndefined();
+      expect(d.scopeA.restaurer('event_tasks', idA)).toBe(false);
+      expect(d.scopeA.supprimerDefinitivement('event_tasks', idA)).toBe(false);
+
+      expect(d.scopeA.supprimerDoux('event_tasks', idA)).toBe(true);
+      expect(d.scopeB.supprimerDoux('event_tasks', idB)).toBe(true);
+
+      // Cloisonnement : A ne voit et ne touche que sa propre corbeille, jamais celle de B.
+      expect(d.scopeA.tousSupprimes<Ligne>('event_tasks').map((tache) => tache.id)).toEqual([idA]);
+      expect(d.scopeA.unSupprime<Ligne>('event_tasks', idA)?.id).toBe(idA);
+      expect(d.scopeA.unSupprime('event_tasks', idB)).toBeUndefined();
+      expect(d.scopeA.restaurer('event_tasks', idB)).toBe(false);
+      expect(d.scopeA.supprimerDefinitivement('event_tasks', idB)).toBe(false);
+
+      // Restauration dans A.
+      expect(d.scopeA.restaurer('event_tasks', idA)).toBe(true);
+      expect(d.scopeA.un('event_tasks', idA)).toBeDefined();
+      expect(d.scopeA.unSupprime('event_tasks', idA)).toBeUndefined();
+      expect(d.scopeA.restaurer('event_tasks', idA)).toBe(false);
+
+      // Suppression définitive dans A après remise en corbeille.
+      expect(d.scopeA.supprimerDoux('event_tasks', idA)).toBe(true);
+      expect(d.scopeA.supprimerDefinitivement('event_tasks', idA)).toBe(true);
+      expect(brut('event_tasks', idA)).toBeUndefined();
+      expect(brut('event_tasks', idB)).toBeDefined();
+    });
+
+    it('refuse les opérations de corbeille sur les tables sans suppression douce ou sans id', () => {
+      expect(() => d.scopeA.tousSupprimes('memberships' as never)).toThrow(ErreurScope);
+      expect(() => d.scopeA.unSupprime('memberships' as never, d.a.membershipId)).toThrow(ErreurScope);
+      expect(() => d.scopeA.restaurer('memberships' as never, d.a.membershipId)).toThrow(ErreurScope);
+      expect(() => d.scopeA.supprimerDefinitivement('memberships' as never, d.a.membershipId)).toThrow(ErreurScope);
+      expect(() => d.scopeA.unSupprime('album_assets' as never, 'x')).toThrow(ErreurScope);
+    });
   });
 
   describe('usage incorrect', () => {

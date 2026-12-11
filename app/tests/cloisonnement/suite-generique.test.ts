@@ -221,14 +221,21 @@ describe('suite générique de cloisonnement : une attaque par route du registre
 
     // 4 ter. Une route `organisateur` doit s'ouvrir à un CO-ORGANISATEUR simple membre (Carole, inscrite dans event_organizers de
     // l'événement de A). Un 403 révèle que la route exige en réalité l'admin (ou l'auteur) : le registre mentirait.
+    // Comme pour 4 bis, une écriture joue dans un second monde afin de ne pas supprimer ou consommer la ressource avant l'étape 5.
     if (e.exige === 'organisateur') {
-      const coOrganisatrice = await appeler(w.carole.client, e, idsA);
-      expect(
-        coOrganisatrice.statut,
-        `${cle(e)} est déclarée « organisateur » mais refuse une co-organisatrice simple membre : sous-déclarée (admin ?) — ${JSON.stringify(coOrganisatrice.corps)}`,
-      ).not.toBe(403);
-      expect([401, 404], `${cle(e)} avec les identifiants de Carole`).not.toContain(coOrganisatrice.statut);
-      expect(coOrganisatrice.statut).toBeLessThan(500);
+      const autre = e.methode === 'GET' ? undefined : await monde();
+      try {
+        const scene = autre ?? w;
+        const coOrganisatrice = await appeler(scene.carole.client, e, { groupId: scene.a.groupId, ...ressourcesDe(e, scene, 'a') });
+        expect(
+          coOrganisatrice.statut,
+          `${cle(e)} est déclarée « organisateur » mais refuse une co-organisatrice simple membre : sous-déclarée (admin ?) — ${JSON.stringify(coOrganisatrice.corps)}`,
+        ).not.toBe(403);
+        expect([401, 404], `${cle(e)} avec les identifiants de Carole`).not.toContain(coOrganisatrice.statut);
+        expect(coOrganisatrice.statut).toBeLessThan(500);
+      } finally {
+        autre?.d.nettoyer();
+      }
     }
 
     // 5. Sa propre route : elle fonctionne (donc les 404 ci-dessus ne viennent pas d'un chemin faux), et ne montre rien de B.

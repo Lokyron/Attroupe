@@ -9,6 +9,12 @@ import {
   type CreneauPersonnel,
 } from '../api/agenda-personnel';
 import { modifierProfil } from '../api/compte';
+import {
+  listerGroupesSupprimes,
+  purgerGroupeDefinitivement,
+  restaurerGroupe,
+  type GroupeSupprime,
+} from '../api/corbeille';
 import { creerAbonnement, listerAbonnements, revoquerAbonnement, type Abonnement, type AbonnementCree } from '../api/flux';
 import { lienGoogleAgenda } from '../api/lien-google';
 import {
@@ -25,13 +31,16 @@ import { CarteProfil } from '../components/CarteProfil';
 import { CarteSecurite } from '../components/CarteSecurite';
 import { ChampFuseau } from '../components/ChampFuseau';
 import { CarteSourcesAgenda } from '../components/CarteSourcesAgenda';
+import { ChargementPage, SqueletteListe } from '../components/ChargementPage';
 import { DialogueConfirmation } from '../components/DialogueConfirmation';
 import { Erreur, messageDe } from '../components/Erreur';
+import { useLecture } from '../hooks/useLecture';
 import { useSoumission } from '../hooks/useSoumission';
 import { t } from '../i18n';
 import { ChampsPeriode } from '../components/ChampsPeriode';
-import { IconeDeconnexion } from '../components/Icones';
+import { IconeDeconnexion, IconePoubelle } from '../components/Icones';
 import { initialesDe } from '../lib/initiales';
+import { cleAccord } from '../lib/pluriel';
 import { enregistrerPreferenceTheme, lirePreferenceTheme, type PreferenceTheme } from '../lib/theme';
 
 const OPTIONS_THEME: ReadonlyArray<{ valeur: PreferenceTheme; cle: 'compte.theme_clair' | 'compte.theme_sombre' | 'compte.theme_auto' }> = [
@@ -687,6 +696,133 @@ function LigneAbonnement({ abonnement, onRevoquer }: { abonnement: Abonnement; o
   );
 }
 
+function CarteGroupesSupprimes({ onGroupeChange }: { onGroupeChange?: (() => void) | undefined }) {
+  const { donnees: groupesSupprimes, etat, erreur: erreurLecture, recharger, rafraichir } = useLecture(
+    () => listerGroupesSupprimes(),
+    [],
+  );
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [cible, setCible] = useState<GroupeSupprime | null>(null);
+  const [enRestaurationId, setEnRestaurationId] = useState<string | null>(null);
+  const soumission = useSoumission();
+
+  const restaurer = (g: GroupeSupprime): void => {
+    soumission
+      .lancer(async () => {
+        setErreur(null);
+        setInfo(null);
+        setEnRestaurationId(g.group_id);
+        try {
+          await restaurerGroupe(g.group_id);
+          setInfo(t('compte.corbeille_restaure', { groupe: g.name }));
+          rafraichir();
+          onGroupeChange?.();
+        } finally {
+          setEnRestaurationId(null);
+        }
+      })
+      .catch((err: unknown) => setErreur(messageDe(err)));
+  };
+
+  const confirmerPurge = (): void => {
+    const aPurger = cible;
+    setCible(null);
+    if (aPurger === null) return;
+    setErreur(null);
+    setInfo(null);
+    soumission
+      .lancer(async () => {
+        await purgerGroupeDefinitivement(aPurger.group_id);
+        setInfo(t('compte.corbeille_purgee', { groupe: aPurger.name }));
+        rafraichir();
+        onGroupeChange?.();
+      })
+      .catch((err: unknown) => setErreur(messageDe(err)));
+  };
+
+  return (
+    <section className="carte" aria-labelledby="titre-corbeille-groupes">
+      <div className="carte-entete">
+        <h3 id="titre-corbeille-groupes" className="widget-titre">
+          <IconePoubelle className="widget-titre-icone icone-rose" />
+          <span>{t('compte.corbeille_titre')}</span>
+        </h3>
+      </div>
+      <p className="texte-doux">{t('compte.corbeille_aide')}</p>
+      <Erreur message={erreur} />
+      {etat === 'pret' && <Erreur message={erreurLecture} onReessayer={rafraichir} />}
+      {info !== null && (
+        <p role="status" className="message-succes">
+          {info}
+        </p>
+      )}
+
+      <ChargementPage etat={etat} erreur={erreurLecture} onReessayer={recharger} squelette={<SqueletteListe lignes={2} />}>
+        {groupesSupprimes === null || groupesSupprimes.length === 0 ? (
+          <p className="discret">{t('compte.corbeille_vide')}</p>
+        ) : (
+          <ul className="liste-elements">
+            {groupesSupprimes.map((g) => {
+              const enRestauration = soumission.enCours && enRestaurationId === g.group_id;
+              const classeDelai = g.jours_restants <= 3 ? 'pilule pilule-statut-no' : 'pilule pilule-neutre';
+              return (
+                <li key={g.group_id} className="ligne ligne-pile">
+                  <div className="ligne-principale">
+                    <div className="ligne-badges">
+                      <span className={classeDelai}>
+                        {t(cleAccord('corbeille.jours_restants', g.jours_restants), {
+                          n: String(g.jours_restants),
+                          total: '30',
+                        })}
+                      </span>
+                    </div>
+                    <span className="ligne-titre">{g.name}</span>
+                    <time className="ligne-meta" dateTime={g.deleted_at}>
+                      {t('corbeille.supprime_le', { date: dateCourte(g.deleted_at) })}
+                    </time>
+                  </div>
+                  <div className="barre-compacte">
+                    <button
+                      type="button"
+                      className="bouton bouton-compact"
+                      aria-label={`${t('corbeille.restaurer')} ${g.name}`}
+                      disabled={soumission.enCours}
+                      onClick={() => restaurer(g)}
+                    >
+                      {enRestauration ? t('corbeille.restauration_en_cours') : t('corbeille.restaurer')}
+                    </button>
+                    <button
+                      type="button"
+                      className="bouton bouton-compact bouton-danger-discret"
+                      aria-label={`${t('corbeille.supprimer_definitivement')} ${g.name}`}
+                      disabled={soumission.enCours}
+                      onClick={() => setCible(g)}
+                    >
+                      {t('corbeille.supprimer_definitivement')}
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </ChargementPage>
+
+      <DialogueConfirmation
+        ouvert={cible !== null}
+        titre={t('confirm.compte.purger_groupe.titre', { groupe: cible?.name ?? '' })}
+        consequence={t('confirm.compte.purger_groupe.consequence')}
+        reversible={false}
+        libelleConfirmer={t('confirm.compte.purger_groupe.action')}
+        danger
+        onConfirmer={confirmerPurge}
+        onAnnuler={() => setCible(null)}
+      />
+    </section>
+  );
+}
+
 /** Mon compte : photo de profil, notifications push, agenda personnel et abonnements calendrier. */
 export function Compte({
   moi,
@@ -791,6 +927,7 @@ export function Compte({
           <CartePhotoProfil moi={moi} onProfilChange={onProfilChange} />
           <CarteApparence />
           <CarteSecurite />
+          <CarteGroupesSupprimes onGroupeChange={onProfilChange} />
         </>
       )}
 

@@ -5,6 +5,7 @@ import {
   classerOptions,
   comparerOptions,
   memeCreneauOption,
+  memeOption,
   optionGagnante,
   optionsOntDoublon,
   sondageOuvert,
@@ -108,6 +109,13 @@ describe('détection des doublons d’options', () => {
         { all_day: true, starts_at: '2027-04-10', ends_at: '2027-04-12' },
       ),
     ).toBe(true);
+  });
+
+  it('détecte les doublons de libellés de choix libres (casse et espaces ignorés)', () => {
+    expect(optionsOntDoublon([{ label: 'Chez Marco' }, { label: 'Sushi Bar' }])).toBe(false);
+    expect(optionsOntDoublon([{ label: 'Chez Marco' }, { label: '  chez marco  ' }])).toBe(true);
+    expect(memeOption({ label: 'Pizza' }, { label: 'PIZZA ' })).toBe(true);
+    expect(memeOption({ label: 'Pizza' }, { label: 'Ramen' })).toBe(false);
   });
 });
 
@@ -233,5 +241,126 @@ describe('service et requêtes des sondages (parcours complet en base)', () => {
     expect(() => modifierSondage(contexte, scopeAlice, cree.id, { title: 'Autre' })).toThrowError('sondage.deja_converti');
     expect(() => annulerSondage(contexte, scopeAlice, cree.id)).toThrowError('sondage.deja_converti');
     expect(() => convertirSondage(contexte, scopeAlice, cree.id, {})).toThrowError('sondage.deja_converti');
+  });
+
+  it('gère un sondage à choix libres (kind = choice) : création, doublons, votes et refus de conversion', () => {
+    const T0 = '2027-04-01T10:00:00Z';
+    t.sql
+      .prepare('INSERT INTO users (id, email, username, display_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run('u2', 'bob2@exemple.test', 'bob2', 'Bob', T0, T0);
+    t.sql
+      .prepare('INSERT INTO memberships (id, group_id, user_id, role, status, joined_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run('m2', d.a.groupId, 'u2', 'member', 'active', T0, T0, T0);
+
+    const scopeAlice = d.scopeA;
+    const scopeBob = creerScope(t.base, 'u2', d.a.groupId);
+
+    // Cohérence type / options
+    expect(() =>
+      creerSondage(contexte, scopeAlice, {
+        title: 'Incohérent',
+        description: null,
+        closes_at: null,
+        kind: 'choice',
+        options: [{ all_day: false, starts_at: '2027-04-10T19:00:00Z', ends_at: null }],
+      }),
+    ).toThrowError('requete.invalide');
+    expect(() =>
+      creerSondage(contexte, scopeAlice, {
+        title: 'Incohérent 2',
+        description: null,
+        closes_at: null,
+        kind: 'date',
+        options: [{ label: 'Chez Marco' }],
+      }),
+    ).toThrowError('requete.invalide');
+
+    const sondage = creerSondage(contexte, scopeAlice, {
+      title: 'On mange où ?',
+      description: 'Resto vendredi soir',
+      closes_at: null,
+      kind: 'choice',
+      options: [{ label: '  Chez Marco  ' }, { label: 'Sushi Bar' }],
+    });
+
+    expect(sondage.kind).toBe('choice');
+    expect(sondage.allow_member_options).toBe(true);
+    expect(sondage.peut_gerer).toBe(true);
+    expect(sondage.options.map((o) => o.label)).toEqual(['Chez Marco', 'Sushi Bar']);
+    expect(sondage.options[0]?.starts_at).toBeNull();
+    expect(sondage.options[0]?.ends_at).toBeNull();
+    expect(sondage.options[0]?.all_day).toBe(false);
+
+    // Ajout par un membre et détection de doublon insensible à la casse
+    expect(() => ajouterOption(contexte, scopeBob, sondage.id, { label: 'chez marco' })).toThrowError('sondage.option_dupliquee');
+    expect(() =>
+      ajouterOption(contexte, scopeBob, sondage.id, { all_day: false, starts_at: '2027-04-10T19:00:00Z', ends_at: null }),
+    ).toThrowError('requete.invalide');
+
+    const avecRamen = ajouterOption(contexte, scopeBob, sondage.id, { label: 'Ramen' });
+    expect(avecRamen.options).toHaveLength(3);
+    const optRamen = avecRamen.options[2]?.id ?? '';
+    const detail = voterSondage(contexte, scopeBob, sondage.id, optRamen, 'yes');
+    expect(detail.option_gagnante_id).toBe(optRamen);
+
+    // Conversion en événement impossible sur un sondage à choix libres
+    expect(() => convertirSondage(contexte, scopeAlice, sondage.id, {})).toThrowError('sondage.conversion_impossible');
+    expect(() => convertirSondage(contexte, scopeAlice, sondage.id, { option_id: optRamen })).toThrowError(
+      'sondage.conversion_impossible',
+    );
+
+    // Retrait d'option et annulation fonctionnent sur un sondage à choix libres
+    expect(retirerOption(contexte, scopeAlice, sondage.id, optRamen).options).toHaveLength(2);
+    expect(annulerSondage(contexte, scopeAlice, sondage.id).status).toBe('cancelled');
+  });
+
+  it('applique allow_member_options et expose peut_gerer selon le rôle', () => {
+    const T0 = '2027-04-01T10:00:00Z';
+    t.sql
+      .prepare('INSERT INTO users (id, email, username, display_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run('u2', 'bob2@exemple.test', 'bob2', 'Bob', T0, T0);
+    t.sql
+      .prepare('INSERT INTO memberships (id, group_id, user_id, role, status, joined_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run('m2', d.a.groupId, 'u2', 'member', 'active', T0, T0, T0);
+    t.sql
+      .prepare('INSERT INTO users (id, email, username, display_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run('u3', 'carole@exemple.test', 'carole', 'Carole', T0, T0);
+    t.sql
+      .prepare('INSERT INTO memberships (id, group_id, user_id, role, status, joined_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run('m3', d.a.groupId, 'u3', 'member', 'active', T0, T0, T0);
+
+    const scopeAlice = d.scopeA; // admin
+    const scopeBob = creerScope(t.base, 'u2', d.a.groupId); // auteur, simple membre
+    const scopeCarole = creerScope(t.base, 'u3', d.a.groupId); // simple membre
+
+    const sondage = creerSondage(contexte, scopeBob, {
+      title: 'Film du soir',
+      description: null,
+      closes_at: null,
+      kind: 'choice',
+      allow_member_options: false,
+      options: [{ label: 'Film A' }],
+    });
+
+    expect(sondage.allow_member_options).toBe(false);
+    expect(sondage.peut_gerer).toBe(true);
+    expect(detailSondage(scopeCarole, sondage.id).peut_gerer).toBe(false);
+    expect(detailSondage(scopeAlice, sondage.id).peut_gerer).toBe(true);
+    expect(listerSondages(scopeCarole)[0]).toMatchObject({
+      id: sondage.id,
+      kind: 'choice',
+      allow_member_options: false,
+      peut_gerer: false,
+    });
+
+    // Carole (non-auteure, non-admin) est bloquée ; Bob (auteur) et Alice (admin) peuvent ajouter.
+    expect(() => ajouterOption(contexte, scopeCarole, sondage.id, { label: 'Film B' })).toThrowError('droit.auteur_requis');
+    expect(ajouterOption(contexte, scopeBob, sondage.id, { label: 'Film B' }).options).toHaveLength(2);
+    expect(ajouterOption(contexte, scopeAlice, sondage.id, { label: 'Film C' }).options).toHaveLength(3);
+
+    // Ouverture aux membres par l'auteur
+    const ouvert = modifierSondage(contexte, scopeBob, sondage.id, { allow_member_options: true });
+    expect(ouvert.allow_member_options).toBe(true);
+    expect(ajouterOption(contexte, scopeCarole, sondage.id, { label: 'Film D' }).options).toHaveLength(4);
   });
 });

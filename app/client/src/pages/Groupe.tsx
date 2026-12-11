@@ -27,6 +27,8 @@ import {
 import { ChargementPage, SqueletteCarte } from '../components/ChargementPage';
 import { ChampFuseau } from '../components/ChampFuseau';
 import { DialogueConfirmation } from '../components/DialogueConfirmation';
+import { EncartCorbeilleGroupe } from '../components/EncartCorbeilleGroupe';
+import { EncartJournalGroupe } from '../components/EncartJournalGroupe';
 import { EnteteGroupe } from '../components/EnteteGroupe';
 import { Erreur, messageDe } from '../components/Erreur';
 import { useGroupe } from '../components/FournisseurGroupe';
@@ -128,6 +130,7 @@ export function Groupe({
   const [deviseEditee, setDeviseEditee] = useState('');
   const [fuseauEdite, setFuseauEdite] = useState('');
   const [debrancherOuvert, setDebrancherOuvert] = useState(false);
+  const [journalRevision, setJournalRevision] = useState(0);
   // Une garde par action indépendante : inviter ne grise pas « Quitter », etc.
   const invitation = useSoumission();
   const membre = useSoumission();
@@ -139,6 +142,7 @@ export function Groupe({
   const rafraichir = async (): Promise<void> => {
     // Le groupe aussi : un branchement Immich change `fonctionnalites.photos`, donc l'onglet Photos de l'en-tête.
     rafraichirGroupe();
+    setJournalRevision((n) => n + 1);
     setFraiches(await lireTout(groupId, role === 'admin'));
   };
   const relire = (): void => {
@@ -415,6 +419,20 @@ export function Groupe({
               })}
             </ul>
           </div>
+          {modeGestion && (
+            <EncartCorbeilleGroupe
+              groupId={groupId}
+              monRole={groupe.mon_role}
+              archive={groupe.archived_at !== null}
+              membres={membres}
+              onAction={() => {
+                void rafraichir().catch((err: unknown) => setErreur(messageDe(err)));
+              }}
+            />
+          )}
+          {modeGestion && admin && (
+            <EncartJournalGroupe groupId={groupId} monRole={groupe.mon_role} revision={journalRevision} />
+          )}
         </div>
 
         <div className="bento-colonne-droite">

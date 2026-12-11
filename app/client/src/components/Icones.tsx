@@ -246,3 +246,12 @@ export function IconeQrCode(props: PropsIcone) {
     </Base>
   );
 }
+
+export function IconeHorloge(props: PropsIcone) {
+  return (
+    <Base {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </Base>
+  );
+}

@@ -32,6 +32,8 @@ import { routesDepenses, routesRemboursements, routesSoldes } from './depenses.j
 import { routesEvenements } from './evenements.js';
 import { routesFils } from './fils.js';
 import { routesAlbums, routesImmich } from './immich.js';
+import { routesCorbeille } from './corbeille.js';
+import { routesJournal } from './journal.js';
 import { routesListes } from './listes.js';
 import { routesSondages } from './sondages.js';
 import { routesTaches } from './taches.js';
@@ -162,6 +164,10 @@ function routesDuGroupe(contexte: Contexte): Router {
   // Photos / Immich (lot 11).
   monter(routeur, '/immich', routesImmich(contexte));
   monter(routeur, '/albums', routesAlbums(contexte));
+
+  // Corbeille et journal d'activité du groupe.
+  monter(routeur, '/corbeille', routesCorbeille(contexte));
+  monter(routeur, '/journal', routesJournal());
 
   return routeur;
 }

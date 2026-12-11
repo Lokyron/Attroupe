@@ -2,8 +2,10 @@ import { z } from 'zod';
 import type { Base } from '../base.js';
 import { nouvelIdentifiant } from '../identifiant.js';
 import { baseDe, type PorteeUtilisateur } from '../portee-utilisateur.js';
-import { preparerTransverse } from '../sql.js';
+import { creerScope } from '../scope.js';
+import { executerEnTransaction, preparer, preparerTransverse } from '../sql.js';
 import { urlAvatar } from './avatar.js';
+import { enregistrerActionGroupe } from './journal.js';
 
 // Lectures qui traversent les groupes par nature. Seul fichier autorisé à appeler
 // `preparerTransverse` (ESLint + test) ; chaque texte SQL est figé dans `TEXTES_TRANSVERSES`
@@ -31,6 +33,173 @@ export function mesGroupes(portee: PorteeUtilisateur): GroupeDeLUtilisateur[] {
   return preparerTransverse(baseDe(portee), MES_GROUPES)
     .all(portee.userId)
     .map((ligne) => groupeDeLUtilisateur.parse(ligne));
+}
+
+// --- Corbeille des groupes et purge définitive -------------------------------------------------
+
+const MES_GROUPES_SUPPRIMES = `SELECT g.id AS group_id, g.name AS name, g.slug AS slug, m.id AS membership_id, m.role AS role, g.deleted_at AS deleted_at
+   FROM memberships AS m JOIN groups AS g ON g.id = m.group_id
+   WHERE m.user_id = ? AND m.status = 'active' AND m.role = 'admin' AND g.deleted_at IS NOT NULL
+   ORDER BY g.deleted_at DESC, g.name, g.id`;
+
+const TOUS_GROUPES_IDS = `SELECT id FROM groups ORDER BY id`;
+
+const GROUPES_EXPIRES = `SELECT id FROM groups WHERE deleted_at < ? ORDER BY deleted_at, id`;
+
+const PURGER_JETONS_FLUX_GROUPE = `DELETE FROM calendar_feed_tokens WHERE group_id = ?`;
+const PURGER_NOTIFICATIONS_GROUPE = `DELETE FROM notifications WHERE group_id = ?`;
+const PURGER_EMAILS_GROUPE = `DELETE FROM email_outbox WHERE group_id = ?`;
+const PURGER_PREFERENCES_GROUPE = `DELETE FROM notification_preferences WHERE group_id = ? AND group_id <> '*'`;
+
+const groupeSupprimeDeLUtilisateur = z.object({
+  group_id: z.string(),
+  name: z.string(),
+  slug: z.string(),
+  membership_id: z.string(),
+  role: z.literal('admin'),
+  deleted_at: z.string(),
+});
+
+export type GroupeSupprimeDeLUtilisateur = z.infer<typeof groupeSupprimeDeLUtilisateur>;
+
+const ligneIdGroupe = z.object({ id: z.string() });
+
+/**
+ * Ordre de suppression respectant les clés étrangères vers `events`, `date_polls`, `shopping_lists`,
+ * `expenses`, `albums`, `threads` et `memberships`.
+ */
+const TABLES_GROUPE_A_PURGER = [
+  'group_audit_logs',
+  'group_qr_invites',
+  'group_immich_configs',
+  'personal_event_shares',
+  'album_assets',
+  'albums',
+  'expense_closures',
+  'settlements',
+  'expense_shares',
+  'expenses',
+  'messages',
+  'threads',
+  'event_tasks',
+  'shopping_items',
+  'shopping_lists',
+  'date_poll_votes',
+  'date_poll_options',
+  'event_attendances',
+  'event_organizers',
+  'events',
+  'date_polls',
+  'invitations',
+  'memberships',
+] as const;
+
+function estAdminActifDuGroupe(base: Base, userId: string, groupId: string): boolean {
+  return (
+    preparer(
+      base,
+      "SELECT 1 FROM memberships WHERE group_id = ? AND user_id = ? AND status = 'active' AND role = 'admin'",
+    ).get(groupId, userId) !== undefined
+  );
+}
+
+function supprimerDependancesEtGroupe(base: Base, groupId: string): boolean {
+  // Rompre les références circulaires (events <-> date_polls) et auto-références (events, messages).
+  preparer(
+    base,
+    'UPDATE events SET source_date_poll_id = NULL, recurrence_parent_id = NULL, occurrence_date = NULL WHERE group_id = ?',
+  ).run(groupId);
+  preparer(base, 'UPDATE date_polls SET resulting_event_id = NULL WHERE group_id = ?').run(groupId);
+  preparer(base, 'UPDATE messages SET reply_to_message_id = NULL WHERE group_id = ?').run(groupId);
+
+  for (const table of TABLES_GROUPE_A_PURGER) {
+    preparer(base, `DELETE FROM ${table} WHERE group_id = ?`).run(groupId);
+  }
+
+  preparerTransverse(base, PURGER_JETONS_FLUX_GROUPE).run(groupId);
+  preparerTransverse(base, PURGER_NOTIFICATIONS_GROUPE).run(groupId);
+  preparerTransverse(base, PURGER_EMAILS_GROUPE).run(groupId);
+  preparerTransverse(base, PURGER_PREFERENCES_GROUPE).run(groupId);
+
+  return preparer(base, 'DELETE FROM groups WHERE groups.id = ? AND deleted_at IS NOT NULL').run(groupId).changes === 1;
+}
+
+/** Groupes placés à la corbeille (`deleted_at IS NOT NULL`) dont le compte est administrateur actif. */
+export function mesGroupesSupprimes(portee: PorteeUtilisateur): GroupeSupprimeDeLUtilisateur[] {
+  return preparerTransverse(baseDe(portee), MES_GROUPES_SUPPRIMES)
+    .all(portee.userId)
+    .map((ligne) => groupeSupprimeDeLUtilisateur.parse(ligne));
+}
+
+/** Restaure un groupe supprimé logiquement si le compte en est administrateur actif. */
+export function restaurerGroupe(portee: PorteeUtilisateur, groupId: string, maintenant: string): boolean {
+  const base = baseDe(portee);
+  return executerEnTransaction(base, () => {
+    if (!estAdminActifDuGroupe(base, portee.userId, groupId)) return false;
+    return (
+      preparer(base, 'UPDATE groups AS g SET deleted_at = NULL, updated_at = ? WHERE g.id = ? AND g.deleted_at IS NOT NULL').run(
+        maintenant,
+        groupId,
+      ).changes === 1
+    );
+  });
+}
+
+/**
+ * Restaure un groupe supprimé logiquement et consigne `group.restored` dans son journal d'activité,
+ * dans une seule transaction. Le `GroupScope` est ouvert ici (verrou n° 5 : seul `db/` et les
+ * intergiciels appellent `creerScope`).
+ */
+export function restaurerGroupeAvecJournal(portee: PorteeUtilisateur, groupId: string, maintenant: string): boolean {
+  const base = baseDe(portee);
+  return executerEnTransaction(base, () => {
+    if (!restaurerGroupe(portee, groupId, maintenant)) return false;
+    const scope = creerScope(base, portee.userId, groupId);
+    const nom = scope.groupe<{ name: string }>()?.name;
+    enregistrerActionGroupe(scope, {
+      action: 'group.restored',
+      resourceType: 'group',
+      resourceId: groupId,
+      summary: nom !== undefined ? `Groupe « ${nom} » restauré` : 'Groupe restauré',
+      createdAt: maintenant,
+    });
+    return true;
+  });
+}
+
+/**
+ * Supprime définitivement un groupe déjà à la corbeille (`deleted_at IS NOT NULL`) et toutes ses dépendances,
+ * si et seulement si le compte en est administrateur actif.
+ */
+export function purgerGroupeDefinitivement(portee: PorteeUtilisateur, groupId: string): boolean {
+  const base = baseDe(portee);
+  return executerEnTransaction(base, () => {
+    if (!estAdminActifDuGroupe(base, portee.userId, groupId)) return false;
+    const supprime = preparer(base, 'SELECT 1 FROM groups AS g WHERE g.id = ? AND g.deleted_at IS NOT NULL').get(groupId);
+    if (supprime === undefined) return false;
+    return supprimerDependancesEtGroupe(base, groupId);
+  });
+}
+
+/** Entretien : identifiants de tous les groupes, pour les tâches périodiques (ex. purge de corbeille). */
+export function listerIdsGroupes(base: Base): string[] {
+  return preparerTransverse(base, TOUS_GROUPES_IDS)
+    .all()
+    .map((ligne) => ligneIdGroupe.parse(ligne).id);
+}
+
+/** Entretien : supprime définitivement les groupes dont `deleted_at < avant` et toutes leurs dépendances. */
+export function purgerGroupesExpires(base: Base, avant: string): number {
+  return executerEnTransaction(base, () => {
+    const ids = preparerTransverse(base, GROUPES_EXPIRES)
+      .all(avant)
+      .map((ligne) => ligneIdGroupe.parse(ligne).id);
+    let total = 0;
+    for (const groupId of ids) {
+      if (supprimerDependancesEtGroupe(base, groupId)) total++;
+    }
+    return total;
+  });
 }
 
 // --- Carte des connaissances (ADR-0019) ---------------------------------------------------------

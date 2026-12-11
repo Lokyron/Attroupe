@@ -3,8 +3,9 @@ import { egalTempsConstant } from '../../domain/jetons.js';
 import type { Base } from '../base.js';
 import { nouvelIdentifiant } from '../identifiant.js';
 import { baseDe, type PorteeUtilisateur } from '../portee-utilisateur.js';
-import { baseDeScope, type GroupScope } from '../scope.js';
+import { baseDeScope, creerScope, type GroupScope } from '../scope.js';
 import { executerEnTransaction, preparer } from '../sql.js';
+import { enregistrerActionGroupe } from './journal.js';
 import { notifierInvitation, notifierNouveauMembre, type DestinatairePush } from './notifications.js';
 import { enfilerEmail, type EmailAEnfiler } from './transverse.js';
 
@@ -360,6 +361,24 @@ export type ResultatAcceptationRecue =
   | { readonly statut: 'acceptee'; readonly destinataires: readonly DestinatairePush[] }
   | Exclude<ResultatReponse, 'acceptee'>;
 
+/** Notifie les autres membres et trace l'arrivée dans le journal du groupe, dans la transaction courante. */
+function annoncerNouveauMembre(
+  base: Base,
+  options: { readonly groupId: string; readonly nouveauUserId: string; readonly baseUrl: string; readonly maintenant: string },
+): readonly DestinatairePush[] {
+  const scope = creerScope(base, options.nouveauUserId, options.groupId);
+  const ligne = preparer(base, 'SELECT display_name FROM users WHERE id = ?').get(options.nouveauUserId);
+  const nom = ligne === undefined ? undefined : z.object({ display_name: z.string() }).parse(ligne).display_name;
+  enregistrerActionGroupe(scope, {
+    action: 'member.joined',
+    resourceType: 'membership',
+    resourceId: scope.membershipId,
+    summary: nom !== undefined ? `${nom} a rejoint le groupe` : 'Un nouveau membre a rejoint le groupe',
+    createdAt: options.maintenant,
+  });
+  return notifierNouveauMembre(base, options);
+}
+
 /** Accepte une invitation ADRESSÉE À CE COMPTE. Une invitation d'un autre compte est introuvable (404), comme une invitation inconnue. */
 export function accepterInvitationRecue(
   portee: PorteeUtilisateur,
@@ -381,7 +400,7 @@ export function accepterInvitationRecue(
       const resultat = entrer(base, portee, invitation, maintenant);
       if (resultat === 'acceptee' || resultat === 'deja_membre') marquerNotificationInvitationLue(base, portee.userId, invitation.id, maintenant);
       if (resultat === 'acceptee') {
-        const destinataires = notifierNouveauMembre(base, {
+        const destinataires = annoncerNouveauMembre(base, {
           groupId: invitation.id_groupe,
           nouveauUserId: portee.userId,
           baseUrl,
@@ -492,7 +511,7 @@ export function accepterParJeton(
       const resultat = entrer(base, portee, lue, maintenant);
       if (resultat === 'indisponible') return 'introuvable' as const;
       if (resultat === 'acceptee') {
-        const destinataires = notifierNouveauMembre(base, {
+        const destinataires = annoncerNouveauMembre(base, {
           groupId: lue.id_groupe,
           nouveauUserId: portee.userId,
           baseUrl,
@@ -673,7 +692,7 @@ export function accepterParCodeQr(
          WHERE id = ? AND group_id = ? AND user_id = ?`,
       ).run(maintenant, maintenant, ligne.id, lue.group_id, portee.userId);
     }
-    const destinataires = notifierNouveauMembre(base, {
+    const destinataires = annoncerNouveauMembre(base, {
       groupId: lue.group_id,
       nouveauUserId: portee.userId,
       baseUrl,

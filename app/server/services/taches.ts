@@ -1,9 +1,11 @@
 import type { Base } from '../db/base.js';
 import { purgerAuthentification } from '../db/queries/comptes.js';
+import { purgerCorbeilleGroupe } from '../db/queries/corbeille.js';
+import { enregistrerActionSysteme } from '../db/queries/journal.js';
 import { envoyerResumesQuotidiens } from '../db/queries/notifications.js';
 import { porteeDeLaSource } from '../db/portee-tache.js';
 import { sourcesAFaire } from '../db/queries/agenda-externe.js';
-import { purgerAbonnementsRevoques } from '../db/queries/transverse.js';
+import { purgerAbonnementsRevoques, purgerGroupesExpires } from '../db/queries/transverse.js';
 import { JOUR_MS, MINUTE_MS, SECONDE_MS, versInstant } from '../domain/instant.js';
 import type { Journal } from '../http/middleware/journal.js';
 import { synchroniserSource, type DependancesAgenda } from './agenda-externe.js';
@@ -22,6 +24,8 @@ const INTERVALLE_PURGE_MS = 60 * MINUTE_MS;
 const CONSERVATION_MS = 7 * JOUR_MS;
 /** Un abonnement iCal révoqué reste visible un mois dans « Mon compte », puis sa ligne est effacée. */
 const CONSERVATION_ABONNEMENTS_REVOQUES_MS = 30 * JOUR_MS;
+/** Rétention de la corbeille (ressources et groupes supprimés logiquement) : 30 jours. */
+const CONSERVATION_CORBEILLE_MS = 30 * JOUR_MS;
 
 export interface OptionsTaches {
   readonly base: Base;
@@ -114,6 +118,19 @@ export function demarrerTaches(options: OptionsTaches): Taches {
       if (abonnements > 0) options.journal.info('flux.purge', { lignes: abonnements });
       const resumes = envoyerResumesQuotidiens(options.base, options.baseUrl, maintenant);
       if (resumes > 0) options.journal.info('notifications.resumes_quotidiens', { emails: resumes });
+      const limite30Jours = versInstant(new Date(maintenant.getTime() - CONSERVATION_CORBEILLE_MS));
+      const corbeillePurgee = purgerCorbeilleGroupe(options.base, limite30Jours, (groupId, nombrePurges) => {
+        enregistrerActionSysteme(options.base, groupId, {
+          action: 'trash.purged',
+          resourceType: 'group',
+          resourceId: null,
+          summary: `Purge automatique de la corbeille (${nombrePurges} élément${nombrePurges > 1 ? 's' : ''})`,
+          createdAt: versInstant(maintenant),
+        });
+      });
+      if (corbeillePurgee > 0) options.journal.info('corbeille.purge', { elements: corbeillePurgee });
+      const groupesPurges = purgerGroupesExpires(options.base, limite30Jours);
+      if (groupesPurges > 0) options.journal.info('groupes.purge', { groupes: groupesPurges });
     } catch (erreur) {
       options.journal.error('auth.purge_echec', { erreur: erreur instanceof Error ? erreur.message : String(erreur) });
     }

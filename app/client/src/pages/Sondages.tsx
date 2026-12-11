@@ -1,7 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import { instantDepuisHeureLocale } from '../agenda/dates';
 import { useRechargement } from '../api/rechargement';
-import { creerSondage, listerSondages, type NouvelleOptionSondage, type ResumeSondage } from '../api/sondages';
+import {
+  creerSondage,
+  listerSondages,
+  type NouvelleOptionSondage,
+  type ResumeSondage,
+  type StatutSondage,
+  type TypeSondage,
+} from '../api/sondages';
 import { useGroupe, useTempsReelGroupe } from '../components/FournisseurGroupe';
 import { ChargementPage } from '../components/ChargementPage';
 import { ChampFuseau } from '../components/ChampFuseau';
@@ -9,7 +16,7 @@ import { ChampsPeriode } from '../components/ChampsPeriode';
 import { EnteteGroupe } from '../components/EnteteGroupe';
 import { Erreur, messageDe } from '../components/Erreur';
 import { GrilleCartes } from '../components/GrilleCartes';
-import { IconeSondage } from '../components/Icones';
+import { IconePoubelle, IconeSondage } from '../components/Icones';
 import { premiereErreur } from '../hooks/etatsLecture';
 import { useLecture } from '../hooks/useLecture';
 import { useSoumission } from '../hooks/useSoumission';
@@ -24,6 +31,23 @@ interface CreneauSaisi {
   readonly ends_at: string;
 }
 
+interface OptionLibreSaisie {
+  readonly cle: number;
+  readonly label: string;
+}
+
+const CLE_STATUT: Readonly<Record<StatutSondage, CleTexte>> = {
+  open: 'sondages.statut_open',
+  closed: 'sondages.statut_closed',
+  converted: 'sondages.statut_converted',
+  cancelled: 'sondages.statut_cancelled',
+};
+
+const CLE_TYPE: Readonly<Record<TypeSondage, CleTexte>> = {
+  date: 'sondages.type_date',
+  choice: 'sondages.type_choice',
+};
+
 function classeStatutSondage(statut: ResumeSondage['status']): string {
   if (statut === 'open') return 'pilule pilule-statut-yes';
   if (statut === 'converted') return 'pilule pilule-role-admin';
@@ -31,7 +55,7 @@ function classeStatutSondage(statut: ResumeSondage['status']): string {
   return 'pilule';
 }
 
-/** Liste des sondages de dates du groupe et formulaire de création multi-créneaux repliable. */
+/** Liste des sondages (dates ou choix libres) du groupe et formulaire de création repliable. */
 export function Sondages({ groupId }: { groupId: string }) {
   // Lecture initiale (trois états) ; `sondages` en est la copie locale, rafraîchie par le temps réel sans repasser par le squelette.
   const lecture = useLecture(() => listerSondages(groupId), [groupId]);
@@ -47,11 +71,17 @@ export function Sondages({ groupId }: { groupId: string }) {
   // Saisie de l'utilisateur, tant qu'il n'en a pas fait : le fuseau du groupe (contexte).
   const [fuseauSaisi, setFuseauSaisi] = useState<string | null>(null);
   const fuseau = fuseauSaisi ?? groupe?.time_zone ?? 'Europe/Paris';
+  const [typeSondage, setTypeSondage] = useState<TypeSondage>('date');
   const [titre, setTitre] = useState('');
   const [description, setDescription] = useState('');
   const [cloture, setCloture] = useState('');
-  const [prochaineCle, setProchaineCle] = useState(2);
+  const [autoriserPropositionsMembres, setAutoriserPropositionsMembres] = useState(true);
+  const [prochaineCle, setProchaineCle] = useState(3);
   const [creneaux, setCreneaux] = useState<CreneauSaisi[]>([{ cle: 1, all_day: false, starts_at: '', ends_at: '' }]);
+  const [optionsLibres, setOptionsLibres] = useState<OptionLibreSaisie[]>([
+    { cle: 1, label: '' },
+    { cle: 2, label: '' },
+  ]);
   const [erreur, setErreur] = useState<string | null>(null);
 
   const { recharger, planifier } = useRechargement(
@@ -80,6 +110,19 @@ export function Sondages({ groupId }: { groupId: string }) {
     setCreneaux((actuels) => (actuels.length <= 1 ? actuels : actuels.filter((c) => c.cle !== cle)));
   };
 
+  const modifierOptionLibre = (cle: number, label: string): void => {
+    setOptionsLibres((actuelles) => actuelles.map((o) => (o.cle === cle ? { ...o, label } : o)));
+  };
+
+  const ajouterLigneOptionLibre = (): void => {
+    setOptionsLibres((actuelles) => [...actuelles, { cle: prochaineCle, label: '' }]);
+    setProchaineCle((n) => n + 1);
+  };
+
+  const retirerLigneOptionLibre = (cle: number): void => {
+    setOptionsLibres((actuelles) => (actuelles.length <= 1 ? actuelles : actuelles.filter((o) => o.cle !== cle)));
+  };
+
   const soumettre = (e: FormEvent): void => {
     e.preventDefault();
     setErreur(null);
@@ -87,11 +130,14 @@ export function Sondages({ groupId }: { groupId: string }) {
     let options: NouvelleOptionSondage[];
     let closesAt: string | null = null;
     try {
-      options = creneaux.map((c) => ({
-        all_day: c.all_day,
-        starts_at: c.all_day ? c.starts_at : instantDepuisHeureLocale(c.starts_at, fuseauNet),
-        ends_at: c.ends_at === '' ? null : c.all_day ? c.ends_at : instantDepuisHeureLocale(c.ends_at, fuseauNet),
-      }));
+      options =
+        typeSondage === 'choice'
+          ? optionsLibres.map((o) => ({ label: o.label.trim() }))
+          : creneaux.map((c) => ({
+              all_day: c.all_day,
+              starts_at: c.all_day ? c.starts_at : instantDepuisHeureLocale(c.starts_at, fuseauNet),
+              ends_at: c.ends_at === '' ? null : c.all_day ? c.ends_at : instantDepuisHeureLocale(c.ends_at, fuseauNet),
+            }));
       if (cloture !== '') closesAt = instantDepuisHeureLocale(cloture, fuseauNet);
     } catch {
       setErreur(t('evenement_form.fuseau_invalide'));
@@ -102,12 +148,19 @@ export function Sondages({ groupId }: { groupId: string }) {
         title: titre.trim(),
         description: description.trim() === '' ? null : description.trim(),
         closes_at: closesAt,
+        kind: typeSondage,
+        allow_member_options: autoriserPropositionsMembres,
         options,
       }).then((cree) => {
         window.location.hash = lienSondage(groupId, cree.id);
       }),
     ).catch((err: unknown) => setErreur(messageDe(err)));
   };
+
+  const optionsInvalides =
+    typeSondage === 'choice'
+      ? optionsLibres.some((o) => o.label.trim() === '')
+      : creneaux.some((c) => c.starts_at === '');
 
   return (
     <section className="page-groupe-pile">
@@ -133,6 +186,30 @@ export function Sondages({ groupId }: { groupId: string }) {
             <h3>{t('sondages.nouveau')}</h3>
           </div>
           <form className="formulaire" onSubmit={soumettre}>
+            <fieldset className="champ-participants">
+              <legend>{t('sondages.champ_type')}</legend>
+              <label className="ligne-case">
+                <input
+                  type="radio"
+                  name="type-sondage"
+                  value="date"
+                  checked={typeSondage === 'date'}
+                  onChange={() => setTypeSondage('date')}
+                />
+                <span>{t('sondages.type_date_detail')}</span>
+              </label>
+              <label className="ligne-case">
+                <input
+                  type="radio"
+                  name="type-sondage"
+                  value="choice"
+                  checked={typeSondage === 'choice'}
+                  onChange={() => setTypeSondage('choice')}
+                />
+                <span>{t('sondages.type_choice_detail')}</span>
+              </label>
+            </fieldset>
+
             <label>
               {t('sondages.champ_titre')}
               <input type="text" value={titre} maxLength={140} onChange={(e) => setTitre(e.target.value)} required />
@@ -152,40 +229,82 @@ export function Sondages({ groupId }: { groupId: string }) {
               </label>
             </div>
 
-            <h4>{t('sondages.creneaux_titre')}</h4>
-            <ul className="liste-creneaux-form">
-              {creneaux.map((c) => (
-                <li key={c.cle} className="bloc-creneau-form">
-                  <label className="ligne-case">
-                    <input
-                      type="checkbox"
-                      checked={c.all_day}
-                      onChange={(e) => modifierCreneau(c.cle, { all_day: e.target.checked, starts_at: '', ends_at: '' })}
-                    />
-                    {t('sondages.creneau_journee')}
-                  </label>
-                  <ChampsPeriode
-                    journee={c.all_day}
-                    debut={c.starts_at}
-                    fin={c.ends_at}
-                    onDebut={(valeur) => modifierCreneau(c.cle, { starts_at: valeur })}
-                    onFin={(valeur) => modifierCreneau(c.cle, { ends_at: valeur })}
-                    cleLibelleDebut="sondages.creneau_debut"
-                    cleLibelleFin="sondages.creneau_fin"
-                  />
-                  {creneaux.length > 1 && (
-                    <button type="button" className="bouton-compact bouton-danger-discret" onClick={() => retirerLigneCreneau(c.cle)}>
-                      {t('sondages.retirer_creneau')}
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
+            <label className="ligne-case">
+              <input
+                type="checkbox"
+                checked={autoriserPropositionsMembres}
+                onChange={(e) => setAutoriserPropositionsMembres(e.target.checked)}
+              />
+              <span>{t('sondages.champ_autoriser_options')}</span>
+            </label>
+
+            {typeSondage === 'date' ? (
+              <>
+                <h4>{t('sondages.creneaux_titre')}</h4>
+                <ul className="liste-creneaux-form">
+                  {creneaux.map((c) => (
+                    <li key={c.cle} className="bloc-creneau-form">
+                      <label className="ligne-case">
+                        <input
+                          type="checkbox"
+                          checked={c.all_day}
+                          onChange={(e) => modifierCreneau(c.cle, { all_day: e.target.checked, starts_at: '', ends_at: '' })}
+                        />
+                        {t('sondages.creneau_journee')}
+                      </label>
+                      <ChampsPeriode
+                        journee={c.all_day}
+                        debut={c.starts_at}
+                        fin={c.ends_at}
+                        onDebut={(valeur) => modifierCreneau(c.cle, { starts_at: valeur })}
+                        onFin={(valeur) => modifierCreneau(c.cle, { ends_at: valeur })}
+                        cleLibelleDebut="sondages.creneau_debut"
+                        cleLibelleFin="sondages.creneau_fin"
+                      />
+                      {creneaux.length > 1 && (
+                        <button type="button" className="bouton-compact bouton-danger-discret" onClick={() => retirerLigneCreneau(c.cle)}>
+                          {t('sondages.retirer_creneau')}
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <>
+                <h4>{t('sondages.options_titre')}</h4>
+                <ul className="liste-creneaux-form">
+                  {optionsLibres.map((o, index) => (
+                    <li key={o.cle} className="ligne-ajout-compact">
+                      <input
+                        type="text"
+                        value={o.label}
+                        maxLength={140}
+                        aria-label={t('sondages.option_label', { n: String(index + 1) })}
+                        placeholder={t('sondages.option_placeholder', { n: String(index + 1) })}
+                        onChange={(e) => modifierOptionLibre(o.cle, e.target.value)}
+                        required
+                      />
+                      {optionsLibres.length > 1 && (
+                        <button
+                          type="button"
+                          className="bouton-icone-discret"
+                          aria-label={t('sondages.retirer_option')}
+                          onClick={() => retirerLigneOptionLibre(o.cle)}
+                        >
+                          <IconePoubelle className="icone-mini" />
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
             <div className="barre">
-              <button type="button" onClick={ajouterLigneCreneau}>
-                {t('sondages.ajouter_creneau')}
+              <button type="button" onClick={typeSondage === 'date' ? ajouterLigneCreneau : ajouterLigneOptionLibre}>
+                {t(typeSondage === 'date' ? 'sondages.ajouter_creneau' : 'sondages.ajouter_option')}
               </button>
-              <button type="submit" disabled={titre.trim() === '' || creneaux.some((c) => c.starts_at === '') || enCours}>
+              <button type="submit" disabled={titre.trim() === '' || optionsInvalides || enCours}>
                 {enCours ? t('commun.creation') : t('sondages.creer')}
               </button>
             </div>
@@ -215,10 +334,17 @@ export function Sondages({ groupId }: { groupId: string }) {
                   <span className="kpi-icone-badge module-icone-badge kpi-badge-ambre">
                     <IconeSondage className="icone" />
                   </span>
-                  <span className={classeStatutSondage(s.status)}>{t(`sondages.statut_${s.status}` as CleTexte)}</span>
+                  <div className="barre-compacte">
+                    <span className="pilule">{t(CLE_TYPE[s.kind])}</span>
+                    <span className={classeStatutSondage(s.status)}>{t(CLE_STATUT[s.status])}</span>
+                  </div>
                 </div>
                 <strong className="carte-module-titre">{s.title}</strong>
-                <span className="discret ligne-meta">{t(cleAccord('sondages.nb_creneaux', s.options_count), { n: String(s.options_count) })}</span>
+                <span className="discret ligne-meta">
+                  {t(cleAccord(s.kind === 'choice' ? 'sondages.nb_options' : 'sondages.nb_creneaux', s.options_count), {
+                    n: String(s.options_count),
+                  })}
+                </span>
               </a>
             )}
           />

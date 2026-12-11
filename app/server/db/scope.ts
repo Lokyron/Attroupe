@@ -48,6 +48,7 @@ const TABLES = {
   expense_closures: { ...AVEC_ID, supprimable: false, creeLe: false, majLe: false, auteur: 'closed_by_membership_id' },
   expense_shares: { ...SANS_ID, suppressionReelle: true, creeLe: true, majLe: true, cle: ['expense_id', 'membership_id'] },
   expenses: { ...AVEC_ID, supprimable: true, creeLe: true, majLe: true, auteur: 'created_by_membership_id' },
+  group_audit_logs: { ...AVEC_ID, supprimable: false, creeLe: true, majLe: false, auteur: null, auteurFacultatif: 'actor_membership_id' },
   group_immich_configs: { ...SANS_ID, creeLe: true, majLe: true, auteur: 'configured_by_membership_id', cle: [], pkContientPortee: true },
   group_qr_invites: { ...AVEC_ID, supprimable: false, creeLe: true, majLe: false, auteur: 'created_by_membership_id' },
   // `memberships` et `invitations` (colonnes de membre dans leurs lignes) : contrôles de rôle du lot 3, pas du moteur.
@@ -88,8 +89,12 @@ export interface GroupScope {
   readonly groupe: <T>() => T | undefined;
   /** Lignes du groupe (`group_id = ?`, `deleted_at IS NULL`) filtrées par des conditions liées, combinées par ET. */
   readonly tous: <T>(table: TableMetier, filtres?: readonly Condition[], options?: OptionsLecture) => T[];
+  /** Lignes supprimées du groupe (`group_id = ?`, `deleted_at IS NOT NULL`) filtrées par des conditions liées, combinées par ET. */
+  readonly tousSupprimes: <T>(table: TableSupprimable, filtres?: readonly Condition[], options?: OptionsLecture) => T[];
   /** Une ligne par `id`, ou `undefined` si elle n'existe pas dans CE groupe (404, jamais 403). */
   readonly un: <T>(table: TableAvecId, id: string) => T | undefined;
+  /** Une ligne supprimée par `id`, ou `undefined` si elle n'existe pas dans la corbeille de CE groupe. */
+  readonly unSupprime: <T>(table: TableSupprimable & TableAvecId, id: string) => T | undefined;
   /** Insère en posant `group_id`, l'auteur (membre du scope), l'`id` (UUID v7) et les horodatages UTC. Renvoie l'`id`. */
   readonly inserer: <K extends TableMetier>(table: K, valeurs: Valeurs) => K extends TableAvecId ? string : undefined;
   /**
@@ -103,6 +108,10 @@ export interface GroupScope {
   readonly upsert: (table: TableSansId, valeurs: Valeurs) => boolean;
   /** Pose `deleted_at` ; `false` si la ligne n'existe pas dans ce groupe ou est déjà supprimée. */
   readonly supprimerDoux: (table: TableSupprimable, id: string) => boolean;
+  /** Retire `deleted_at` d'une ligne supprimée du groupe ; `false` si absente ou non supprimée. */
+  readonly restaurer: (table: TableSupprimable & TableAvecId, id: string) => boolean;
+  /** Supprime physiquement une ligne de la corbeille (`deleted_at IS NOT NULL`) ; `false` si absente ou active. */
+  readonly supprimerDefinitivement: (table: TableSupprimable & TableAvecId, id: string) => boolean;
   /** Suppression réelle d'une ligne d'association du groupe, désignée par sa clé ; `false` si absente. */
   readonly supprimer: (table: TableSuppressionReelle, cle: Valeurs) => boolean;
   /** Groupe des écritures en une transaction, sans sortir du scope. Le rappel est SYNCHRONE : s'il rend une `Promise`, cela ne compile pas (et lève `ErreurTransactionAsynchrone` à l'exécution). */
@@ -178,12 +187,16 @@ export function creerScope(base: Base, userId: string, groupId: string): GroupSc
     role: appartenance.role,
     groupe,
     tous: moteur.tous,
+    tousSupprimes: moteur.tousSupprimes,
     un: moteur.un,
+    unSupprime: moteur.unSupprime,
     inserer: moteur.inserer as GroupScope['inserer'],
     modifier: (table: TableAvecId, id: string, valeurs: Valeurs, conditions?: readonly Condition[]) => moteur.modifierPar(table, { id }, valeurs, conditions),
     modifierPar: moteur.modifierPar,
     upsert: moteur.upsert,
     supprimerDoux: moteur.supprimerDoux,
+    restaurer: moteur.restaurer,
+    supprimerDefinitivement: moteur.supprimerDefinitivement,
     supprimer: moteur.supprimer,
     transaction: moteur.transaction,
   });

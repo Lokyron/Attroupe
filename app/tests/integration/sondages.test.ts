@@ -305,4 +305,174 @@ describe('sondages de dates', () => {
     const autreId = autre.corps['id'] as string;
     expect((await alice.client.delete(`${base()}/${autreId}`)).statut).toBe(200);
   });
+
+  it('gère un sondage à choix libres (kind = choice) : création, votes, doublons de libellés, incohérences et refus de conversion', async () => {
+    // 1. Rejets 400 si options incohérentes avec kind ou invalides
+    const dateSurChoix = await alice.client.post(base(), {
+      title: 'On mange où ?',
+      kind: 'choice',
+      options: [{ starts_at: '2027-05-08T19:00:00Z' }],
+    });
+    expect(dateSurChoix.statut).toBe(400);
+    expect(dateSurChoix.corps['error']).toBe('requete.invalide');
+
+    const choixSurDate = await alice.client.post(base(), {
+      title: 'Date',
+      options: [{ label: 'Chez Marco' }],
+    });
+    expect(choixSurDate.statut).toBe(400);
+    expect(choixSurDate.corps['error']).toBe('requete.invalide');
+
+    const libelleVide = await alice.client.post(base(), {
+      title: 'On mange où ?',
+      kind: 'choice',
+      options: [{ label: '   ' }],
+    });
+    expect(libelleVide.statut).toBe(400);
+    expect(libelleVide.corps['error']).toBe('requete.invalide');
+
+    const hybride = await alice.client.post(base(), {
+      title: 'Hybride',
+      kind: 'choice',
+      options: [{ label: 'Chez Marco', starts_at: '2027-05-08T19:00:00Z' }],
+    });
+    expect(hybride.statut).toBe(400);
+    expect(hybride.corps['error']).toBe('requete.invalide');
+
+    // 2. Rejet 409 en cas de doublon (insensible à la casse et aux espaces) à la création
+    const doublonCreation = await alice.client.post(base(), {
+      title: 'On mange où ?',
+      kind: 'choice',
+      options: [{ label: 'Chez Marco' }, { label: '  chez marco  ' }],
+    });
+    expect(doublonCreation.statut).toBe(409);
+    expect(doublonCreation.corps).toEqual({ error: 'sondage.option_dupliquee' });
+
+    // 3. Création valide d'un sondage à choix libres
+    const creation = await alice.client.post(base(), {
+      title: 'On mange où ?',
+      description: 'Resto de vendredi',
+      kind: 'choice',
+      options: [{ label: '  Chez Marco  ' }, { label: 'Sushi Bar' }],
+    });
+    expect(creation.statut).toBe(201);
+    expect(creation.corps).toMatchObject({
+      title: 'On mange où ?',
+      kind: 'choice',
+      allow_member_options: true,
+      peut_gerer: true,
+      status: 'open',
+    });
+    const sondageId = creation.corps['id'] as string;
+    const optionsInitiales = creation.corps['options'] as Array<{
+      id: string;
+      label: string | null;
+      starts_at: string | null;
+      ends_at: string | null;
+      all_day: boolean;
+      position: number;
+    }>;
+    expect(optionsInitiales).toMatchObject([
+      { label: 'Chez Marco', starts_at: null, ends_at: null, all_day: false, position: 1 },
+      { label: 'Sushi Bar', starts_at: null, ends_at: null, all_day: false, position: 2 },
+    ]);
+
+    // 4. Lecture par un membre (peut_gerer = false) et par l'auteur/admin (peut_gerer = true)
+    const detailBob = await bob.client.get(`${base()}/${sondageId}`);
+    expect(detailBob.statut).toBe(200);
+    expect(detailBob.corps['peut_gerer']).toBe(false);
+    const listeBob = await bob.client.get(base());
+    expect(listeBob.statut).toBe(200);
+    expect(listeBob.corps['sondages']).toMatchObject([
+      { id: sondageId, kind: 'choice', allow_member_options: true, peut_gerer: false, options_count: 2 },
+    ]);
+
+    // 5. Ajout d'option libre par Bob, rejet des doublons et des créneaux sur ce sondage
+    expect((await bob.client.post(`${base()}/${sondageId}/options`, { label: 'CHEZ MARCO' })).corps).toEqual({
+      error: 'sondage.option_dupliquee',
+    });
+    expect((await bob.client.post(`${base()}/${sondageId}/options`, { starts_at: '2027-06-01T19:00:00Z' })).statut).toBe(400);
+
+    const ajout = await bob.client.post(`${base()}/${sondageId}/options`, { label: 'Ramen' });
+    expect(ajout.statut).toBe(201);
+    const options = ajout.corps['options'] as Array<{ id: string; label: string | null }>;
+    expect(options.map((o) => o.label)).toEqual(['Chez Marco', 'Sushi Bar', 'Ramen']);
+    const optRamen = options[2]?.id ?? '';
+
+    // 6. Votes et option gagnante
+    await alice.client.put(`${base()}/${sondageId}/options/${optRamen}/mon-vote`, { value: 'yes' });
+    const voteBob = await bob.client.put(`${base()}/${sondageId}/options/${optRamen}/mon-vote`, { value: 'yes' });
+    expect(voteBob.statut).toBe(200);
+    expect(voteBob.corps['option_gagnante_id']).toBe(optRamen);
+
+    // 7. Conversion en événement impossible -> 409 sondage.conversion_impossible
+    const convSansOption = await alice.client.post(`${base()}/${sondageId}/conversion`, {});
+    expect(convSansOption.statut).toBe(409);
+    expect(convSansOption.corps).toEqual({ error: 'sondage.conversion_impossible' });
+
+    const convAvecOption = await alice.client.post(`${base()}/${sondageId}/conversion`, { option_id: optRamen });
+    expect(convAvecOption.statut).toBe(409);
+    expect(convAvecOption.corps).toEqual({ error: 'sondage.conversion_impossible' });
+  });
+
+  it('contrôle allow_member_options à la création et via PATCH (membre bloqué 403, auteur et admin autorisés)', async () => {
+    // Bob (simple membre) crée un sondage fermé aux propositions des membres
+    const creation = await bob.client.post(base(), {
+      title: 'Soirée film',
+      kind: 'choice',
+      allow_member_options: false,
+      options: [{ label: 'Film 1' }, { label: 'Film 2' }],
+    });
+    expect(creation.statut).toBe(201);
+    expect(creation.corps).toMatchObject({
+      kind: 'choice',
+      allow_member_options: false,
+      peut_gerer: true,
+    });
+    const sondageId = creation.corps['id'] as string;
+    const opt1 = (creation.corps['options'] as Array<{ id: string }>)[0]?.id ?? '';
+
+    // Carole (ni auteure ni admin) ne peut pas ajouter d'option -> 403 droit.auteur_requis
+    const refusCarole = await carole.client.post(`${base()}/${sondageId}/options`, { label: 'Film 3' });
+    expect(refusCarole.statut).toBe(403);
+    expect(refusCarole.corps).toEqual({ error: 'droit.auteur_requis' });
+
+    // Elle peut toujours voter sur les options existantes
+    expect((await carole.client.put(`${base()}/${sondageId}/options/${opt1}/mon-vote`, { value: 'yes' })).statut).toBe(200);
+
+    // Bob (auteur, simple membre) et Alice (admin) peuvent ajouter des options même avec allow_member_options = false
+    const ajoutBob = await bob.client.post(`${base()}/${sondageId}/options`, { label: 'Film 3' });
+    expect(ajoutBob.statut).toBe(201);
+    const ajoutAlice = await alice.client.post(`${base()}/${sondageId}/options`, { label: 'Film 4' });
+    expect(ajoutAlice.statut).toBe(201);
+
+    // Carole ne peut pas basculer le réglage via PATCH -> 403
+    const patchCarole = await carole.client.patch(`${base()}/${sondageId}`, { allow_member_options: true });
+    expect(patchCarole.statut).toBe(403);
+    expect(patchCarole.corps).toEqual({ error: 'droit.auteur_requis' });
+
+    // Bob ouvre les propositions aux membres via PATCH -> Carole peut alors ajouter une option
+    const ouverture = await bob.client.patch(`${base()}/${sondageId}`, { allow_member_options: true });
+    expect(ouverture.statut).toBe(200);
+    expect(ouverture.corps['allow_member_options']).toBe(true);
+
+    const ajoutCarole = await carole.client.post(`${base()}/${sondageId}/options`, { label: 'Film 5' });
+    expect(ajoutCarole.statut).toBe(201);
+    expect((ajoutCarole.corps['options'] as Array<{ label: string | null }>).map((o) => o.label)).toEqual([
+      'Film 1',
+      'Film 2',
+      'Film 3',
+      'Film 4',
+      'Film 5',
+    ]);
+
+    // L'admin peut refermer le réglage -> Carole est de nouveau bloquée en 403
+    const fermetureAdmin = await alice.client.patch(`${base()}/${sondageId}`, { allow_member_options: false });
+    expect(fermetureAdmin.statut).toBe(200);
+    expect(fermetureAdmin.corps['allow_member_options']).toBe(false);
+
+    const refusApresFermeture = await carole.client.post(`${base()}/${sondageId}/options`, { label: 'Film 6' });
+    expect(refusApresFermeture.statut).toBe(403);
+    expect(refusApresFermeture.corps).toEqual({ error: 'droit.auteur_requis' });
+  });
 });

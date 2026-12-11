@@ -78,10 +78,14 @@ export interface ConfigMoteur {
 
 export interface Moteur {
   readonly tous: <T>(table: string, filtres?: readonly Condition[], options?: OptionsLecture) => T[];
+  readonly tousSupprimes: <T>(table: string, filtres?: readonly Condition[], options?: OptionsLecture) => T[];
   readonly un: <T>(table: string, id: string) => T | undefined;
+  readonly unSupprime: <T>(table: string, id: string) => T | undefined;
   readonly inserer: (table: string, valeurs: Valeurs) => string | undefined;
   readonly modifierPar: (table: string, cle: Valeurs, valeurs: Valeurs, conditions?: readonly Condition[]) => boolean;
   readonly supprimerDoux: (table: string, id: string) => boolean;
+  readonly restaurer: (table: string, id: string) => boolean;
+  readonly supprimerDefinitivement: (table: string, id: string) => boolean;
   readonly supprimer: (table: string, cle: Valeurs) => boolean;
   readonly upsert: (table: string, valeurs: Valeurs) => boolean;
   readonly transaction: <T>(fn: () => T & SansPromesse<T>) => T;
@@ -212,13 +216,17 @@ export function creerMoteur(config: ConfigMoteur): Moteur {
   const reserve = (d: DescriptionTable): { texte: string; valeurs: ValeurSql[] } =>
     d.reserveAuMembre === null ? { texte: '', valeurs: [] } : { texte: ` AND ${d.reserveAuMembre} = ?`, valeurs: [membreId] };
 
-  const tous = <T>(table: string, filtres: readonly Condition[] = [], options: OptionsLecture = {}): T[] => {
-    const d = description(table);
+  const lirePlusieurs = <T>(
+    table: string,
+    clauseSuppression: string,
+    filtres: readonly Condition[] = [],
+    options: OptionsLecture = {},
+  ): T[] => {
     if (!Array.isArray(filtres)) throw new ErreurScope('Filtre refusé : une liste de conditions { colonne, operateur, valeur } est attendue.');
     const conditions = filtres.map((c) => compiler(table, c));
     // Texte plat (la garde du SQL brut refuse les sous-requêtes) : le filtre de portée vient en premier et les
     // conditions sont des conjoints ajoutés par ET, jamais par OU (les opérateurs viennent d'un ensemble fermé).
-    let texte = `SELECT * FROM ${table} WHERE ${colonnePortee} = ?${d.supprimable ? ' AND deleted_at IS NULL' : ''}`;
+    let texte = `SELECT * FROM ${table} WHERE ${colonnePortee} = ?${clauseSuppression}`;
     for (const c of conditions) texte += ` AND ${c.texte}`;
     if (options.ordre !== undefined) {
       if (!Array.isArray(options.ordre) || options.ordre.length === 0) throw new ErreurScope('Ordre refusé : liste non vide attendue.');
@@ -241,10 +249,30 @@ export function creerMoteur(config: ConfigMoteur): Moteur {
     return preparer(base, texte).all(...params) as T[];
   };
 
+  const tous = <T>(table: string, filtres: readonly Condition[] = [], options: OptionsLecture = {}): T[] => {
+    const d = description(table);
+    return lirePlusieurs(table, d.supprimable ? ' AND deleted_at IS NULL' : '', filtres, options);
+  };
+
+  const tousSupprimes = <T>(table: string, filtres: readonly Condition[] = [], options: OptionsLecture = {}): T[] => {
+    const d = description(table);
+    if (!d.supprimable) throw new ErreurScope(`« ${table} » n'a pas de suppression douce.`);
+    return lirePlusieurs(table, ' AND deleted_at IS NOT NULL', filtres, options);
+  };
+
   const un = <T>(table: string, id: string): T | undefined => {
     const d = description(table);
     if (!d.avecId) throw new ErreurScope(`« ${table} » n'a pas de colonne id : lisez-la avec tous() et la clé.`);
     const texte = `SELECT * FROM ${table} WHERE id = ? AND ${colonnePortee} = ?${d.supprimable ? ' AND deleted_at IS NULL' : ''}`;
+    return preparer(base, texte).get(verifierValeur(id, 'id'), valeurPortee) as T | undefined;
+  };
+
+  const unSupprime = <T>(table: string, id: string): T | undefined => {
+    const d = description(table);
+    if (!d.avecId || !d.supprimable) {
+      throw new ErreurScope(`« ${table} » ne se lit pas dans la corbeille par identifiant.`);
+    }
+    const texte = `SELECT * FROM ${table} WHERE id = ? AND ${colonnePortee} = ? AND deleted_at IS NOT NULL`;
     return preparer(base, texte).get(verifierValeur(id, 'id'), valeurPortee) as T | undefined;
   };
 
@@ -299,6 +327,21 @@ export function creerMoteur(config: ConfigMoteur): Moteur {
     return preparer(base, texte).run(...params, verifierValeur(id, 'id'), valeurPortee).changes > 0;
   };
 
+  const restaurer = (table: string, id: string): boolean => {
+    const d = description(table);
+    if (!d.avecId || !d.supprimable) throw new ErreurScope(`« ${table} » ne se restaure pas.`);
+    const texte = `UPDATE ${table} SET deleted_at = NULL${d.majLe ? ', updated_at = ?' : ''} WHERE id = ? AND ${colonnePortee} = ? AND deleted_at IS NOT NULL`;
+    const params: ValeurSql[] = d.majLe ? [instantUtc(), verifierValeur(id, 'id'), valeurPortee] : [verifierValeur(id, 'id'), valeurPortee];
+    return preparer(base, texte).run(...params).changes > 0;
+  };
+
+  const supprimerDefinitivement = (table: string, id: string): boolean => {
+    const d = description(table);
+    if (!d.avecId || !d.supprimable) throw new ErreurScope(`« ${table} » ne se supprime pas définitivement.`);
+    const texte = `DELETE FROM ${table} WHERE id = ? AND ${colonnePortee} = ? AND deleted_at IS NOT NULL`;
+    return preparer(base, texte).run(verifierValeur(id, 'id'), valeurPortee).changes > 0;
+  };
+
   const supprimer = (table: string, cle: Valeurs): boolean => {
     const d = description(table);
     if (!d.suppressionReelle) throw new ErreurScope(`« ${table} » ne se supprime pas réellement (modèle §4.4).`);
@@ -333,5 +376,18 @@ export function creerMoteur(config: ConfigMoteur): Moteur {
 
   const transaction = <T>(fn: () => T & SansPromesse<T>): T => executerEnTransaction(base, fn);
 
-  return { tous, un, inserer, modifierPar, supprimerDoux, supprimer, upsert, transaction };
+  return {
+    tous,
+    tousSupprimes,
+    un,
+    unSupprime,
+    inserer,
+    modifierPar,
+    supprimerDoux,
+    restaurer,
+    supprimerDefinitivement,
+    supprimer,
+    upsert,
+    transaction,
+  };
 }

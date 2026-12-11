@@ -56,7 +56,9 @@ export type Ressource =
   | 'album'
   | 'photo'
   | 'utilisateur'
-  | 'groupe';
+  | 'groupe'
+  | 'tacheSupprimee'
+  | 'groupeSupprime';
 
 export interface EntreeRoute {
   readonly methode: Methode;
@@ -110,6 +112,8 @@ export const INTROUVABLE: Readonly<Record<Ressource, string>> = {
   photo: 'photo.introuvable',
   utilisateur: 'avatar.introuvable',
   groupe: 'groupe.introuvable',
+  tacheSupprimee: 'tache.introuvable',
+  groupeSupprime: 'groupe.introuvable',
 };
 
 export const PREFIXE_GROUPE = '/api/groupes/:groupId';
@@ -167,6 +171,10 @@ export const REGISTRE: readonly EntreeRoute[] = [
   { methode: 'PUT', chemin: '/api/moi/preferences-notifications', exige: 'session', corps: { group_id: '*', email_mode: 'daily' } },
   // « Reprendre le réglage global » : supprime la ligne du groupe. L'identifiant du groupe est dans l'URL, donc forgeable.
   { methode: 'DELETE', chemin: '/api/moi/preferences-notifications/:groupeId', exige: 'session', ressources: { groupeId: 'groupe' } },
+  // Corbeille des groupes supprimés (paramètre `:groupeId` forgeable ; seul un administrateur actif du groupe le voit/restaure/purge).
+  { methode: 'GET', chemin: '/api/moi/corbeille/groupes', exige: 'session' },
+  { methode: 'POST', chemin: '/api/moi/corbeille/groupes/:groupeId/restaurer', exige: 'session', ressources: { groupeId: 'groupeSupprime' } },
+  { methode: 'DELETE', chemin: '/api/moi/corbeille/groupes/:groupeId', exige: 'session', ressources: { groupeId: 'groupeSupprime' } },
   // Photo de profil et Web Push (lot 12).
   { methode: 'GET', chemin: '/api/moi/avatar', exige: 'session' },
   {
@@ -233,6 +241,7 @@ export const REGISTRE: readonly EntreeRoute[] = [
   { methode: 'GET', chemin: '/api/groupes/:groupId/evenements/:evenementId', exige: 'appartenance', ressources: { evenementId: 'evenement' } },
   { methode: 'PATCH', chemin: '/api/groupes/:groupId/evenements/:evenementId', exige: 'organisateur', ressources: { evenementId: 'evenement' }, corps: { title: 'Pirate', host_membership_id: 'a-remplacer' }, ressourcesCorps: { host_membership_id: 'membre' } },
   { methode: 'DELETE', chemin: '/api/groupes/:groupId/evenements/:evenementId', exige: 'organisateur', ressources: { evenementId: 'evenement' } },
+  { methode: 'POST', chemin: '/api/groupes/:groupId/evenements/:evenementId/corbeille', exige: 'organisateur', ressources: { evenementId: 'evenement' } },
   { methode: 'PUT', chemin: '/api/groupes/:groupId/evenements/:evenementId/ma-presence', exige: 'appartenance', ressources: { evenementId: 'evenement' }, corps: { status: 'yes', guests_count: 1 } },
   { methode: 'GET', chemin: '/api/groupes/:groupId/evenements/:evenementId/presences', exige: 'appartenance', ressources: { evenementId: 'evenement' } },
   // Deux identifiants lus : l'événement ET le membre. Promouvoir un membre de B sur un événement de A (ou l'inverse) est un 404 du membre.
@@ -364,6 +373,19 @@ export const REGISTRE: readonly EntreeRoute[] = [
     },
   },
   { methode: 'DELETE', chemin: '/api/groupes/:groupId/albums/:albumId/photos/:assetId', exige: 'appartenance', ressources: { albumId: 'album', assetId: 'photo' } },
+
+  // --- Corbeille et journal d'activité du groupe ----------------------------------------------------------
+  { methode: 'GET', chemin: '/api/groupes/:groupId/corbeille', exige: 'appartenance' },
+  {
+    methode: 'POST',
+    chemin: '/api/groupes/:groupId/corbeille/restaurer',
+    exige: 'appartenance',
+    corps: { type: 'tache', id: 'a-remplacer' },
+    ressourcesCorps: { id: 'tacheSupprimee' },
+  },
+  { methode: 'DELETE', chemin: '/api/groupes/:groupId/corbeille/:elementId', exige: 'admin', ressources: { elementId: 'tacheSupprimee' }, requete: { type: 'tache' } },
+  { methode: 'DELETE', chemin: '/api/groupes/:groupId/corbeille', exige: 'admin' },
+  { methode: 'GET', chemin: '/api/groupes/:groupId/journal', exige: 'admin' },
 
   // --- Le flux de calendrier (lot 5) : hors /api, sans cookie, le jeton est le seul secret ----------------------------------------------
   { methode: 'GET', chemin: '/ical/:jeton.ics', exige: 'jetonFlux', ressources: { jeton: 'jetonFlux' } },

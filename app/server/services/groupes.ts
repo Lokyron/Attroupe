@@ -17,9 +17,10 @@ import {
   revoquerInvitation as revoquerInvitationEnBase,
   revoquerQrInvitation,
 } from '../db/queries/invitations.js';
-import { changerRole as changerRoleEnBase, quitter as quitterEnBase, retirerMembre as retirerMembreEnBase } from '../db/queries/membres.js';
+import { changerRole as changerRoleEnBase, listerMembres, quitter as quitterEnBase, retirerMembre as retirerMembreEnBase } from '../db/queries/membres.js';
 import { lireProfil } from '../db/queries/comptes.js';
 import { lireConfigImmich } from '../db/queries/immich.js';
+import { enregistrerActionGroupe } from '../db/queries/journal.js';
 import type { GroupScope } from '../db/scope.js';
 import { chiffrerCleImmich, dechiffrerCleImmich } from '../domain/immich.js';
 import { plus, versInstant } from '../domain/instant.js';
@@ -60,7 +61,23 @@ export function modifierGroupe(
   scope: GroupScope,
   champs: { name?: string | undefined; default_currency_code?: string | undefined; time_zone?: string | undefined },
 ): DetailGroupe {
-  const resultat = modifierGroupeEnBase(scope, champs, versInstant(contexte.horloge()));
+  const maintenant = versInstant(contexte.horloge());
+  const aDesChamps =
+    champs.name !== undefined || champs.default_currency_code !== undefined || champs.time_zone !== undefined;
+  const resultat = scope.transaction(() => {
+    const res = modifierGroupeEnBase(scope, champs, maintenant);
+    if (res === 'modifie' && aDesChamps) {
+      const groupe = lireGroupe(scope);
+      enregistrerActionGroupe(scope, {
+        action: 'group.updated',
+        resourceType: 'group',
+        resourceId: scope.groupId,
+        summary: groupe !== undefined ? `Paramètres du groupe « ${groupe.name} » modifiés` : 'Paramètres du groupe modifiés',
+        createdAt: maintenant,
+      });
+    }
+    return res;
+  });
   if (resultat === 'devise_inconnue') throw new ErreurHttp(400, 'groupe.devise_inconnue');
   if (resultat === 'introuvable') throw new ErreurHttp(404, 'groupe.introuvable');
   return detailGroupe(scope);
@@ -74,7 +91,19 @@ export function supprimerGroupeService(contexte: Contexte, scope: GroupScope): v
   // modifiée) : le 404 ci-dessous est une garde défensive, pas un cas attendu. Dans ce cas seulement, les membres auraient reçu
   // un événement sans effet, qui ne leur ferait recharger que ce 404.
   contexte.diffuseur.diffuser(scope, { type: 'groupe.supprime', ressource: 'groupe', id: scope.groupId, parent_id: null });
-  const ok = supprimerGroupeEnBase(scope, versInstant(contexte.horloge()));
+  const maintenant = versInstant(contexte.horloge());
+  const ok = scope.transaction(() => {
+    const nom = lireGroupe(scope)?.name;
+    if (!supprimerGroupeEnBase(scope, maintenant)) return false;
+    enregistrerActionGroupe(scope, {
+      action: 'group.deleted',
+      resourceType: 'group',
+      resourceId: scope.groupId,
+      summary: nom !== undefined ? `Groupe « ${nom} » déplacé dans la corbeille` : 'Groupe déplacé dans la corbeille',
+      createdAt: maintenant,
+    });
+    return true;
+  });
   if (!ok) throw new ErreurHttp(404, 'groupe.introuvable');
 }
 
@@ -90,14 +119,42 @@ export function creerNouveauGroupe(
 }
 
 export function changerRole(contexte: Contexte, scope: GroupScope, membreId: string, role: 'admin' | 'member'): void {
-  const resultat = changerRoleEnBase(scope, membreId, role, versInstant(contexte.horloge()));
+  const maintenant = versInstant(contexte.horloge());
+  const resultat = scope.transaction(() => {
+    const cibleAvant = listerMembres(scope).find((m) => m.id === membreId);
+    const res = changerRoleEnBase(scope, membreId, role, maintenant);
+    if (res === 'modifie' && cibleAvant !== undefined && cibleAvant.role !== role) {
+      enregistrerActionGroupe(scope, {
+        action: 'member.role_changed',
+        resourceType: 'membership',
+        resourceId: membreId,
+        summary: `Rôle de ${cibleAvant.display_name} changé en ${role === 'admin' ? 'administrateur' : 'membre'}`,
+        createdAt: maintenant,
+      });
+    }
+    return res;
+  });
   if (resultat === 'introuvable') throw new ErreurHttp(404, 'membre.introuvable');
   if (resultat === 'inactif') throw new ErreurHttp(409, 'membre.inactif');
   if (resultat === 'dernier_admin') throw new ErreurHttp(409, 'groupe.dernier_admin');
 }
 
 export function retirerMembre(contexte: Contexte, scope: GroupScope, membreId: string): void {
-  const resultat = retirerMembreEnBase(scope, membreId, versInstant(contexte.horloge()));
+  const maintenant = versInstant(contexte.horloge());
+  const resultat = scope.transaction(() => {
+    const res = retirerMembreEnBase(scope, membreId, maintenant);
+    if (res === 'termine') {
+      const nom = listerMembres(scope).find((m) => m.id === membreId)?.display_name;
+      enregistrerActionGroupe(scope, {
+        action: 'member.removed',
+        resourceType: 'membership',
+        resourceId: membreId,
+        summary: nom !== undefined ? `${nom} a été retiré(e) du groupe` : 'Un membre a été retiré du groupe',
+        createdAt: maintenant,
+      });
+    }
+    return res;
+  });
   if (resultat === 'introuvable') throw new ErreurHttp(404, 'membre.introuvable');
   if (resultat === 'soi_meme') throw new ErreurHttp(409, 'membre.retrait_de_soi');
   if (resultat === 'inactif') throw new ErreurHttp(409, 'membre.inactif');
@@ -107,7 +164,21 @@ export function retirerMembre(contexte: Contexte, scope: GroupScope, membreId: s
 }
 
 export function quitter(contexte: Contexte, scope: GroupScope): void {
-  const resultat = quitterEnBase(scope, versInstant(contexte.horloge()));
+  const maintenant = versInstant(contexte.horloge());
+  const resultat = scope.transaction(() => {
+    const res = quitterEnBase(scope, maintenant);
+    if (res === 'termine') {
+      const nom = listerMembres(scope).find((m) => m.id === scope.membershipId)?.display_name;
+      enregistrerActionGroupe(scope, {
+        action: 'member.left',
+        resourceType: 'membership',
+        resourceId: scope.membershipId,
+        summary: nom !== undefined ? `${nom} a quitté le groupe` : 'Un membre a quitté le groupe',
+        createdAt: maintenant,
+      });
+    }
+    return res;
+  });
   if (resultat === 'dernier_admin') throw new ErreurHttp(409, 'groupe.dernier_admin');
   contexte.diffuseur.fermerMembre(scope, scope.membershipId);
 }
@@ -123,28 +194,55 @@ export type CorpsInvitation =
  */
 export function inviter(contexte: Contexte, auth: Authentification, scope: GroupScope, corps: CorpsInvitation): void {
   const maintenant = contexte.horloge();
+  const maintenantIso = versInstant(maintenant);
   const expireLe = versInstant(plus(maintenant, DUREE_INVITATION_MS));
   if ('email' in corps || 'emails' in corps) {
     const groupe = detailGroupe(scope);
     const invitant = lireProfil(auth.portee).display_name;
     // Une transaction par adresse (dans inviterParEmail) : une adresse déjà invitée n'annule pas les autres.
     for (const email of 'emails' in corps ? corps.emails : [corps.email]) {
-      inviterParEmail(
-        scope,
-        {
-          email,
-          role: corps.role,
-          message: corps.message,
-          expireLe,
-          fabriquerEmail: (invitationId) =>
-            emailInvitation({ to: email, invitant, groupe: groupe.name, groupeId: scope.groupId, message: corps.message }, invitationId),
-        },
-        versInstant(maintenant),
-      );
+      scope.transaction(() => {
+        const res = inviterParEmail(
+          scope,
+          {
+            email,
+            role: corps.role,
+            message: corps.message,
+            expireLe,
+            fabriquerEmail: (invitationId) =>
+              emailInvitation({ to: email, invitant, groupe: groupe.name, groupeId: scope.groupId, message: corps.message }, invitationId),
+          },
+          maintenantIso,
+        );
+        if (res === 'emise') {
+          enregistrerActionGroupe(scope, {
+            action: 'member.invited',
+            resourceType: 'invitation',
+            resourceId: null,
+            summary: 'Invitation par e-mail envoyée',
+            createdAt: maintenantIso,
+          });
+        }
+      });
     }
     return;
   }
-  inviterParNomUtilisateur(scope, { username: corps.username, role: corps.role, message: corps.message, expireLe }, versInstant(maintenant));
+  scope.transaction(() => {
+    const res = inviterParNomUtilisateur(
+      scope,
+      { username: corps.username, role: corps.role, message: corps.message, expireLe },
+      maintenantIso,
+    );
+    if (res === 'emise') {
+      enregistrerActionGroupe(scope, {
+        action: 'member.invited',
+        resourceType: 'invitation',
+        resourceId: null,
+        summary: 'Invitation envoyée à un membre',
+        createdAt: maintenantIso,
+      });
+    }
+  });
 }
 
 export function revoquerInvitation(contexte: Contexte, scope: GroupScope, invitationId: string): void {

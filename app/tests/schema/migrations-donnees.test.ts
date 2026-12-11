@@ -196,4 +196,91 @@ describe('migrations qui réécrivent des données', () => {
       fermer(apres);
     }
   });
+
+  it('0015 : les sondages de dates, leurs options et leurs votes existants sont conservés ; les choix libres deviennent admis', () => {
+    copier((n) => n <= 14);
+    const avant = ouvrirEtMigrer(chemin, { dossierMigrations: migrations });
+    const sqlAvant = brut(avant);
+    sqlAvant.prepare("INSERT INTO users (id, email, username, display_name, created_at, updated_at) VALUES ('u1', 'u1@exemple.test', 'user1', 'Un', ?, ?)").run(T, T);
+    sqlAvant.prepare("INSERT INTO groups (id, name, slug, created_by_user_id, created_at, updated_at) VALUES ('g1', 'Groupe', 'groupe-1', 'u1', ?, ?)").run(T, T);
+    sqlAvant
+      .prepare("INSERT INTO memberships (id, group_id, user_id, role, status, joined_at, created_at, updated_at) VALUES ('m1', 'g1', 'u1', 'admin', 'active', ?, ?, ?)")
+      .run(T, T, T);
+    sqlAvant
+      .prepare("INSERT INTO date_polls (id, group_id, title, created_by_membership_id, created_at, updated_at) VALUES ('p1', 'g1', 'Soirée', 'm1', ?, ?)")
+      .run(T, T);
+    sqlAvant
+      .prepare("INSERT INTO date_poll_options (id, date_poll_id, group_id, all_day, starts_at, ends_at, position, created_at) VALUES ('o1', 'p1', 'g1', 0, '2026-12-01T20:00:00Z', '2026-12-01T23:00:00Z', 1, ?)")
+      .run(T);
+    sqlAvant
+      .prepare("INSERT INTO date_poll_votes (date_poll_option_id, group_id, membership_id, value, created_at, updated_at) VALUES ('o1', 'g1', 'm1', 'yes', ?, ?)")
+      .run(T, T);
+    fermer(avant);
+
+    copier(() => true);
+    const apres = ouvrirEtMigrer(chemin, { dossierMigrations: migrations });
+    const sqlApres = brut(apres);
+    try {
+      expect(sqlApres.prepare("SELECT id, kind, allow_member_options FROM date_polls WHERE id = 'p1'").get()).toEqual({
+        id: 'p1',
+        kind: 'date',
+        allow_member_options: 1,
+      });
+      expect(
+        sqlApres
+          .prepare("SELECT id, date_poll_id, group_id, all_day, starts_at, ends_at, label, position FROM date_poll_options WHERE id = 'o1'")
+          .get(),
+      ).toEqual({
+        id: 'o1',
+        date_poll_id: 'p1',
+        group_id: 'g1',
+        all_day: 0,
+        starts_at: '2026-12-01T20:00:00Z',
+        ends_at: '2026-12-01T23:00:00Z',
+        label: null,
+        position: 1,
+      });
+      expect(
+        sqlApres.prepare("SELECT date_poll_option_id, group_id, membership_id, value FROM date_poll_votes WHERE date_poll_option_id = 'o1'").get(),
+      ).toEqual({
+        date_poll_option_id: 'o1',
+        group_id: 'g1',
+        membership_id: 'm1',
+        value: 'yes',
+      });
+
+      // Un sondage à choix libres et ses options textuelles sont désormais admis, et les combinaisons hybrides refusées.
+      sqlApres
+        .prepare("INSERT INTO date_polls (id, group_id, title, kind, allow_member_options, created_by_membership_id, created_at, updated_at) VALUES ('p2', 'g1', 'On mange où ?', 'choice', 0, 'm1', ?, ?)")
+        .run(T, T);
+      sqlApres
+        .prepare("INSERT INTO date_poll_options (id, date_poll_id, group_id, all_day, starts_at, ends_at, label, position, created_at) VALUES ('o2', 'p2', 'g1', 0, NULL, NULL, 'Chez Marco', 1, ?)")
+        .run(T);
+      expect(() =>
+        sqlApres
+          .prepare("INSERT INTO date_poll_options (id, date_poll_id, group_id, all_day, starts_at, ends_at, label, position, created_at) VALUES ('o3', 'p2', 'g1', 0, '2026-12-01T20:00:00Z', NULL, 'Les deux', 2, ?)")
+          .run(T),
+      ).toThrow(/CHECK/);
+      expect(() =>
+        sqlApres
+          .prepare("INSERT INTO date_poll_options (id, date_poll_id, group_id, all_day, starts_at, ends_at, label, position, created_at) VALUES ('o4', 'p2', 'g1', 0, NULL, NULL, '   ', 2, ?)")
+          .run(T),
+      ).toThrow(/CHECK/);
+      expect(() =>
+        sqlApres
+          .prepare("INSERT INTO date_poll_options (id, date_poll_id, group_id, all_day, starts_at, ends_at, label, position, created_at) VALUES ('o5', 'p2', 'g1', 1, NULL, NULL, 'Pizza', 2, ?)")
+          .run(T),
+      ).toThrow(/CHECK/);
+      expect(() =>
+        sqlApres
+          .prepare("INSERT INTO date_poll_options (id, date_poll_id, group_id, all_day, starts_at, ends_at, label, position, created_at) VALUES ('o6', 'p2', 'g1', 0, NULL, NULL, 'Chez Marco', 2, ?)")
+          .run(T),
+      ).toThrow(/UNIQUE/);
+      expect(sqlApres.prepare("SELECT count(*) FROM sqlite_master WHERE type = 'index' AND name = 'idx_poll_options'").pluck().get()).toBe(1);
+      expect(sqlApres.pragma('foreign_key_check')).toEqual([]);
+      expect(sqlApres.pragma('integrity_check', { simple: true })).toBe('ok');
+    } finally {
+      fermer(apres);
+    }
+  });
 });

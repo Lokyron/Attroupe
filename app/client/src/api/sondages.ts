@@ -1,8 +1,9 @@
 import { appeler, booleen, champ, liste, nombre, texte, texteOuNul } from './client';
 import type { DetailEvenement } from './evenements';
 
-// Les formes de l'API des sondages de dates (lot 7), relues champ par champ à l'arrivée.
+// Les formes de l'API des sondages (dates ou choix libres, lot 7 étendu), relues champ par champ à l'arrivée.
 
+export type TypeSondage = 'date' | 'choice';
 export type ValeurVote = 'yes' | 'maybe' | 'no';
 export type StatutSondage = 'open' | 'closed' | 'converted' | 'cancelled';
 
@@ -28,8 +29,9 @@ export interface OptionSondage {
   id: string;
   date_poll_id: string;
   all_day: boolean;
-  starts_at: string;
+  starts_at: string | null;
   ends_at: string | null;
+  label: string | null;
   position: number;
   created_at: string;
   votes: VoteSondage[];
@@ -41,6 +43,9 @@ export interface ResumeSondage {
   id: string;
   title: string;
   description: string | null;
+  kind: TypeSondage;
+  allow_member_options: boolean;
+  peut_gerer: boolean;
   status: StatutSondage;
   closes_at: string | null;
   resulting_event_id: string | null;
@@ -55,6 +60,9 @@ export interface DetailSondage {
   id: string;
   title: string;
   description: string | null;
+  kind: TypeSondage;
+  allow_member_options: boolean;
+  peut_gerer: boolean;
   status: StatutSondage;
   closes_at: string | null;
   resulting_event_id: string | null;
@@ -66,10 +74,13 @@ export interface DetailSondage {
   option_gagnante_id: string | null;
 }
 
-export interface NouvelleOptionSondage {
-  all_day: boolean;
-  starts_at: string;
-  ends_at: string | null;
+export type NouvelleOptionSondage =
+  | { all_day: boolean; starts_at: string; ends_at: string | null }
+  | { label: string };
+
+function typeSondage(k: unknown): TypeSondage {
+  if (k !== 'date' && k !== 'choice') throw new Error('Type de sondage inconnu.');
+  return k;
 }
 
 function valeurVote(v: unknown): ValeurVote {
@@ -96,8 +107,9 @@ function option(o: unknown): OptionSondage {
     id: texte(champ(o, 'id')),
     date_poll_id: texte(champ(o, 'date_poll_id')),
     all_day: booleen(champ(o, 'all_day')),
-    starts_at: texte(champ(o, 'starts_at')),
+    starts_at: texteOuNul(champ(o, 'starts_at')),
     ends_at: texteOuNul(champ(o, 'ends_at')),
+    label: texteOuNul(champ(o, 'label')),
     position: nombre(champ(o, 'position')),
     created_at: texte(champ(o, 'created_at')),
     votes: liste(champ(o, 'votes')).map((v) => ({
@@ -115,11 +127,14 @@ function option(o: unknown): OptionSondage {
   };
 }
 
-function resume(s: unknown): ResumeSondage {
+function enteteSondage(s: unknown) {
   return {
     id: texte(champ(s, 'id')),
     title: texte(champ(s, 'title')),
     description: texteOuNul(champ(s, 'description')),
+    kind: typeSondage(champ(s, 'kind')),
+    allow_member_options: booleen(champ(s, 'allow_member_options')),
+    peut_gerer: booleen(champ(s, 'peut_gerer')),
     status: statutSondage(champ(s, 'status')),
     closes_at: texteOuNul(champ(s, 'closes_at')),
     resulting_event_id: texteOuNul(champ(s, 'resulting_event_id')),
@@ -127,22 +142,19 @@ function resume(s: unknown): ResumeSondage {
     created_at: texte(champ(s, 'created_at')),
     updated_at: texte(champ(s, 'updated_at')),
     auteur: auteur(champ(s, 'auteur')),
+  };
+}
+
+function resume(s: unknown): ResumeSondage {
+  return {
+    ...enteteSondage(s),
     options_count: nombre(champ(s, 'options_count')),
   };
 }
 
 function detail(s: unknown): DetailSondage {
   return {
-    id: texte(champ(s, 'id')),
-    title: texte(champ(s, 'title')),
-    description: texteOuNul(champ(s, 'description')),
-    status: statutSondage(champ(s, 'status')),
-    closes_at: texteOuNul(champ(s, 'closes_at')),
-    resulting_event_id: texteOuNul(champ(s, 'resulting_event_id')),
-    created_by_membership_id: texte(champ(s, 'created_by_membership_id')),
-    created_at: texte(champ(s, 'created_at')),
-    updated_at: texte(champ(s, 'updated_at')),
-    auteur: auteur(champ(s, 'auteur')),
+    ...enteteSondage(s),
     options: liste(champ(s, 'options')).map(option),
     option_gagnante_id: texteOuNul(champ(s, 'option_gagnante_id')),
   };
@@ -167,6 +179,8 @@ export async function creerSondage(
     title: string;
     description: string | null;
     closes_at: string | null;
+    kind?: TypeSondage | undefined;
+    allow_member_options?: boolean | undefined;
     options: NouvelleOptionSondage[];
   },
 ): Promise<DetailSondage> {
@@ -176,7 +190,13 @@ export async function creerSondage(
 export async function modifierSondage(
   groupId: string,
   sondageId: string,
-  champs: Partial<{ title: string; description: string | null; closes_at: string | null; status: 'open' | 'closed' }>,
+  champs: Partial<{
+    title: string;
+    description: string | null;
+    closes_at: string | null;
+    status: 'open' | 'closed';
+    allow_member_options: boolean;
+  }>,
 ): Promise<DetailSondage> {
   return detail(await appeler('PATCH', unSondage(groupId, sondageId), champs));
 }

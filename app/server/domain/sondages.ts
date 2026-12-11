@@ -68,15 +68,43 @@ export function optionGagnante<T extends OptionClassable>(options: readonly T[])
   return classerOptions(options)[0] ?? null;
 }
 
+export type TypeSondage = 'date' | 'choice';
+
 export interface CreneauOption {
   readonly all_day: boolean;
   readonly starts_at: string;
   readonly ends_at?: string | null | undefined;
 }
 
-/** Clé canonique du triplet `(all_day, starts_at, ends_at ?? null)` d'une option. */
+export interface ChoixOption {
+  readonly label: string;
+}
+
+export type OptionComparaison =
+  | CreneauOption
+  | {
+      readonly all_day?: boolean | undefined;
+      readonly starts_at?: string | null | undefined;
+      readonly ends_at?: string | null | undefined;
+      readonly label?: string | null | undefined;
+    };
+
+/** Forme normalisée d'un libellé de choix libre pour la détection des doublons (insensible à la casse et aux espaces de bord). */
+export function normaliserLibelleOption(label: string): string {
+  return label.trim().toLowerCase();
+}
+
+/** Clé canonique du triplet `(all_day, starts_at, ends_at ?? null)` d'une option de dates. */
 export function cleCreneauOption(option: CreneauOption): string {
   return `${option.all_day ? '1' : '0'}|${option.starts_at}|${option.ends_at ?? ''}`;
+}
+
+/** Clé canonique d'une option de sondage, qu'elle soit un créneau (`date`) ou un choix libre (`choice`). */
+export function cleOption(option: OptionComparaison): string {
+  if ('label' in option && option.label !== undefined && option.label !== null) {
+    return `choix|${normaliserLibelleOption(option.label)}`;
+  }
+  return `date|${option.all_day ? '1' : '0'}|${option.starts_at ?? ''}|${option.ends_at ?? ''}`;
 }
 
 /** Deux options portent-elles le même créneau ? */
@@ -84,11 +112,16 @@ export function memeCreneauOption(a: CreneauOption, b: CreneauOption): boolean {
   return a.all_day === b.all_day && a.starts_at === b.starts_at && (a.ends_at ?? null) === (b.ends_at ?? null);
 }
 
-/** `true` si au moins deux options de la liste ont le même triplet `(all_day, starts_at, ends_at ?? null)`. */
-export function optionsOntDoublon(options: readonly CreneauOption[]): boolean {
+/** Deux options portent-elles le même créneau ou le même libellé libre ? */
+export function memeOption(a: OptionComparaison, b: OptionComparaison): boolean {
+  return cleOption(a) === cleOption(b);
+}
+
+/** `true` si au moins deux options de la liste ont le même créneau ou le même libellé normalisé. */
+export function optionsOntDoublon(options: readonly OptionComparaison[]): boolean {
   const vus = new Set<string>();
   for (const option of options) {
-    const cle = cleCreneauOption(option);
+    const cle = cleOption(option);
     if (vus.has(cle)) return true;
     vus.add(cle);
   }

@@ -34,6 +34,11 @@ import { empreinteJeton, nouveauJetonFlux, urlFlux, urlWebcal } from '../../doma
 import { decoderBase64Url, validerEndpointPush } from '../../domain/push.js';
 import { changerMotDePasse, renvoyerVerification } from '../../services/authentification.js';
 import {
+  listerGroupesSupprimesService,
+  purgerGroupeDefinitivementService,
+  restaurerGroupeService,
+} from '../../services/corbeille.js';
+import {
   definirMaPreferenceNotification,
   reprendreMonReglageGlobal,
   marquerLues,
@@ -391,6 +396,21 @@ export function routesMoi(contexte: Contexte): Router {
   routeur.delete('/preferences-notifications/:groupeId', (req, res) => {
     const { portee } = exigerSession(req);
     res.json({ preferences: reprendreMonReglageGlobal(portee, parametre(req, 'groupeId')) });
+  });
+
+  // Corbeille des groupes supprimés dont le compte est administrateur actif (paramètre `:groupeId`, aligné sur `registre.ts`).
+  routeur.get('/corbeille/groupes', (req, res) => {
+    res.json({ groupes: listerGroupesSupprimesService(contexte, exigerSession(req).portee) });
+  });
+
+  routeur.post('/corbeille/groupes/:groupeId/restaurer', (req, res) => {
+    restaurerGroupeService(contexte, exigerSession(req).portee, parametre(req, 'groupeId'));
+    res.json({ ok: true });
+  });
+
+  routeur.delete('/corbeille/groupes/:groupeId', (req, res) => {
+    purgerGroupeDefinitivementService(exigerSession(req).portee, parametre(req, 'groupeId'));
+    res.json({ ok: true });
   });
 
   // Photo de profil utilisateur.

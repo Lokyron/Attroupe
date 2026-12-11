@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { PorteeUtilisateur } from '../db/portee-utilisateur.js';
 import { lireEvenement } from '../db/queries/evenements.js';
+import { enregistrerActionGroupe } from '../db/queries/journal.js';
 import {
   creerAlbum,
   enregistrerAssetAjoute,
@@ -222,10 +223,21 @@ export async function creerAlbumGroupe(
   }
 
   try {
-    const cree = creerAlbum(scope, {
-      title: entree.title,
-      event_id: eventId,
-      immich_album_id: immichAlbum.id,
+    const maintenant = versInstant(contexte.horloge());
+    const cree = scope.transaction(() => {
+      const album = creerAlbum(scope, {
+        title: entree.title,
+        event_id: eventId,
+        immich_album_id: immichAlbum.id,
+      });
+      enregistrerActionGroupe(scope, {
+        action: 'album.created',
+        resourceType: 'album',
+        resourceId: album.id,
+        summary: `Album « ${album.title} » créé`,
+        createdAt: maintenant,
+      });
+      return album;
     });
     return enrichirAlbum(contexte, scope, cree);
   } catch (erreur) {
@@ -263,7 +275,17 @@ export function modifierAlbumGroupe(
 
 export function supprimerAlbumGroupe(scope: GroupScope, albumId: string): void {
   exigerConfigImmich(scope);
-  if (!supprimerAlbum(scope, albumId)) throw new ErreurHttp(404, 'album.introuvable');
+  const album = lireAlbum(scope, albumId);
+  if (album === undefined) throw new ErreurHttp(404, 'album.introuvable');
+  scope.transaction(() => {
+    if (!supprimerAlbum(scope, albumId)) throw new ErreurHttp(404, 'album.introuvable');
+    enregistrerActionGroupe(scope, {
+      action: 'album.deleted',
+      resourceType: 'album',
+      resourceId: albumId,
+      summary: `Album « ${album.title} » déplacé dans la corbeille`,
+    });
+  });
 }
 
 export async function listerPhotosAlbum(
