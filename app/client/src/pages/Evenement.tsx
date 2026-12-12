@@ -113,7 +113,7 @@ export function Evenement({ groupId, evenementId }: { groupId: string; evenement
   return <CorpsEvenement groupId={groupId} initial={donnees} />;
 }
 
-/** Contenu d'un événement : 2 colonnes sur desktop (détails, RSVP, tâches, dépenses d'un côté ; discussion de l'autre). */
+/** Contenu d'un événement : 2 colonnes sur desktop (détails, RSVP d'un côté ; discussion et organisateurs de l'autre). */
 function CorpsEvenement({ groupId, initial }: { groupId: string; initial: DonneesEvenement }) {
   const { groupe } = useGroupe();
   const [evenement, setEvenement] = useState<DetailEvenement>(initial.evenement);
@@ -199,7 +199,7 @@ function CorpsEvenement({ groupId, initial }: { groupId: string; initial: Donnee
       .catch((err: unknown) => setErreur(messageDe(err)));
   };
 
-  const [ongletEvenement, setOngletEvenement] = useState<'infos' | 'taches' | 'depenses' | 'discussion'>('infos');
+  const [ongletEvenement, setOngletEvenement] = useState<'infos' | 'taches' | 'depenses'>('infos');
   const annule = evenement.status === 'cancelled';
   const agenda = `#/groupe/${encodeURIComponent(groupId)}/agenda`;
   const dejaOrganisateurs = new Set(evenement.organisateurs.map((o) => o.membership_id));
@@ -308,17 +308,6 @@ function CorpsEvenement({ groupId, initial }: { groupId: string; initial: Donnee
         >
           {t('evenement.onglet_depenses')}
         </button>
-        {evenement.thread_id !== null && (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={ongletEvenement === 'discussion'}
-            className={`onglet-sous-page${ongletEvenement === 'discussion' ? ' actif' : ''}`}
-            onClick={() => setOngletEvenement('discussion')}
-          >
-            {t('evenement.onglet_discussion')}
-          </button>
-        )}
       </nav>
 
       {ongletEvenement === 'infos' && (
@@ -512,6 +501,17 @@ function CorpsEvenement({ groupId, initial }: { groupId: string; initial: Donnee
           </div>
 
           <div className="bento-colonne-droite">
+            {evenement.thread_id !== null && (
+              <div className="carte">
+                <div className="carte-entete">
+                  <h3 className="widget-titre">
+                    <IconeMessage className="widget-titre-icone icone-indigo" />
+                    <span>{t('evenement.discussion')}</span>
+                  </h3>
+                </div>
+                <FilDiscussion key={`${groupId}/${evenement.thread_id}`} groupId={groupId} filId={evenement.thread_id} />
+              </div>
+            )}
             <div className="carte">
               <div className="carte-entete">
                 <h3>{t('organisateurs.titre')}</h3>
@@ -578,18 +578,6 @@ function CorpsEvenement({ groupId, initial }: { groupId: string; initial: Donnee
           peutCloturer={evenement.peut_modifier}
           membresFournis={membres}
         />
-      )}
-
-      {ongletEvenement === 'discussion' && evenement.thread_id !== null && (
-        <div className="carte">
-          <div className="carte-entete">
-            <h3 className="widget-titre">
-              <IconeMessage className="widget-titre-icone icone-indigo" />
-              <span>{t('evenement.discussion')}</span>
-            </h3>
-          </div>
-          <FilDiscussion key={`${groupId}/${evenement.thread_id}`} groupId={groupId} filId={evenement.thread_id} />
-        </div>
       )}
 
       <DialogueConfirmation

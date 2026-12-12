@@ -262,13 +262,24 @@ describe('notifications d’événement et de dépense (unité)', () => {
     expect(t.sql.prepare('SELECT COUNT(*) AS n FROM notifications').get()).toEqual({ n: 0 });
   });
 
-  it('le texte du Web Push vient de i18n/fr.json et ne dit rien du contenu', () => {
+  it('le texte du Web Push vient de i18n/fr.json et précise le prénom sur les réponses RSVP', () => {
     expect(libelleNotificationPush('event_created', {})).toBe('Nouvel événement dans le groupe');
     expect(libelleNotificationPush('expense_added', {})).toBe('Une dépense vous concerne');
     expect(libelleNotificationPush('expense_updated', {})).toBe('Une dépense qui vous concerne a été modifiée');
     expect(libelleNotificationPush('expense_deleted', {})).toBe('Une dépense qui vous concerne a été supprimée');
     expect(libelleNotificationPush('settlement_created', {})).toBe('Un règlement attend votre confirmation');
     expect(libelleNotificationPush('settlement_confirmed', {})).toBe('Votre règlement a été confirmé');
+    expect(libelleNotificationPush('rsvp_going', {})).toBe('Quelqu’un a confirmé sa venue à un événement');
+    expect(libelleNotificationPush('rsvp_going', { actor_name: 'Alice', title: 'Raclette' })).toBe(
+      'Alice participe à « Raclette »',
+    );
+    expect(libelleNotificationPush('rsvp_declined_maybe', { actor_name: 'Bob', rsvp_status: 'maybe', title: 'Raclette' })).toBe(
+      'Bob a mis « Peut-être » pour « Raclette »',
+    );
+    expect(libelleNotificationPush('rsvp_declined_maybe', { actor_name: 'Bob', rsvp_status: 'no', title: 'Raclette' })).toBe(
+      'Bob ne vient pas à « Raclette »',
+    );
+    expect(libelleNotificationPush('rsvp_declined_maybe', {})).toBe('Quelqu’un a mis à jour sa présence à un événement');
   });
 
   it('muted_kinds coupe une catégorie de notification sans couper les autres (groupe prime sur global)', () => {

@@ -202,32 +202,33 @@ export function repondrePresence(
   const evenement = trouver(scope, evenementId);
   if (evenement.status === 'cancelled') throw new ErreurHttp(409, 'evenement.annule');
   const maintenant = versInstant(contexte.horloge());
-  const { destinataires, genre } = scope.transaction(() => {
+  const { destinataires, genre, payloadPush } = scope.transaction(() => {
     const precedente = maPresence(scope, evenement.id);
     repondre(scope, evenement.id, reponse, maintenant);
     if (precedente?.status === reponse.status) {
-      return { destinataires: [] as DestinatairePush[], genre: null };
+      return { destinataires: [] as DestinatairePush[], genre: null, payloadPush: {} as Readonly<Record<string, string>> };
     }
     const kind: 'rsvp_going' | 'rsvp_declined_maybe' = reponse.status === 'yes' ? 'rsvp_going' : 'rsvp_declined_maybe';
     const nomActeur = listerMembres(scope).find((m) => m.id === scope.membershipId)?.display_name;
+    const payload: Readonly<Record<string, string>> = {
+      event_id: evenement.id,
+      title: evenement.title,
+      rsvp_status: reponse.status,
+      ...(nomActeur !== undefined ? { actor_name: nomActeur } : {}),
+    };
     const dests = notifierMembresGroupe(scope, {
       kind,
       subjectType: 'event',
       subjectId: evenement.id,
-      payload: {
-        event_id: evenement.id,
-        title: evenement.title,
-        rsvp_status: reponse.status,
-        ...(nomActeur !== undefined ? { actor_name: nomActeur } : {}),
-      },
+      payload,
       baseUrl: contexte.env.ATTROUPE_BASE_URL,
       lienChemin: `/#/groupe/${encodeURIComponent(scope.groupId)}/evenement/${encodeURIComponent(evenement.id)}`,
       maintenant,
     });
-    return { destinataires: dests, genre: kind };
+    return { destinataires: dests, genre: kind, payloadPush: payload };
   });
   if (genre !== null) {
-    pousserNotificationsWebPush(contexte, destinataires, libelleNotificationPush(genre, {}));
+    pousserNotificationsWebPush(contexte, destinataires, libelleNotificationPush(genre, payloadPush));
   }
   return detailEvenement(scope, evenement.id);
 }

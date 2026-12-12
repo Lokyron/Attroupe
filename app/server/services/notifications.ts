@@ -78,11 +78,27 @@ export function libelleNotificationPush(kind: NotificationKind, payload: Readonl
   if (kind === 'message_posted') {
     return filTitre !== undefined && filTitre !== '' ? `Nouveau message dans « ${filTitre} »` : 'Nouveau message dans le groupe';
   }
+  const acteur = payload['actor_name'];
+  const titre = payload['title'];
+  const cible = titre !== undefined && titre !== '' ? ` « ${titre} »` : ' un événement';
+  if (kind === 'rsvp_going') {
+    if (acteur !== undefined && acteur !== '') {
+      return `${acteur} participe à${cible}`;
+    }
+    return LIBELLES_PUSH.rsvp_going;
+  }
+  if (kind === 'rsvp_declined_maybe') {
+    if (acteur !== undefined && acteur !== '') {
+      const statut = payload['rsvp_status'];
+      if (statut === 'maybe') return `${acteur} a mis « Peut-être » pour${cible}`;
+      if (statut === 'no') return `${acteur} ne vient pas à${cible}`;
+      return `${acteur} a mis à jour sa présence pour${cible}`;
+    }
+    return LIBELLES_PUSH.rsvp_declined_maybe;
+  }
   // Libellés génériques : ni titre, ni montant, ni nom (même discipline que le message, dont le texte ne part jamais).
   if (kind === 'member_joined') return LIBELLES_PUSH.member_joined;
   if (kind === 'event_created') return LIBELLES_PUSH.event_created;
-  if (kind === 'rsvp_going') return LIBELLES_PUSH.rsvp_going;
-  if (kind === 'rsvp_declined_maybe') return LIBELLES_PUSH.rsvp_declined_maybe;
   if (kind === 'item_claimed') return LIBELLES_PUSH.item_claimed;
   if (kind === 'item_unclaimed') return LIBELLES_PUSH.item_unclaimed;
   if (kind === 'item_added') return LIBELLES_PUSH.item_added;
