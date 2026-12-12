@@ -221,21 +221,23 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
               onRsvpChange={() => void Promise.all([tableau.rafraichir(), fenetre.recharger()])}
             />
 
-            <BlocSolde soldes={soldes} />
+            <div className="tableau-bento-bas">
+              <BlocSolde soldes={soldes} />
 
-            {donnees.groupes.length > 0 && (
-              <section className="carte" aria-labelledby="groupes-tableau-titre">
-                <div className="carte-entete">
-                  <h2 id="groupes-tableau-titre" className="bloc-titre">
-                    <span>{t('tableau.groupes_titre')}</span>
-                  </h2>
-                  <a href="#/nouveau" className="bouton bouton-secondaire">
-                    {t('nav.nouveau_groupe')}
-                  </a>
-                </div>
-                <WidgetGroupes groupes={donnees.groupes} />
-              </section>
-            )}
+              {donnees.groupes.length > 0 && (
+                <section className="carte" aria-labelledby="groupes-tableau-titre">
+                  <div className="carte-entete">
+                    <h2 id="groupes-tableau-titre" className="bloc-titre">
+                      <span>{t('tableau.groupes_titre')}</span>
+                    </h2>
+                    <a href="#/nouveau" className="bouton bouton-secondaire">
+                      {t('nav.nouveau_groupe')}
+                    </a>
+                  </div>
+                  <WidgetGroupes groupes={donnees.groupes} />
+                </section>
+              )}
+            </div>
 
             {photos.length > 0 && (
               <div className="tableau-replie">

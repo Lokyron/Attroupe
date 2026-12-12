@@ -478,6 +478,17 @@ export function App() {
               {badgeNotifications > 0 && <span className="badge-alerte nav-laterale-badge">{badgeNotifications}</span>}
             </a>
             <a
+              href="#/invitations"
+              className={`nav-laterale-lien${route.type === 'invitations' ? ' actif' : ''}`}
+              aria-current={route.type === 'invitations' ? 'page' : undefined}
+            >
+              <IconeQrCode className="nav-laterale-icone" />
+              <span>{t('nav.invitations')}</span>
+              {moi.invitations_en_attente > 0 && (
+                <span className="badge-alerte nav-laterale-badge">{moi.invitations_en_attente}</span>
+              )}
+            </a>
+            <a
               href="#/connaissances"
               className={`nav-laterale-lien${route.type === 'connaissances' ? ' actif' : ''}`}
               aria-current={route.type === 'connaissances' ? 'page' : undefined}
@@ -579,31 +590,11 @@ export function App() {
               <IconeQrCode className="icone-bouton" />
             </button>
             <a
-              href="#/notifications"
-              className="bouton-icone-entete"
-              aria-label={t('nav.notifications')}
-            >
-              <IconeCloche className="icone-bouton" />
-              {badgeNotifications > 0 && <span className="badge-alerte nav-mobile-badge">{badgeNotifications}</span>}
-            </a>
-            <a
               href="#/connaissances"
               className="bouton-icone-entete"
               aria-label={t('nav.connaissances')}
             >
               <IconeConnaissances className="icone-bouton" />
-            </a>
-            <a
-              href="#/compte"
-              className={moi.avatar_url !== null ? 'avatar-lien' : 'avatar-initiales avatar-lien'}
-              aria-label={t('nav.compte')}
-              title={moi.display_name}
-            >
-              {moi.avatar_url !== null ? (
-                <img src={moi.avatar_url} alt={''} className="avatar-photo" aria-hidden="true" />
-              ) : (
-                initiales
-              )}
             </a>
           </div>
         </header>
@@ -778,14 +769,27 @@ export function App() {
         <button
           type="button"
           ref={boutonCreer}
-          className={`nav-mobile-lien nav-mobile-bouton${route.type === 'nouveau' ? ' actif' : ''}`}
+          className={`nav-mobile-lien nav-mobile-bouton nav-mobile-bouton-central${route.type === 'nouveau' ? ' actif' : ''}`}
           aria-haspopup="dialog"
           aria-expanded={feuilleOuverte && origineFeuille === 'bandeau'}
           onClick={() => ouvrirFeuille('bandeau')}
         >
-          <IconePlus className="nav-mobile-icone" />
+          <span className="nav-mobile-cercle-plus" aria-hidden="true">
+            <IconePlus className="nav-mobile-icone" />
+          </span>
           <span>{t('nav.creer_mobile')}</span>
         </button>
+        <a
+          href="#/notifications"
+          className={`nav-mobile-lien${enNotifications ? ' actif' : ''}`}
+          aria-current={enNotifications ? 'page' : undefined}
+        >
+          <span className="nav-mobile-icone-boite">
+            <IconeCloche className="nav-mobile-icone" />
+            {badgeNotifications > 0 && <span className="badge-alerte nav-mobile-badge">{badgeNotifications}</span>}
+          </span>
+          <span>{t('nav.notifs_mobile')}</span>
+        </a>
         <a
           href="#/compte"
           className={`nav-mobile-lien${route.type === 'compte' ? ' actif' : ''}`}

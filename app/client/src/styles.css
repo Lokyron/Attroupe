@@ -948,7 +948,7 @@ h4 {
   right: 0;
   z-index: var(--z-nav);
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--espace-demi);
   padding: var(--espace-1) calc(var(--espace-1) + env(safe-area-inset-right)) calc(var(--espace-1) + env(safe-area-inset-bottom))
     calc(var(--espace-1) + env(safe-area-inset-left));
@@ -7015,4 +7015,83 @@ dialog.scanner-qr-dialog::backdrop {
 .compte-apropos-exploitation-lien:hover {
   color: var(--texte);
   background: var(--verre-survol);
+}
+
+/* ==========================================================================
+   Refonte ergonomique : interfaces Téléphone et PC dédiées
+   ========================================================================== */
+
+/* Bouton central « + Créer » dans la barre basse téléphone */
+.nav-mobile-bouton-central {
+  position: relative;
+  color: var(--primaire-texte);
+  font-weight: 600;
+}
+
+.nav-mobile-cercle-plus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  margin-top: -0.65rem;
+  border-radius: var(--rayon-pilule);
+  background: linear-gradient(135deg, var(--primaire), var(--primaire-trait));
+  color: var(--texte-inverse);
+  box-shadow: var(--ombre-primaire);
+  transition: transform var(--duree) ease, box-shadow var(--duree) ease;
+}
+
+.nav-mobile-bouton-central:active .nav-mobile-cercle-plus {
+  transform: scale(0.95);
+}
+
+/* Téléphone : carrousel horizontal « À faire » + cibles tactiles confortables */
+@media (max-width: 767px) {
+  .bloc-a-faire-liste {
+    display: flex;
+    flex-direction: row;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    gap: var(--espace-2);
+    padding-bottom: var(--espace-1);
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .bloc-a-faire-liste > * {
+    flex: 0 0 min(82vw, 19rem);
+    scroll-snap-align: start;
+  }
+
+  .prochain-rsvp-rapide,
+  .votes-segmentes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--espace-1);
+  }
+
+  .prochain-rsvp-rapide > *,
+  .votes-segmentes > * {
+    min-height: 44px;
+    justify-content: center;
+  }
+}
+
+/* PC : grille Bento bas du tableau de bord & fil intégré borné sur fiche événement */
+.tableau-bento-bas {
+  display: grid;
+  gap: var(--espace-4);
+}
+
+@media (min-width: 1024px) {
+  .tableau-bento-bas {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    align-items: start;
+  }
+
+  .bento-colonne-droite .fil-messages {
+    max-height: 26rem;
+    overflow-y: auto;
+    padding-right: var(--espace-1);
+  }
 }
