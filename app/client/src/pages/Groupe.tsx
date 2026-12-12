@@ -29,7 +29,6 @@ import { ChampFuseau } from '../components/ChampFuseau';
 import { DialogueConfirmation } from '../components/DialogueConfirmation';
 import { EncartCorbeilleGroupe } from '../components/EncartCorbeilleGroupe';
 import { EncartJournalGroupe } from '../components/EncartJournalGroupe';
-import { EnteteGroupe } from '../components/EnteteGroupe';
 import { Erreur, messageDe } from '../components/Erreur';
 import { useGroupe } from '../components/FournisseurGroupe';
 import {
@@ -41,6 +40,7 @@ import {
   IconeListe,
   IconeMessage,
   IconeParametres,
+  IconePlus,
   IconeRecu,
   IconeSondage,
 } from '../components/Icones';
@@ -52,6 +52,14 @@ import { t, type CleTexte } from '../i18n';
 import { ADRESSES_MAX, adressesDeSaisie, premiereAdresseInvalide } from '../lib/adresses-saisies';
 import { initialesDe } from '../lib/initiales';
 import { QrCodeSvg } from '../lib/qr-svg';
+
+function IconeChevronDroit({ className = 'icone' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+      <path d="m9 18 6-6-6-6" />
+    </svg>
+  );
+}
 
 /** La cible affichée d'une invitation émise (courriel ou nom d'utilisateur), vide si le serveur n'en donne aucune. */
 function cibleInvitation(i: InvitationEmise): string {
@@ -330,7 +338,8 @@ export function Groupe({
     readonly titre: string;
     readonly desc: string;
     readonly icone: ReactNode;
-    readonly classeTeinte: string;
+    readonly fondIcone: string;
+    readonly couleurIcone: string;
     readonly visible: boolean;
   }> = [
     {
@@ -338,7 +347,8 @@ export function Groupe({
       titre: t('groupe_nav.agenda'),
       desc: t('groupe.raccourci_agenda_desc'),
       icone: <IconeCalendrier className="icone" />,
-      classeTeinte: 'bordure-indigo',
+      fondIcone: 'var(--accent-agenda-clair)',
+      couleurIcone: 'var(--accent-agenda-texte)',
       visible: true,
     },
     {
@@ -346,7 +356,8 @@ export function Groupe({
       titre: t('groupe_nav.listes'),
       desc: t('groupe.raccourci_listes_desc'),
       icone: <IconeListe className="icone" />,
-      classeTeinte: 'bordure-emeraude',
+      fondIcone: 'var(--primaire-clair)',
+      couleurIcone: 'var(--primaire-texte)',
       visible: true,
     },
     {
@@ -354,7 +365,8 @@ export function Groupe({
       titre: t('groupe_nav.sondages'),
       desc: t('groupe.raccourci_sondages_desc'),
       icone: <IconeSondage className="icone" />,
-      classeTeinte: 'bordure-ambre',
+      fondIcone: 'var(--accent-perso-clair)',
+      couleurIcone: 'var(--accent-perso-texte)',
       visible: true,
     },
     {
@@ -362,7 +374,8 @@ export function Groupe({
       titre: t('groupe_nav.depenses'),
       desc: t('groupe.raccourci_depenses_desc'),
       icone: <IconeRecu className="icone" />,
-      classeTeinte: 'bordure-rose',
+      fondIcone: 'var(--accent-positif-clair)',
+      couleurIcone: 'var(--accent-positif-texte)',
       visible: true,
     },
     {
@@ -370,7 +383,8 @@ export function Groupe({
       titre: t('groupe_nav.fils'),
       desc: t('groupe.raccourci_fils_desc'),
       icone: <IconeMessage className="icone" />,
-      classeTeinte: 'bordure-cyan',
+      fondIcone: 'var(--accent-cyan-clair)',
+      couleurIcone: 'var(--accent-cyan-texte)',
       visible: true,
     },
     {
@@ -378,50 +392,80 @@ export function Groupe({
       titre: t('groupe_nav.photos'),
       desc: t('groupe.raccourci_photos_desc'),
       icone: <IconeCamera className="icone" />,
-      classeTeinte: 'bordure-violet',
+      fondIcone: 'var(--accent-photos-clair)',
+      couleurIcone: 'var(--accent-photos-texte)',
       visible: groupe.fonctionnalites.photos,
     },
   ];
 
   const modulesMobileVisibles = modulesMobile.filter((m) => m.visible);
   const grilleTuilesMobile = (
-    <nav className="groupe-tuiles-mobile" aria-label={t('groupe.modules_titre')}>
-      {modulesMobileVisibles.map((m, idx) => {
-        const estDerniereOrpheline = modulesMobileVisibles.length % 2 === 1 && idx === modulesMobileVisibles.length - 1;
-        return (
-          <a
-            key={m.href}
-            href={m.href}
-            className={`groupe-tuile-mobile ${m.classeTeinte}${estDerniereOrpheline ? ' groupe-tuile-mobile-large' : ''}`}
-          >
-            <span className="groupe-tuile-mobile-icone" aria-hidden="true">
+    <nav className="m-hub-grid" aria-label={t('groupe.modules_titre')}>
+      {modulesMobileVisibles.map((m) => (
+        <a key={m.href} href={m.href} className="m-hub-tile" style={{ textDecoration: 'none' }}>
+          <div className="m-row-between" style={{ width: '100%' }}>
+            <span
+              className="m-hub-icon"
+              style={{ background: m.fondIcone, color: m.couleurIcone }}
+              aria-hidden="true"
+            >
               {m.icone}
             </span>
-            <span className="tuile-module-texte">
-              <strong className="groupe-tuile-mobile-titre">{m.titre}</strong>
-              <span className="groupe-tuile-mobile-meta">{m.desc}</span>
+          </div>
+          <div>
+            <div className="fw-700">{m.titre}</div>
+            <div className="text-xxs m-muted">{m.desc}</div>
+          </div>
+        </a>
+      ))}
+      <button
+        type="button"
+        className="m-hub-tile m-hub-tile--wide"
+        onClick={() => setModeGestion(true)}
+      >
+        <span className="m-row">
+          <span
+            className="m-hub-icon"
+            style={{ background: 'var(--neutre-fond)', color: 'var(--texte)' }}
+            aria-hidden="true"
+          >
+            <IconeParametres className="icone" />
+          </span>
+          <span>
+            <span className="fw-700" style={{ display: 'block' }}>
+              {t('groupe.parametres_titre')}
             </span>
-          </a>
-        );
-      })}
+            <span className="text-xxs m-muted">{t('groupe.gerer_sous_titre')}</span>
+          </span>
+        </span>
+        <IconeChevronDroit className="icone-sm" />
+      </button>
     </nav>
   );
 
+  const classeCarte = estTelephone ? 'm-carte' : 'd-carte';
+  const classeEnteteCarte = estTelephone ? 'm-section-head' : 'd-carte-head';
+  const classeTitreCarte = estTelephone ? 'm-section-title' : 'd-carte-title';
+
   const carteResume = (
-    <div className="carte">
-      <div className="carte-entete">
-        <h3 className="widget-titre">
-          <IconeParametres className="widget-titre-icone" />
+    <div className={classeCarte}>
+      <div className={classeEnteteCarte}>
+        <h3 className={classeTitreCarte}>
+          <IconeParametres className="icone-sm" />
           <span>{t('groupe.parametres_titre')}</span>
         </h3>
       </div>
-      <p className="discret">{t(admin ? 'groupe.mon_role_admin' : 'groupe.mon_role_member')}</p>
+      <p className={estTelephone ? 'text-xs m-muted' : 'discret'}>{t(admin ? 'groupe.mon_role_admin' : 'groupe.mon_role_member')}</p>
       <div className="groupe-meta">
-        <span className="pilule">{t('groupe.devise', { devise: groupe.default_currency_code })}</span>
-        <span className="pilule">{t('groupe.fuseau', { fuseau: groupe.time_zone })}</span>
+        <span className={estTelephone ? 'm-badge' : 'badge'}>{t('groupe.devise', { devise: groupe.default_currency_code })}</span>
+        <span className={estTelephone ? 'm-badge' : 'badge'}>{t('groupe.fuseau', { fuseau: groupe.time_zone })}</span>
       </div>
       <div className="liste-compacte-haut barre-compacte">
-        <button type="button" className="bouton-compact" onClick={() => setModeGestion(true)}>
+        <button
+          type="button"
+          className={estTelephone ? 'm-btn m-btn--compact' : 'btn btn-secondary btn-sm'}
+          onClick={() => setModeGestion(true)}
+        >
           {t('groupe.onglet_gerer')}
         </button>
       </div>
@@ -429,13 +473,13 @@ export function Groupe({
   );
 
   const carteMembres = (
-    <div className="carte">
-      <div className="carte-entete">
-        <h3 className="widget-titre">
-          <IconeGroupes className="widget-titre-icone icone-emeraude" />
+    <div className={classeCarte}>
+      <div className={classeEnteteCarte}>
+        <h3 className={classeTitreCarte}>
+          <IconeGroupes className="icone-sm" />
           <span>{t('membres.titre')}</span>
         </h3>
-        <span className="pilule">{libelleMembres}</span>
+        <span className={estTelephone ? 'm-badge' : 'badge badge-primary'}>{libelleMembres}</span>
       </div>
       <ul className="liste-elements">
         {membres.map((m) => {
@@ -447,20 +491,27 @@ export function Groupe({
                   <img
                     src={m.avatar_url}
                     alt={t('avatar.alt', { nom: m.display_name })}
-                    className="avatar-photo avatar-photo-mini"
+                    className={estTelephone ? 'm-avatar m-avatar--sm' : 'avatar avatar-sm'}
+                    style={{ objectFit: 'cover' }}
                   />
                 ) : (
-                  <span className="avatar-initiales avatar-initiales-mini" aria-hidden="true">
+                  <span className={estTelephone ? 'm-avatar m-avatar--sm' : 'avatar avatar-sm'} aria-hidden="true">
                     {initialesDe(m.display_name)}
                   </span>
                 )}
                 <div className="ligne-principale">
                   <span className="ligne-titre">{m.display_name}</span>
                   <div className="ligne-badges">
-                    <span className={`pilule${m.role === 'admin' ? ' pilule-role-admin' : ''}`}>
+                    <span
+                      className={
+                        estTelephone
+                          ? `m-badge${m.role === 'admin' ? ' m-badge--primary' : ''}`
+                          : `badge${m.role === 'admin' ? ' badge-primary' : ''}`
+                      }
+                    >
                       {t(m.role === 'admin' ? 'groupe.role_admin_court' : 'groupe.role_member_court')}
                     </span>
-                    {!actif && <span className="pilule">{t('groupe.ancien_membre')}</span>}
+                    {!actif && <span className={estTelephone ? 'm-badge' : 'badge'}>{t('groupe.ancien_membre')}</span>}
                   </div>
                 </div>
               </div>
@@ -468,7 +519,7 @@ export function Groupe({
                 <div className="ligne-actions-discretes">
                   <button
                     type="button"
-                    className="bouton-compact"
+                    className={estTelephone ? 'm-btn m-btn--compact' : 'btn btn-secondary btn-xs'}
                     aria-label={`${t(m.role === 'admin' ? 'membres.retrograder' : 'membres.promouvoir')} ${m.display_name}`}
                     disabled={membre.enCours}
                     onClick={() => (m.role === 'admin' ? changerLeRole(m) : setAPromouvoir(m))}
@@ -477,7 +528,7 @@ export function Groupe({
                   </button>
                   <button
                     type="button"
-                    className="bouton-compact bouton-danger-discret"
+                    className={estTelephone ? 'm-btn m-btn--danger m-btn--compact' : 'btn btn-danger btn-xs'}
                     aria-label={`${t('membres.retirer')} ${m.display_name}`}
                     disabled={membre.enCours}
                     onClick={() => setARetirer(m)}
@@ -510,10 +561,10 @@ export function Groupe({
   );
 
   const carteInvitations = admin && (
-    <div className="carte">
-      <div className="carte-entete">
-        <h3 className="widget-titre">
-          <IconeEnveloppe className="widget-titre-icone icone-indigo" />
+    <div className={classeCarte}>
+      <div className={classeEnteteCarte}>
+        <h3 className={classeTitreCarte}>
+          <IconeEnveloppe className="icone-sm" />
           <span>{t('invitations_emises.titre')}</span>
         </h3>
       </div>
@@ -732,14 +783,20 @@ export function Groupe({
   );
 
   const carteImmich = admin && (
-    <div className="carte">
-      <div className="carte-entete">
-        <h3 className="widget-titre">
-          <IconeCamera className="widget-titre-icone icone-ambre" />
+    <div className={classeCarte}>
+      <div className={classeEnteteCarte}>
+        <h3 className={classeTitreCarte}>
+          <IconeCamera className="icone-sm" />
           <span>{t('immich.titre')}</span>
         </h3>
         {immich !== null && immich.configure && (
-          <span className={`pilule${immich.status === 'ok' ? ' pilule-statut-yes' : ' pilule-statut-maybe'}`}>
+          <span
+            className={
+              estTelephone
+                ? `m-badge${immich.status === 'ok' ? ' m-badge--positif' : ' m-badge--photos'}`
+                : `badge${immich.status === 'ok' ? ' badge-positif' : ' badge-photos'}`
+            }
+          >
             {t(`immich.statut_${immich.status}` as CleTexte)}
           </span>
         )}
@@ -836,10 +893,10 @@ export function Groupe({
   );
 
   const carteParametres = (
-    <div className="carte carte-parametres-discrets">
-      <div className="carte-entete">
-        <h3 className="widget-titre">
-          <IconeParametres className="widget-titre-icone" />
+    <div className={`${classeCarte} carte-parametres-discrets`}>
+      <div className={classeEnteteCarte}>
+        <h3 className={classeTitreCarte}>
+          <IconeParametres className="icone-sm" />
           <span>{t('groupe.parametres_titre')}</span>
         </h3>
         {role === 'admin' && !editionParametres && (
@@ -937,26 +994,90 @@ export function Groupe({
     </div>
   );
 
+  const ongletsGroupePc: ReadonlyArray<{
+    readonly id: string;
+    readonly href: string;
+    readonly libelle: string;
+    readonly icone: ReactNode;
+    readonly visible: boolean;
+  }> = [
+    { id: 'apercu', href: base, libelle: t('groupe_nav.apercu'), icone: <IconeGroupes className="icone-sm" />, visible: true },
+    { id: 'agenda', href: `${base}/agenda`, libelle: t('groupe_nav.agenda'), icone: <IconeCalendrier className="icone-sm" />, visible: true },
+    { id: 'listes', href: `${base}/listes`, libelle: t('groupe_nav.listes'), icone: <IconeListe className="icone-sm" />, visible: true },
+    { id: 'sondages', href: `${base}/sondages`, libelle: t('groupe_nav.sondages'), icone: <IconeSondage className="icone-sm" />, visible: true },
+    { id: 'depenses', href: `${base}/depenses`, libelle: t('groupe_nav.depenses'), icone: <IconeRecu className="icone-sm" />, visible: true },
+    { id: 'fils', href: `${base}/fils`, libelle: t('groupe_nav.fils'), icone: <IconeMessage className="icone-sm" />, visible: true },
+    {
+      id: 'photos',
+      href: `${base}/albums`,
+      libelle: t('groupe_nav.photos'),
+      icone: <IconeCamera className="icone-sm" />,
+      visible: groupe.fonctionnalites.photos,
+    },
+  ];
+
+  const actifsMembres = membres.filter((m) => m.status === 'active');
+
   return (
-    <section className="page-groupe-pile">
-      <EnteteGroupe
-        ongletActif="apercu"
-        meta={
-          <>
-            <span className={`pilule${admin ? ' pilule-role-admin' : ''}`}>
-              {t(admin ? 'groupe.role_admin_court' : 'groupe.role_member_court')}
-            </span>
-            <span className="pilule">{libelleMembres}</span>
-            <span className="pilule">{groupe.default_currency_code}</span>
-          </>
-        }
-        actions={
-          <div className="actions-rapides" role="tablist" aria-label={t('groupe.parametres_titre')}>
+    <section className={estTelephone ? 'm-stack' : 'd-col-stack'}>
+      {estTelephone ? (
+        <>
+          <div
+            className="m-group-hero"
+            style={{ background: 'linear-gradient(135deg, var(--primaire) 0%, var(--teinte-ombre) 125%)' }}
+          >
+            <div className="m-row-between m-wrap">
+              <span className="m-next-chip">
+                {t('commun.paire_puce', {
+                  a: t(admin ? 'groupe.role_admin_court' : 'groupe.role_member_court'),
+                  b: libelleMembres,
+                })}
+              </span>
+              <a href={`${base}/evenement-nouveau`} className="m-group-hero-btn" style={{ textDecoration: 'none' }}>
+                <IconePlus className="icone-sm" />
+                <span>{t('groupe.action_evenement')}</span>
+              </a>
+            </div>
+            <div>
+              <h2 style={{ color: 'var(--texte-sur-photo)', fontSize: 'var(--taille-xl)' }}>{groupe.name}</h2>
+              <p className="text-xs" style={{ color: 'var(--texte-sur-photo)', opacity: 0.9, marginTop: '0.2rem' }}>
+                {t('commun.paire_puce', {
+                  a: t('groupe.devise', { devise: groupe.default_currency_code }),
+                  b: t('groupe.fuseau', { fuseau: groupe.time_zone }),
+                })}
+              </p>
+            </div>
+            <div className="m-row-between">
+              <div className="m-avatar-stack">
+                {actifsMembres.slice(0, 5).map((m) =>
+                  m.avatar_url !== null ? (
+                    <img
+                      key={m.id}
+                      src={m.avatar_url}
+                      alt={t('avatar.alt', { nom: m.display_name })}
+                      className="m-avatar m-avatar--sm"
+                      style={{ objectFit: 'cover' }}
+                    />
+                  ) : (
+                    <span key={m.id} className="m-avatar m-avatar--sm" title={m.display_name} aria-hidden="true">
+                      {initialesDe(m.display_name)}
+                    </span>
+                  ),
+                )}
+              </div>
+              <button type="button" className="m-group-hero-btn" onClick={() => setModeGestion(!modeGestion)}>
+                <IconeParametres className="icone-sm" />
+                <span>{t(modeGestion ? 'groupe.onglet_apercu' : 'groupe.onglet_gerer')}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="m-segmented" role="tablist" aria-label={t('groupe.parametres_titre')}>
             <button
               type="button"
               role="tab"
               aria-selected={!modeGestion}
-              className={`bouton action-rapide${!modeGestion ? ' bouton-primaire' : ''}`}
+              className={`m-seg-btn${!modeGestion ? ' m-is-active' : ''}`}
               onClick={() => setModeGestion(false)}
             >
               {t('groupe.onglet_apercu')}
@@ -965,49 +1086,126 @@ export function Groupe({
               type="button"
               role="tab"
               aria-selected={modeGestion}
-              className={`bouton action-rapide${modeGestion ? ' bouton-primaire' : ''}`}
+              className={`m-seg-btn${modeGestion ? ' m-is-active' : ''}`}
               onClick={() => setModeGestion(true)}
             >
               {t('groupe.onglet_gerer')}
             </button>
           </div>
-        }
-      />
 
-      <Erreur message={premiereErreur(erreur, erreurGroupe)} />
+          <Erreur message={premiereErreur(erreur, erreurGroupe)} />
 
-      {estTelephone ? (
-        modeGestion ? (
-          <>
-            {carteInvitations}
-            {carteImmich}
-            {carteParametres}
-            {carteMembres}
-            {encartCorbeille}
-            {encartJournal}
-          </>
-        ) : (
-          <>
-            {grilleTuilesMobile}
-            {carteResume}
-            {carteMembres}
-          </>
-        )
+          {modeGestion ? (
+            <div className="m-stack">
+              {carteInvitations}
+              {carteImmich}
+              {carteParametres}
+              {carteMembres}
+              {encartCorbeille}
+              {encartJournal}
+            </div>
+          ) : (
+            <div className="m-stack">
+              {grilleTuilesMobile}
+              {carteResume}
+              {carteMembres}
+            </div>
+          )}
+        </>
       ) : (
-        <div className="grille-bento-groupe">
-          <div className="bento-colonne-gauche">
-            {carteMembres}
-            {modeGestion && encartCorbeille}
-            {modeGestion && encartJournal}
-          </div>
+        <>
+          <nav className="d-group-tabs-bar" aria-label={groupe.name}>
+            {ongletsGroupePc
+              .filter((o) => o.visible)
+              .map((o) => {
+                const actif = o.id === 'apercu' && !modeGestion;
+                return (
+                  <a
+                    key={o.id}
+                    href={o.href}
+                    className={`d-group-tab${actif ? ' is-active' : ''}`}
+                    style={{ textDecoration: 'none' }}
+                    aria-current={actif ? 'page' : undefined}
+                    onClick={
+                      o.id === 'apercu'
+                        ? () => setModeGestion(false)
+                        : undefined
+                    }
+                  >
+                    {o.icone}
+                    <span>{o.libelle}</span>
+                  </a>
+                );
+              })}
+            <button
+              type="button"
+              className={`d-group-tab${modeGestion ? ' is-active' : ''}`}
+              aria-pressed={modeGestion}
+              onClick={() => setModeGestion(!modeGestion)}
+            >
+              <IconeParametres className="icone-sm" />
+              <span>{t('groupe.onglet_gerer')}</span>
+            </button>
+          </nav>
 
-          <div className="bento-colonne-droite">
-            {!modeGestion && carteResume}
-            {modeGestion && carteInvitations}
-            {modeGestion && carteImmich}
-            {modeGestion && carteParametres}
+          <header className="d-carte">
+            <div className="d-carte-head">
+              <div>
+                <div className="flex gap-2" style={{ flexWrap: 'wrap', marginBottom: '0.25rem' }}>
+                  <span className={`badge${admin ? ' badge-primary' : ''}`}>
+                    {t(admin ? 'groupe.role_admin_court' : 'groupe.role_member_court')}
+                  </span>
+                  <span className="badge">{libelleMembres}</span>
+                  <span className="badge">{groupe.default_currency_code}</span>
+                </div>
+                <h2 style={{ fontSize: '1.35rem', fontWeight: 700 }}>{groupe.name}</h2>
+              </div>
+              <div className="flex gap-2" style={{ flexWrap: 'wrap' }}>
+                <div className="segmented" role="tablist" aria-label={t('groupe.parametres_titre')}>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={!modeGestion}
+                    className={`seg-btn${!modeGestion ? ' is-active' : ''}`}
+                    onClick={() => setModeGestion(false)}
+                  >
+                    {t('groupe.onglet_apercu')}
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={modeGestion}
+                    className={`seg-btn${modeGestion ? ' is-active' : ''}`}
+                    onClick={() => setModeGestion(true)}
+                  >
+                    {t('groupe.onglet_gerer')}
+                  </button>
+                </div>
+                <a href={`${base}/evenement-nouveau`} className="btn btn-primary btn-sm" style={{ textDecoration: 'none' }}>
+                  <IconePlus className="icone-sm" />
+                  <span>{t('agenda.nouvel_evenement')}</span>
+                </a>
+              </div>
+            </div>
+          </header>
+
+          <Erreur message={premiereErreur(erreur, erreurGroupe)} />
+
+          <div className="d-two-col">
+            <div className="d-col-stack">
+              {carteMembres}
+              {modeGestion && encartCorbeille}
+              {modeGestion && encartJournal}
+            </div>
+
+            <div className="d-col-stack">
+              {!modeGestion && carteResume}
+              {modeGestion && carteInvitations}
+              {modeGestion && carteImmich}
+              {modeGestion && carteParametres}
+            </div>
           </div>
-        </div>
+        </>
       )}
 
       <DialogueConfirmation

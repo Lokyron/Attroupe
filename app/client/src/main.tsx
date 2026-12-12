@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { initialiserTheme } from './lib/theme';
 import './styles.css';
+import './styles/mobile.css';
+import './styles/desktop.css';
 
 initialiserTheme();
 

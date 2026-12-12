@@ -13,6 +13,7 @@ import {
   IconePlus,
   IconeQrCode,
   IconeRecu,
+  IconeRetour,
   IconeSondage,
   IconeTableauDeBord,
   IconeUtilisateur,
@@ -62,6 +63,8 @@ import { TableauDeBord } from './pages/TableauDeBord';
 import { COULEURS_GROUPES } from './pages/tableau/selecteurs';
 import { aFormeDIdentifiant, decoderSegment, estFragmentDeRoute, separerFragment } from './lib/fragment-route';
 import { initialesDe } from './lib/initiales';
+import { cleAccord } from './lib/pluriel';
+import { enregistrerPreferenceTheme, lirePreferenceTheme, resoudreThemeEffectif } from './lib/theme';
 
 type Route =
   | { type: 'accueil' }
@@ -197,6 +200,90 @@ function aller(hash: string): void {
   window.location.hash = hash;
 }
 
+function estPageRacineMobile(route: Route): boolean {
+  return (
+    route.type === 'accueil' ||
+    route.type === 'groupes' ||
+    route.type === 'notifications' ||
+    route.type === 'compte' ||
+    route.type === 'connexion' ||
+    route.type === 'inscription'
+  );
+}
+
+function lienRetourMobile(route: Route): string {
+  switch (route.type) {
+    case 'groupe':
+    case 'nouveau':
+      return '#/groupes';
+    case 'agenda':
+    case 'listes':
+    case 'sondages':
+    case 'depenses':
+    case 'fils':
+      return `#/groupe/${encodeURIComponent(route.id)}`;
+    case 'albums':
+      return route.albumId !== undefined
+        ? `#/groupe/${encodeURIComponent(route.id)}/albums`
+        : `#/groupe/${encodeURIComponent(route.id)}`;
+    case 'liste':
+      return `#/groupe/${encodeURIComponent(route.id)}/listes`;
+    case 'sondage':
+      return `#/groupe/${encodeURIComponent(route.id)}/sondages`;
+    case 'fil':
+      return `#/groupe/${encodeURIComponent(route.id)}/fils`;
+    case 'evenement':
+    case 'evenement-nouveau':
+      return `#/groupe/${encodeURIComponent(route.id)}/agenda`;
+    case 'agenda-perso':
+      return '#/compte';
+    default:
+      return '#/';
+  }
+}
+
+function IconeSoleil({ className = 'icone' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+    </svg>
+  );
+}
+
+function IconeLune({ className = 'icone' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+    </svg>
+  );
+}
+
+function IconeChevronDroit({ className = 'icone' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+      <path d="m9 18 6-6-6-6" />
+    </svg>
+  );
+}
+
+function IconeFermer({ className = 'icone' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+      <path d="M18 6 6 18M6 6l12 12" />
+    </svg>
+  );
+}
+
+function IconeInfo({ className = 'icone' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 16v-4M12 8h.01" />
+    </svg>
+  );
+}
+
 export function App() {
   const [etat, setEtat] = useState<Etat>({ type: 'chargement' });
   const [route, setRoute] = useState<Route>(lireRoute);
@@ -228,7 +315,44 @@ export function App() {
   // L'écran d'invitation est ouvert tant qu'on n'a pas navigué ailleurs ou qu'on ne l'a pas fermé.
   const [invitationOuverte, setInvitationOuverte] = useState(lien === 'invitation');
   const [scannerOuvert, setScannerOuvert] = useState(false);
+  const [tiroirCompteOuvert, setTiroirCompteOuvert] = useState(false);
+  const boutonAvatarMobile = useRef<HTMLButtonElement>(null);
+  const [themeEffectif, setThemeEffectif] = useState<'clair' | 'sombre'>(() =>
+    resoudreThemeEffectif(lirePreferenceTheme()),
+  );
   const [avis, setAvis] = useState<string | null>(null);
+
+  const basculerTheme = (): void => {
+    const suivant = themeEffectif === 'sombre' ? 'clair' : 'sombre';
+    enregistrerPreferenceTheme(suivant);
+    setThemeEffectif(suivant);
+  };
+
+  useEffect(() => {
+    setThemeEffectif(resoudreThemeEffectif(lirePreferenceTheme()));
+  }, [route]);
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const surChangementSysteme = (): void => {
+      setThemeEffectif(resoudreThemeEffectif(lirePreferenceTheme()));
+    };
+    media.addEventListener('change', surChangementSysteme);
+    return () => media.removeEventListener('change', surChangementSysteme);
+  }, []);
+
+  useEffect(() => {
+    if (!tiroirCompteOuvert) return;
+    const surTouche = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') {
+        setTiroirCompteOuvert(false);
+        boutonAvatarMobile.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', surTouche);
+    return () => window.removeEventListener('keydown', surTouche);
+  }, [tiroirCompteOuvert]);
 
   // Le jeton est désormais gardé : il quitte la barre d'adresse, donc l'historique du navigateur. Sans cela, après une
   // déconnexion ou une acceptation, un rechargement ou « Précédent » sur un poste partagé le remettrait en stockage.
@@ -299,6 +423,7 @@ export function App() {
       setRoute(lireRoute());
       setAvis(null);
       setFeuilleOuverte(false);
+      setTiroirCompteOuvert(false);
       // Toute navigation ferme l'écran d'invitation, y compris après « Reprendre l'invitation » (le chemin est alors
       // déjà `/`). Le jeton reste gardé : la bannière propose de la reprendre.
       setInvitationOuverte(false);
@@ -424,6 +549,10 @@ export function App() {
   const enNotifications = route.type === 'notifications' || route.type === 'invitations';
 
   const groupeActifObj = moi.groupes.find((g) => g.group_id === groupeCourant);
+  const couleurGroupeActif =
+    groupeActifObj !== undefined
+      ? (COULEURS_GROUPES[moi.groupes.indexOf(groupeActifObj) % COULEURS_GROUPES.length] ?? 'indigo')
+      : 'indigo';
   const initiales = initialesDe(moi.display_name);
   const libelleTousGroupes = t('nav.selecteur_tous', { n: String(moi.groupes.length) });
   const gererDeconnexion = (): void => {
@@ -433,8 +562,543 @@ export function App() {
     void deconnecter().then(() => setEtat({ type: 'anonyme' }));
   };
 
+  const fermerTiroirCompte = (): void => {
+    setTiroirCompteOuvert(false);
+    boutonAvatarMobile.current?.focus();
+  };
+
+  const estTelephone = modeInterface === 'telephone';
+  const cleTransition =
+    route.type === 'connexion' || route.type === 'inscription' ? 'accueil' : `${route.type}:${groupeCourant}`;
+
+  const contenuRoutes = (
+    <>
+      {avis !== null && (
+        <p role="status" className="message-avertissement">
+          {avis}
+        </p>
+      )}
+      {invitationOuverte && (
+        <InvitationLien
+          jeton={jetonInvitation}
+          codeQr={codeQrInvitation}
+          connecte
+          onAcceptee={accepterInvitation}
+          onRefusee={refuserInvitation}
+          onAbandon={oublierInvitation}
+        />
+      )}
+      {!invitationOuverte && (jetonInvitation !== null || codeQrInvitation !== null) && (
+        <div className="message-avertissement">
+          <p>{t('lien.en_attente')}</p>
+          <button type="button" className="bouton-primaire" onClick={() => setInvitationOuverte(true)}>
+            {t('lien.reprendre')}
+          </button>
+        </div>
+      )}
+      {!invitationOuverte &&
+        (route.type === 'accueil' || route.type === 'connexion' || route.type === 'inscription') && (
+          <TableauDeBord moi={moi} />
+        )}
+      {!invitationOuverte &&
+        route.type === 'groupes' &&
+        (estTelephone ? (
+          <section className="m-stack">
+            <div className="m-row-between m-wrap">
+              <div>
+                <h2 className="fw-700" style={{ fontSize: 'var(--taille-xl)' }}>
+                  {t('nav.mes_groupes')}
+                </h2>
+                <p className="text-xs m-muted">
+                  {t(cleAccord('groupes.sous_titre', moi.groupes.length), { n: String(moi.groupes.length) })}
+                </p>
+              </div>
+              <div className="m-row">
+                <button type="button" className="m-btn m-btn--compact" onClick={() => setScannerOuvert(true)}>
+                  <IconeQrCode className="icone-sm" />
+                  <span>{t('groupes.rejoindre')}</span>
+                </button>
+                <a href="#/nouveau" className="m-btn m-btn--primary m-btn--compact">
+                  <IconePlus className="icone-sm" />
+                  <span>{t('nav.creer_mobile')}</span>
+                </a>
+              </div>
+            </div>
+            {moi.groupes.length === 0 ? (
+              <div className="m-empty">
+                <p>{t('tableau.groupes_vide')}</p>
+                <a href="#/nouveau" className="m-btn m-btn--primary">
+                  {t('nav.nouveau_groupe')}
+                </a>
+              </div>
+            ) : (
+              <div className="m-stack">
+                {moi.groupes.map((g, index) => {
+                  const base = `#/groupe/${encodeURIComponent(g.group_id)}`;
+                  const couleur = COULEURS_GROUPES[index % COULEURS_GROUPES.length] ?? 'indigo';
+                  return (
+                    <article key={g.group_id} className={`m-carte couleur-${couleur}`}>
+                      <div className="m-row-between">
+                        <a href={base} className="m-row m-grow" style={{ textDecoration: 'none', color: 'var(--texte)' }}>
+                          <span className="m-dot" style={{ background: 'var(--c, var(--primaire))', width: '0.75rem', height: '0.75rem' }} aria-hidden="true" />
+                          <span className="fw-700 m-truncate" style={{ fontSize: 'var(--taille-base)' }}>
+                            {g.name}
+                          </span>
+                        </a>
+                        <span className={`m-badge${g.role === 'admin' ? ' m-badge--primary' : ''}`}>
+                          {t(g.role === 'admin' ? 'tableau.role_admin' : 'tableau.role_member')}
+                        </span>
+                      </div>
+                      <div className="m-row m-wrap">
+                        <a href={`${base}/agenda`} className="m-badge m-badge--agenda" style={{ textDecoration: 'none' }}>
+                          {t('tableau.raccourci_agenda')}
+                        </a>
+                        <a href={`${base}/listes`} className="m-badge m-badge--primary" style={{ textDecoration: 'none' }}>
+                          {t('tableau.raccourci_listes')}
+                        </a>
+                        <a href={`${base}/depenses`} className="m-badge m-badge--positif" style={{ textDecoration: 'none' }}>
+                          {t('tableau.raccourci_depenses')}
+                        </a>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        ) : (
+          <section className="d-col-stack">
+            <div className="d-carte-head">
+              <div>
+                <h2 className="d-carte-title">
+                  <IconeGroupes />
+                  <span>{t('nav.mes_groupes')}</span>
+                </h2>
+                <p className="text-xs text-muted">
+                  {t(cleAccord('groupes.sous_titre', moi.groupes.length), { n: String(moi.groupes.length) })}
+                </p>
+              </div>
+              <a href="#/nouveau" className="btn btn-primary btn-sm">
+                <IconePlus className="icone-sm" />
+                <span>{t('nav.nouveau_groupe')}</span>
+              </a>
+            </div>
+            {moi.groupes.length === 0 ? (
+              <div className="empty-state">
+                <p>{t('tableau.groupes_vide')}</p>
+                <a href="#/nouveau" className="btn btn-primary btn-sm">
+                  {t('nav.nouveau_groupe')}
+                </a>
+              </div>
+            ) : (
+              <div className="d-group-cartes-grid">
+                {moi.groupes.map((g, index) => {
+                  const base = `#/groupe/${encodeURIComponent(g.group_id)}`;
+                  const couleur = COULEURS_GROUPES[index % COULEURS_GROUPES.length] ?? 'indigo';
+                  return (
+                    <article key={g.group_id} className={`d-carte couleur-${couleur}`}>
+                      <div className="d-carte-head">
+                        <a href={base} className="flex gap-2" style={{ textDecoration: 'none', color: 'var(--texte)', minWidth: 0 }}>
+                          <span className="d-group-dot" aria-hidden="true" />
+                          <h3 className="d-carte-title truncate">{g.name}</h3>
+                        </a>
+                        <span className={`badge${g.role === 'admin' ? ' badge-primary' : ''}`}>
+                          {t(g.role === 'admin' ? 'tableau.role_admin' : 'tableau.role_member')}
+                        </span>
+                      </div>
+                      <div className="flex gap-2" style={{ flexWrap: 'wrap' }}>
+                        <a href={`${base}/agenda`} className="pill">
+                          {t('tableau.raccourci_agenda')}
+                        </a>
+                        <a href={`${base}/listes`} className="pill">
+                          {t('tableau.raccourci_listes')}
+                        </a>
+                        <a href={`${base}/depenses`} className="pill">
+                          {t('tableau.raccourci_depenses')}
+                        </a>
+                      </div>
+                      <div className="flex-between gap-2">
+                        <a href={base} className="btn btn-primary btn-sm">
+                          {t('tableau.ouvrir')}
+                        </a>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        ))}
+      {!invitationOuverte && route.type === 'nouveau' && (
+        <NouveauGroupe
+          onCree={(id) => {
+            recharger();
+            aller(`#/groupe/${encodeURIComponent(id)}`);
+          }}
+        />
+      )}
+      {!invitationOuverte && route.type === 'invitations' && <Invitations onChange={recharger} />}
+      {!invitationOuverte && route.type === 'notifications' && (
+        <Notifications groupes={moi.groupes} onChange={rafraichirNotifications} onInvitationRepondue={recharger} />
+      )}
+      {!invitationOuverte && route.type === 'connaissances' && <Connaissances />}
+      {!invitationOuverte && route.type === 'compte' && (
+        <Compte
+          moi={moi}
+          groupes={moi.groupes}
+          infoVersion={infoVersion}
+          onProfilChange={recharger}
+          onDeconnexion={gererDeconnexion}
+        />
+      )}
+      {!invitationOuverte && route.type === 'agenda-perso' && (
+        <EvenementPersonnel key={route.creneauId} creneauId={route.creneauId} />
+      )}
+      {!invitationOuverte && route.type === 'exploitation' && <Exploitation serviceEmail={moi.service_email} />}
+      {!invitationOuverte && route.type === 'introuvable' && (
+        <section className={estTelephone ? 'm-carte' : 'd-carte'}>
+          <h2>{t('introuvable.titre')}</h2>
+          <p>{t('introuvable.message')}</p>
+          <p>
+            <a href="#/" className={estTelephone ? 'm-btn m-btn--primary' : 'btn btn-primary'}>
+              {t('introuvable.retour')}
+            </a>
+          </p>
+        </section>
+      )}
+      {!invitationOuverte && groupeCourant !== '' && (
+        <FournisseurGroupe key={groupeCourant} groupId={groupeCourant} nomInitial={groupeActifObj?.name}>
+          {route.type === 'groupe' && (
+            <Groupe
+              key={route.id}
+              groupId={route.id}
+              serviceEmail={moi.service_email}
+              onQuitte={() => {
+                recharger();
+                aller('#/');
+              }}
+            />
+          )}
+          {route.type === 'agenda' && <Agenda key={route.id} groupId={route.id} />}
+          {route.type === 'listes' && <Listes key={route.id} groupId={route.id} />}
+          {route.type === 'liste' && <Liste key={route.listeId} groupId={route.id} listeId={route.listeId} />}
+          {route.type === 'sondages' && <Sondages key={route.id} groupId={route.id} />}
+          {route.type === 'sondage' && (
+            <Sondage key={route.sondageId} groupId={route.id} sondageId={route.sondageId} />
+          )}
+          {route.type === 'depenses' && <Depenses key={route.id} groupId={route.id} />}
+          {route.type === 'fils' && <Fils key={route.id} groupId={route.id} />}
+          {route.type === 'fil' && <Fil key={route.filId} groupId={route.id} filId={route.filId} />}
+          {route.type === 'albums' && <Albums key={route.id} groupId={route.id} albumId={route.albumId} />}
+          {route.type === 'evenement-nouveau' && <NouvelEvenement key={route.id} groupId={route.id} />}
+          {route.type === 'evenement' && (
+            <Evenement key={route.evenementId} groupId={route.id} evenementId={route.evenementId} />
+          )}
+        </FournisseurGroupe>
+      )}
+    </>
+  );
+
+  const dialoguesGlobaux = (
+    <>
+      <FeuilleCreation
+        ouvert={feuilleOuverte}
+        groupes={moi.groupes}
+        groupeInitial={groupeCourant}
+        boutonsOuvrants={boutonsOuvrants}
+        onFermer={() => setFeuilleOuverte(false)}
+      />
+      <ScannerQrDialog ouvert={scannerOuvert} onFermer={() => setScannerOuvert(false)} />
+      <BanniereInstallation />
+    </>
+  );
+
+  if (estTelephone) {
+    const racine = estPageRacineMobile(route);
+    const titreEntete = route.type === 'groupe' ? (groupeActifObj?.name ?? titreDeRoute(route)) : titreDeRoute(route);
+    const sousTitreEntete =
+      route.type === 'groupe'
+        ? t(groupeActifObj?.role === 'admin' ? 'groupe.role_admin_court' : 'groupe.role_member_court')
+        : groupeActifObj?.name;
+
+    return (
+      <div className="m-app" data-interface-mode={modeInterface}>
+        <a
+          href="#contenu-principal"
+          className="lien-evitement"
+          onClick={(e) => {
+            // Pas de changement de fragment : l'historique reste intact et le routeur n'est pas sollicité.
+            e.preventDefault();
+            document.getElementById('contenu-principal')?.focus();
+          }}
+        >
+          {t('nav.evitement')}
+        </a>
+
+        <header className="m-header">
+          <div className="m-header-left">
+            {racine ? (
+              <a href="#/" className="m-brand" aria-label={t('nav.accueil')}>
+                <img src="/icons/logo.png" alt={''} className="m-brand-logo" aria-hidden="true" />
+                <span className="m-brand-name">{t('app.nom')}</span>
+                {route.type !== 'accueil' && route.type !== 'connexion' && route.type !== 'inscription' && (
+                  <span className="m-badge m-badge--primary">{titreDeRoute(route)}</span>
+                )}
+              </a>
+            ) : (
+              <>
+                <a href={lienRetourMobile(route)} className="m-header-back" aria-label={t('commun.retour')}>
+                  <IconeRetour className="icone" />
+                </a>
+                <div className="m-header-titles">
+                  <p className="m-header-title">{titreEntete}</p>
+                  {sousTitreEntete !== undefined && (
+                    <span className={`m-header-subtitle couleur-${couleurGroupeActif}`}>
+                      {groupeActifObj !== undefined && (
+                        <span className="m-dot" style={{ background: 'var(--c, var(--primaire))' }} aria-hidden="true" />
+                      )}
+                      <span className="m-truncate">{sousTitreEntete}</span>
+                    </span>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+          <div className="m-header-right">
+            <button
+              type="button"
+              className="m-header-icon-btn"
+              aria-label={t('scanner_qr.ouvrir')}
+              title={t('scanner_qr.ouvrir')}
+              onClick={() => setScannerOuvert(true)}
+            >
+              <IconeQrCode className="icone" />
+            </button>
+            <button
+              type="button"
+              className="m-header-icon-btn"
+              aria-label={t('app.basculer_theme')}
+              title={t('app.basculer_theme')}
+              onClick={basculerTheme}
+            >
+              {themeEffectif === 'sombre' ? <IconeSoleil className="icone" /> : <IconeLune className="icone" />}
+            </button>
+            <button
+              ref={boutonAvatarMobile}
+              type="button"
+              className="m-avatar-trigger"
+              aria-haspopup="dialog"
+              aria-expanded={tiroirCompteOuvert}
+              aria-label={t('nav.menu_compte', { nom: moi.display_name })}
+              onClick={() => setTiroirCompteOuvert(true)}
+            >
+              {moi.avatar_url !== null ? (
+                <img
+                  src={moi.avatar_url}
+                  alt={''}
+                  className="m-avatar m-avatar--sm"
+                  style={{ objectFit: 'cover' }}
+                  aria-hidden="true"
+                />
+              ) : (
+                <span className="m-avatar m-avatar--sm" aria-hidden="true">
+                  {initiales}
+                </span>
+              )}
+              {moi.invitations_en_attente > 0 && (
+                <span className="m-avatar-trigger-dot" aria-label={t('nav.invitations')} />
+              )}
+            </button>
+          </div>
+        </header>
+
+        <main id="contenu-principal" tabIndex={-1} className="m-main">
+          <h1 className="sr-only">{titreDeRoute(route)}</h1>
+          <div key={cleTransition} className="m-page m-page--enter">
+            <BanniereNotificationsPush />
+            {contenuRoutes}
+          </div>
+        </main>
+
+        <nav className="m-tabbar" aria-label={t('nav.mobile')}>
+          <a
+            href="#/"
+            className={`m-tab${route.type === 'accueil' ? ' m-is-active' : ''}`}
+            aria-current={route.type === 'accueil' ? 'page' : undefined}
+          >
+            <span className="m-tab-icon-wrap" aria-hidden="true">
+              <IconeTableauDeBord />
+            </span>
+            <span>{t('nav.accueil')}</span>
+          </a>
+          <a
+            href="#/groupes"
+            className={`m-tab${route.type === 'groupes' || groupeCourant !== '' ? ' m-is-active' : ''}`}
+            aria-current={route.type === 'groupes' ? 'page' : undefined}
+          >
+            <span className="m-tab-icon-wrap" aria-hidden="true">
+              <IconeGroupes />
+            </span>
+            <span>{t('nav.groupes_mobile')}</span>
+          </a>
+          <button
+            type="button"
+            ref={boutonCreer}
+            className={`m-tab m-tab--create${route.type === 'nouveau' ? ' m-is-active' : ''}`}
+            aria-haspopup="dialog"
+            aria-expanded={feuilleOuverte && origineFeuille === 'bandeau'}
+            onClick={() => ouvrirFeuille('bandeau')}
+          >
+            <span className="m-tab-create-orb" aria-hidden="true">
+              <IconePlus />
+            </span>
+            <span>{t('nav.creer_mobile')}</span>
+          </button>
+          <a
+            href="#/notifications"
+            className={`m-tab${enNotifications ? ' m-is-active' : ''}`}
+            aria-current={enNotifications ? 'page' : undefined}
+          >
+            <span className="m-tab-icon-wrap">
+              <IconeCloche />
+              {badgeNotifications > 0 && (
+                <span className="m-tab-badge">{badgeNotifications > 99 ? '99+' : badgeNotifications}</span>
+              )}
+            </span>
+            <span>{t('nav.notifs_mobile')}</span>
+          </a>
+          <a
+            href="#/compte"
+            className={`m-tab${route.type === 'compte' ? ' m-is-active' : ''}`}
+            aria-current={route.type === 'compte' ? 'page' : undefined}
+          >
+            <span className="m-tab-icon-wrap" aria-hidden="true">
+              <IconeUtilisateur />
+            </span>
+            <span>{t('nav.compte_mobile')}</span>
+          </a>
+        </nav>
+
+        {tiroirCompteOuvert && (
+          <div
+            className="m-sheet-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t('nav.menu_compte', { nom: moi.display_name })}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) fermerTiroirCompte();
+            }}
+          >
+            <div className="m-sheet">
+              <div className="m-sheet-handle" aria-hidden="true" />
+              <div className="m-row-between">
+                <div className="m-row">
+                  {moi.avatar_url !== null ? (
+                    <img
+                      src={moi.avatar_url}
+                      alt={''}
+                      className="m-avatar m-avatar--lg"
+                      style={{ objectFit: 'cover' }}
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <span className="m-avatar m-avatar--lg" aria-hidden="true">
+                      {initiales}
+                    </span>
+                  )}
+                  <div>
+                    <div className="fw-700">{moi.display_name}</div>
+                    <div className="text-xs m-muted">{t('nav.pseudo', { pseudo: moi.username })}</div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="m-header-back"
+                  style={{ margin: 0 }}
+                  aria-label={t('creation.fermer')}
+                  onClick={fermerTiroirCompte}
+                >
+                  <IconeFermer />
+                </button>
+              </div>
+              <div className="m-stack-sm">
+                <a href="#/compte" className="m-menu-item" style={{ textDecoration: 'none' }} onClick={() => setTiroirCompteOuvert(false)}>
+                  <span className="m-row">
+                    <IconeUtilisateur />
+                    <span>{t('nav.compte')}</span>
+                  </span>
+                  <IconeChevronDroit />
+                </a>
+                <a href="#/invitations" className="m-menu-item" style={{ textDecoration: 'none' }} onClick={() => setTiroirCompteOuvert(false)}>
+                  <span className="m-row">
+                    <IconeQrCode />
+                    <span>{t('nav.invitations')}</span>
+                  </span>
+                  {moi.invitations_en_attente > 0 ? (
+                    <span className="count-badge">{moi.invitations_en_attente}</span>
+                  ) : (
+                    <IconeChevronDroit />
+                  )}
+                </a>
+                <a href="#/connaissances" className="m-menu-item" style={{ textDecoration: 'none' }} onClick={() => setTiroirCompteOuvert(false)}>
+                  <span className="m-row">
+                    <IconeConnaissances />
+                    <span>{t('nav.connaissances')}</span>
+                  </span>
+                  <IconeChevronDroit />
+                </a>
+                <a href="#/exploitation" className="m-menu-item" style={{ textDecoration: 'none' }} onClick={() => setTiroirCompteOuvert(false)}>
+                  <span className="m-row">
+                    <IconeInfo />
+                    <span>{t('exploitation.lien')}</span>
+                  </span>
+                  <IconeChevronDroit />
+                </a>
+                <button type="button" className="m-menu-item" onClick={basculerTheme}>
+                  <span className="m-row">
+                    {themeEffectif === 'sombre' ? <IconeSoleil /> : <IconeLune />}
+                    <span>
+                      {t('app.theme_courant', {
+                        libelle: t('compte.apparence_titre'),
+                        theme: t(themeEffectif === 'sombre' ? 'compte.theme_sombre' : 'compte.theme_clair'),
+                      })}
+                    </span>
+                  </span>
+                  <span className="m-badge">{t(themeEffectif === 'sombre' ? 'compte.theme_clair' : 'compte.theme_sombre')}</span>
+                </button>
+                <button
+                  type="button"
+                  className="m-menu-item"
+                  onClick={() => {
+                    setTiroirCompteOuvert(false);
+                    gererDeconnexion();
+                  }}
+                >
+                  <span className="m-row">
+                    <IconeDeconnexion />
+                    <span>{t('nav.deconnexion')}</span>
+                  </span>
+                  <IconeChevronDroit />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {dialoguesGlobaux}
+      </div>
+    );
+  }
+
+  const titreTopbar =
+    route.type === 'accueil'
+      ? t('tableau.bonjour', { nom: moi.display_name })
+      : route.type === 'groupe' && groupeActifObj !== undefined
+        ? groupeActifObj.name
+        : titreDeRoute(route);
+
   return (
-    <div className="coque-app" data-interface-mode={modeInterface}>
+    <div className="d-app" data-interface-mode={modeInterface}>
       <a
         href="#contenu-principal"
         className="lien-evitement"
@@ -446,475 +1110,336 @@ export function App() {
       >
         {t('nav.evitement')}
       </a>
-      <aside className="barre-laterale" aria-label={t('nav.laterale')}>
-        <div className="barre-laterale-haut">
-          <div className="barre-laterale-entete">
-            <a href="#/" className="marque">
-              <span className="marque-logo-boite" aria-hidden="true">
-                <img src="/icons/logo.png" alt={''} className="marque-logo" aria-hidden="true" />
-              </span>
-              <span className="marque-texte-pile">
-                <span className="marque-nom">{t('app.nom')}</span>
-                <span className="marque-accroche">{t('app.accroche')}</span>
-              </span>
-            </a>
-            <button
-              type="button"
-              ref={boutonCreerLateral}
-              className="bouton-creer-principal"
-              aria-haspopup="dialog"
-              aria-expanded={feuilleOuverte && origineFeuille === 'laterale'}
-              onClick={() => ouvrirFeuille('laterale')}
-            >
-              <IconePlus className="nav-laterale-icone" />
-              <span>{t('nav.creer')}</span>
-            </button>
-          </div>
 
-          <nav className="nav-laterale" aria-label={t('nav.principale')}>
+      <aside className="d-sidebar" aria-label={t('nav.laterale')}>
+        <div className="d-sidebar-scroll">
+          <a href="#/" className="d-brand" style={{ textDecoration: 'none' }}>
+            <span className="d-brand-logo-wrap" aria-hidden="true">
+              <img src="/icons/logo.png" alt={''} className="d-brand-logo" />
+            </span>
+            <span className="d-brand-text">
+              <span className="d-brand-name">{t('app.nom')}</span>
+              <span className="d-brand-sub">{t('app.accroche')}</span>
+            </span>
+          </a>
+
+          <button
+            type="button"
+            ref={boutonCreerLateral}
+            className="d-create-btn"
+            aria-haspopup="dialog"
+            aria-expanded={feuilleOuverte && origineFeuille === 'laterale'}
+            onClick={() => ouvrirFeuille('laterale')}
+          >
+            <IconePlus />
+            <span>{t('nav.creer')}</span>
+          </button>
+
+          <nav className="d-nav-section" aria-label={t('nav.principale')}>
+            <div className="d-nav-heading">
+              <span>{t('nav.espace_personnel')}</span>
+            </div>
             <a
               href="#/"
-              className={`nav-laterale-lien${route.type === 'accueil' ? ' actif' : ''}`}
+              className={`d-nav-item${route.type === 'accueil' ? ' is-active' : ''}`}
+              style={{ textDecoration: 'none' }}
               aria-current={route.type === 'accueil' ? 'page' : undefined}
             >
-              <span className="nav-laterale-lien-principal">
-                <IconeTableauDeBord className="nav-laterale-icone" />
+              <span className="d-nav-item-main">
+                <IconeTableauDeBord />
                 <span>{t('nav.accueil')}</span>
               </span>
             </a>
             <a
               href="#/notifications"
-              className={`nav-laterale-lien${enNotifications ? ' actif' : ''}`}
+              className={`d-nav-item${enNotifications ? ' is-active' : ''}`}
+              style={{ textDecoration: 'none' }}
               aria-current={enNotifications ? 'page' : undefined}
             >
-              <span className="nav-laterale-lien-principal">
-                <IconeCloche className="nav-laterale-icone" />
+              <span className="d-nav-item-main">
+                <IconeCloche />
                 <span>{t('nav.notifications')}</span>
               </span>
-              {badgeNotifications > 0 && <span className="badge-alerte nav-laterale-badge">{badgeNotifications}</span>}
+              {badgeNotifications > 0 && <span className="count-badge">{badgeNotifications}</span>}
             </a>
             <a
               href="#/invitations"
-              className={`nav-laterale-lien${route.type === 'invitations' ? ' actif' : ''}`}
+              className={`d-nav-item${route.type === 'invitations' ? ' is-active' : ''}`}
+              style={{ textDecoration: 'none' }}
               aria-current={route.type === 'invitations' ? 'page' : undefined}
             >
-              <span className="nav-laterale-lien-principal">
-                <IconeQrCode className="nav-laterale-icone" />
+              <span className="d-nav-item-main">
+                <IconeQrCode />
                 <span>{t('nav.invitations')}</span>
               </span>
-              {moi.invitations_en_attente > 0 && (
-                <span className="badge-alerte nav-laterale-badge">{moi.invitations_en_attente}</span>
-              )}
+              {moi.invitations_en_attente > 0 && <span className="count-badge">{moi.invitations_en_attente}</span>}
             </a>
             <a
               href="#/connaissances"
-              className={`nav-laterale-lien${route.type === 'connaissances' ? ' actif' : ''}`}
+              className={`d-nav-item${route.type === 'connaissances' ? ' is-active' : ''}`}
+              style={{ textDecoration: 'none' }}
               aria-current={route.type === 'connaissances' ? 'page' : undefined}
             >
-              <span className="nav-laterale-lien-principal">
-                <IconeConnaissances className="nav-laterale-icone" />
+              <span className="d-nav-item-main">
+                <IconeConnaissances />
                 <span>{t('nav.connaissances')}</span>
               </span>
             </a>
             <a
               href="#/compte"
-              className={`nav-laterale-lien${route.type === 'compte' ? ' actif' : ''}`}
+              className={`d-nav-item${route.type === 'compte' ? ' is-active' : ''}`}
+              style={{ textDecoration: 'none' }}
               aria-current={route.type === 'compte' ? 'page' : undefined}
             >
-              <span className="nav-laterale-lien-principal">
-                <IconeUtilisateur className="nav-laterale-icone" />
+              <span className="d-nav-item-main">
+                <IconeUtilisateur />
                 <span>{t('nav.compte')}</span>
               </span>
             </a>
           </nav>
 
-          <div className="bloc-groupe-actif">
-            <div className="bloc-groupe-actif-entete">
-              <p className="bloc-groupe-actif-titre">{t('nav.mes_groupes')}</p>
+          <nav className="d-nav-section" aria-label={t('nav.mes_groupes')}>
+            <div className="d-nav-heading">
+              <span>{t('nav.mes_groupes')}</span>
               <a
                 href="#/nouveau"
-                className="bloc-groupe-actif-ajouter"
+                className="d-nav-heading-btn"
                 aria-label={t('nav.nouveau_groupe')}
                 title={t('nav.nouveau_groupe')}
               >
-                <IconePlus className="icone-mini" />
+                <IconePlus className="icone-sm" />
               </a>
             </div>
-            <nav className="nav-laterale-groupe" aria-label={t('nav.mes_groupes')}>
-              {moi.groupes.map((g, index) => {
-                const actif = groupeCourant === g.group_id;
-                const couleur = COULEURS_GROUPES[index % COULEURS_GROUPES.length] ?? 'indigo';
-                const baseGroupe = `#/groupe/${encodeURIComponent(g.group_id)}`;
-                const afficherSousNav = modeInterface === 'pc' && actif;
-                const sousLiens = [
-                  {
-                    id: 'apercu',
-                    href: baseGroupe,
-                    libelle: t('groupe_nav.apercu'),
-                    icone: <IconeGroupes className="icone-mini" />,
-                    courant: route.type === 'groupe',
-                  },
-                  {
-                    id: 'agenda',
-                    href: `${baseGroupe}/agenda`,
-                    libelle: t('groupe_nav.agenda'),
-                    icone: <IconeCalendrier className="icone-mini" />,
-                    courant: route.type === 'agenda' || route.type === 'evenement' || route.type === 'evenement-nouveau',
-                  },
-                  {
-                    id: 'listes',
-                    href: `${baseGroupe}/listes`,
-                    libelle: t('groupe_nav.listes'),
-                    icone: <IconeListe className="icone-mini" />,
-                    courant: route.type === 'listes' || route.type === 'liste',
-                  },
-                  {
-                    id: 'sondages',
-                    href: `${baseGroupe}/sondages`,
-                    libelle: t('groupe_nav.sondages'),
-                    icone: <IconeSondage className="icone-mini" />,
-                    courant: route.type === 'sondages' || route.type === 'sondage',
-                  },
-                  {
-                    id: 'depenses',
-                    href: `${baseGroupe}/depenses`,
-                    libelle: t('groupe_nav.depenses'),
-                    icone: <IconeRecu className="icone-mini" />,
-                    courant: route.type === 'depenses',
-                  },
-                  {
-                    id: 'fils',
-                    href: `${baseGroupe}/fils`,
-                    libelle: t('groupe_nav.fils'),
-                    icone: <IconeMessage className="icone-mini" />,
-                    courant: route.type === 'fils' || route.type === 'fil',
-                  },
-                ];
-                return (
-                  <div key={g.group_id} className={`nav-laterale-groupe-bloc bordure-${couleur}`}>
-                    <a
-                      href={baseGroupe}
-                      className={`nav-laterale-lien${actif ? ' actif' : ''}`}
-                      aria-current={actif && !afficherSousNav ? 'page' : undefined}
-                    >
-                      <span className="nav-laterale-lien-principal">
-                        <span className={`groupe-pastille-nav couleur-${couleur}`} aria-hidden="true" />
-                        <span className="nav-groupe-nom">{g.name}</span>
-                      </span>
-                    </a>
-                    {afficherSousNav && (
-                      <div className="nav-laterale-sous-groupe">
-                        {sousLiens.map((s) => (
-                          <a
-                            key={s.id}
-                            href={s.href}
-                            className={`nav-laterale-sous-lien${s.courant ? ' actif' : ''}`}
-                            aria-current={s.courant ? 'page' : undefined}
-                          >
+            {moi.groupes.map((g, index) => {
+              const actif = groupeCourant === g.group_id;
+              const couleur = COULEURS_GROUPES[index % COULEURS_GROUPES.length] ?? 'indigo';
+              const baseGroupe = `#/groupe/${encodeURIComponent(g.group_id)}`;
+              const sousLiens = [
+                {
+                  id: 'apercu',
+                  href: baseGroupe,
+                  libelle: t('groupe_nav.apercu'),
+                  icone: <IconeGroupes className="icone-sm" />,
+                  courant: route.type === 'groupe',
+                },
+                {
+                  id: 'agenda',
+                  href: `${baseGroupe}/agenda`,
+                  libelle: t('groupe_nav.agenda'),
+                  icone: <IconeCalendrier className="icone-sm" />,
+                  courant: route.type === 'agenda' || route.type === 'evenement' || route.type === 'evenement-nouveau',
+                },
+                {
+                  id: 'listes',
+                  href: `${baseGroupe}/listes`,
+                  libelle: t('groupe_nav.listes'),
+                  icone: <IconeListe className="icone-sm" />,
+                  courant: route.type === 'listes' || route.type === 'liste',
+                },
+                {
+                  id: 'sondages',
+                  href: `${baseGroupe}/sondages`,
+                  libelle: t('groupe_nav.sondages'),
+                  icone: <IconeSondage className="icone-sm" />,
+                  courant: route.type === 'sondages' || route.type === 'sondage',
+                },
+                {
+                  id: 'depenses',
+                  href: `${baseGroupe}/depenses`,
+                  libelle: t('groupe_nav.depenses'),
+                  icone: <IconeRecu className="icone-sm" />,
+                  courant: route.type === 'depenses',
+                },
+                {
+                  id: 'fils',
+                  href: `${baseGroupe}/fils`,
+                  libelle: t('groupe_nav.fils'),
+                  icone: <IconeMessage className="icone-sm" />,
+                  courant: route.type === 'fils' || route.type === 'fil',
+                },
+              ];
+              return (
+                <div key={g.group_id} className={`d-group-block couleur-${couleur}`}>
+                  <a
+                    href={baseGroupe}
+                    className={`d-group-btn${actif ? ' is-active' : ''}`}
+                    style={{ textDecoration: 'none' }}
+                    aria-current={actif && route.type === 'groupe' ? 'page' : undefined}
+                  >
+                    <span className="d-nav-item-main">
+                      <span className="d-group-dot" aria-hidden="true" />
+                      <span>{g.name}</span>
+                    </span>
+                    <span className="d-group-count">
+                      {t(g.role === 'admin' ? 'groupe.role_admin_court' : 'groupe.role_member_court')}
+                    </span>
+                  </a>
+                  {actif && (
+                    <div className="d-group-subnav">
+                      {sousLiens.map((s) => (
+                        <a
+                          key={s.id}
+                          href={s.href}
+                          className={`d-group-sublink${s.courant ? ' is-active' : ''}`}
+                          style={{ textDecoration: 'none' }}
+                          aria-current={s.courant ? 'page' : undefined}
+                        >
+                          <span className="d-sublink-left">
                             {s.icone}
                             <span>{s.libelle}</span>
-                          </a>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-              {moi.groupes.length === 0 && (
-                <a href="#/nouveau" className="nav-laterale-lien">
-                  <span className="nav-laterale-lien-principal">
-                    <IconePlus className="nav-laterale-icone" />
-                    <span>{t('nav.nouveau_groupe')}</span>
-                  </span>
-                </a>
-              )}
-            </nav>
-          </div>
+                          </span>
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+            {moi.groupes.length === 0 && (
+              <a href="#/nouveau" className="d-nav-item" style={{ textDecoration: 'none' }}>
+                <span className="d-nav-item-main">
+                  <IconePlus />
+                  <span>{t('nav.nouveau_groupe')}</span>
+                </span>
+              </a>
+            )}
+          </nav>
         </div>
 
-        <div className="barre-laterale-pied">
-          <a href="#/compte" className={`barre-laterale-utilisateur${route.type === 'compte' ? ' actif' : ''}`}>
+        <div className="d-sidebar-footer">
+          <a href="#/compte" className={`d-user-btn${route.type === 'compte' ? ' is-active' : ''}`} style={{ textDecoration: 'none' }}>
             {moi.avatar_url !== null ? (
-              <img src={moi.avatar_url} alt={t('avatar.alt', { nom: moi.display_name })} className="avatar-photo" />
+              <img
+                src={moi.avatar_url}
+                alt={t('avatar.alt', { nom: moi.display_name })}
+                className="avatar avatar-sm"
+                style={{ objectFit: 'cover' }}
+              />
             ) : (
-              <span className="avatar-initiales" aria-hidden="true">
+              <span className="avatar avatar-sm" aria-hidden="true">
                 {initiales}
               </span>
             )}
-            <span className="barre-laterale-utilisateur-texte">
-              <strong className="barre-laterale-utilisateur-nom">{moi.display_name}</strong>
-              <span className="barre-laterale-utilisateur-pseudo">{t('nav.pseudo', { pseudo: moi.username })}</span>
+            <span className="d-user-meta">
+              <span className="d-user-name">{moi.display_name}</span>
+              <span className="d-user-email">{t('nav.pseudo', { pseudo: moi.username })}</span>
             </span>
           </a>
+          <div className="d-footer-links">
+            <a
+              href="#/exploitation"
+              className={`d-footer-pill${route.type === 'exploitation' ? ' is-active' : ''}`}
+              style={{ textDecoration: 'none' }}
+            >
+              <IconeInfo className="icone-sm" />
+              <span>{t('exploitation.lien')}</span>
+            </a>
+            <button type="button" className="d-footer-pill" onClick={basculerTheme} title={t('app.basculer_theme')}>
+              {themeEffectif === 'sombre' ? <IconeSoleil className="icone-sm" /> : <IconeLune className="icone-sm" />}
+              <span>{t(themeEffectif === 'sombre' ? 'compte.theme_clair' : 'compte.theme_sombre')}</span>
+            </button>
+          </div>
           <button
             type="button"
-            className="bouton-deconnexion-laterale"
+            className="d-footer-pill"
             aria-label={t('nav.deconnexion')}
             onClick={gererDeconnexion}
           >
-            <IconeDeconnexion className="nav-laterale-icone" />
+            <IconeDeconnexion className="icone-sm" />
             <span>{t('nav.deconnexion')}</span>
           </button>
         </div>
       </aside>
 
-      <main id="contenu-principal" tabIndex={-1} className="contenu-principal">
+      <main id="contenu-principal" tabIndex={-1} className="d-main">
         <h1 className="sr-only">{titreDeRoute(route)}</h1>
-        <header className="entete">
-          <a href="#/" className="marque">
-            <span className="marque-logo-boite" aria-hidden="true">
-              <img src="/icons/logo.png" alt={''} className="marque-logo" aria-hidden="true" />
-            </span>
-            <span className="marque-texte">{t('app.nom')}</span>
-          </a>
-          <select
-            className="selecteur-groupe"
-            aria-label={t('nav.selecteur')}
-            value={groupeCourant}
-            onChange={(e) => aller(e.target.value === '' ? '#/' : `#/groupe/${encodeURIComponent(e.target.value)}`)}
-          >
-            <option value="">{libelleTousGroupes}</option>
-            {moi.groupes.map((g) => (
-              <option key={g.group_id} value={g.group_id}>
-                {g.name}
-              </option>
-            ))}
-          </select>
-          <div className="entete-actions-mobile">
-            <button
-              type="button"
-              className="bouton-icone-entete"
-              aria-label={t('scanner_qr.ouvrir')}
-              onClick={() => setScannerOuvert(true)}
+
+        <header className="d-topbar">
+          <div className="d-topbar-left">
+            <div className="d-breadcrumbs">
+              <a href="#/" className="d-crumb-btn" style={{ textDecoration: 'none' }}>
+                {t('app.nom')}
+              </a>
+              {groupeActifObj !== undefined ? (
+                <>
+                  <span aria-hidden="true">{t('nav.fil_ariane_separateur')}</span>
+                  <a href="#/groupes" className="d-crumb-btn" style={{ textDecoration: 'none' }}>
+                    {t('nav.mes_groupes')}
+                  </a>
+                  <span aria-hidden="true">{t('nav.fil_ariane_separateur')}</span>
+                  {route.type === 'groupe' ? (
+                    <span>{groupeActifObj.name}</span>
+                  ) : (
+                    <>
+                      <a
+                        href={`#/groupe/${encodeURIComponent(groupeActifObj.group_id)}`}
+                        className="d-crumb-btn"
+                        style={{ textDecoration: 'none' }}
+                      >
+                        {groupeActifObj.name}
+                      </a>
+                      <span aria-hidden="true">{t('nav.fil_ariane_separateur')}</span>
+                      <span>{titreDeRoute(route)}</span>
+                    </>
+                  )}
+                </>
+              ) : (
+                route.type !== 'accueil' && (
+                  <>
+                    <span aria-hidden="true">{t('nav.fil_ariane_separateur')}</span>
+                    <span>{titreDeRoute(route)}</span>
+                  </>
+                )
+              )}
+            </div>
+            <div className="d-topbar-title-row">
+              <p className="d-page-title">{titreTopbar}</p>
+              {groupeActifObj !== undefined && (
+                <span className="badge badge-primary">
+                  {t(groupeActifObj.role === 'admin' ? 'groupe.role_admin_court' : 'groupe.role_member_court')}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="d-topbar-actions">
+            <select
+              className="selecteur-groupe"
+              aria-label={t('nav.selecteur')}
+              value={groupeCourant}
+              onChange={(e) => aller(e.target.value === '' ? '#/' : `#/groupe/${encodeURIComponent(e.target.value)}`)}
             >
-              <IconeQrCode className="icone-bouton" />
+              <option value="">{libelleTousGroupes}</option>
+              {moi.groupes.map((g) => (
+                <option key={g.group_id} value={g.group_id}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setScannerOuvert(true)}>
+              <IconeQrCode className="icone-sm" />
+              <span>{t('scanner_qr.ouvrir')}</span>
             </button>
-            <a
-              href="#/connaissances"
-              className={`bouton-icone-entete${route.type === 'connaissances' ? ' actif' : ''}`}
-              aria-label={t('nav.connaissances')}
-              aria-current={route.type === 'connaissances' ? 'page' : undefined}
-            >
-              <IconeConnaissances className="icone-bouton" />
-            </a>
+            {groupeCourant !== '' && (
+              <a
+                href={`#/groupe/${encodeURIComponent(groupeCourant)}/evenement-nouveau`}
+                className="btn btn-primary btn-sm"
+                style={{ textDecoration: 'none' }}
+              >
+                <IconePlus className="icone-sm" />
+                <span>{t('agenda.nouvel_evenement')}</span>
+              </a>
+            )}
           </div>
         </header>
-        <BanniereNotificationsPush />
 
-        <div
-          key={
-            route.type === 'connexion' || route.type === 'inscription'
-              ? 'accueil'
-              : `${route.type}:${groupeCourant}`
-          }
-          className="accueil transition-page"
-        >
-          {avis !== null && <p role="status" className="message-avertissement">{avis}</p>}
-          {invitationOuverte && (
-            <InvitationLien
-              jeton={jetonInvitation}
-              codeQr={codeQrInvitation}
-              connecte
-              onAcceptee={accepterInvitation}
-              onRefusee={refuserInvitation}
-              onAbandon={oublierInvitation}
-            />
-          )}
-          {!invitationOuverte && (jetonInvitation !== null || codeQrInvitation !== null) && (
-            <div className="message-avertissement">
-              <p>{t('lien.en_attente')}</p>
-              <button type="button" className="bouton-primaire" onClick={() => setInvitationOuverte(true)}>
-                {t('lien.reprendre')}
-              </button>
-            </div>
-          )}
-          {!invitationOuverte &&
-            (route.type === 'accueil' || route.type === 'connexion' || route.type === 'inscription') && (
-              <TableauDeBord moi={moi} />
-            )}
-          {!invitationOuverte && route.type === 'groupes' && (
-            <section className="page-groupes-mobile">
-              <div className="page-entete-ligne">
-                <h2 className="page-titre-visible">{t('nav.mes_groupes')}</h2>
-                <a href="#/nouveau" className="bouton bouton-primaire">
-                  <IconePlus />
-                  <span>{t('nav.nouveau_groupe')}</span>
-                </a>
-              </div>
-              {moi.groupes.length === 0 ? (
-                <p className="discret">{t('tableau.groupes_vide')}</p>
-              ) : (
-                <div className={`liste-groupes-compacte${modeInterface === 'pc' ? ' liste-groupes-grille' : ''}`}>
-                  {moi.groupes.map((g, index) => {
-                    const base = `#/groupe/${encodeURIComponent(g.group_id)}`;
-                    const couleur = COULEURS_GROUPES[index % COULEURS_GROUPES.length] ?? 'indigo';
-                    return (
-                      <article key={g.group_id} className={`tuile-groupe bordure-${couleur}`}>
-                        <div className="tuile-groupe-haut">
-                          <a href={base} className="tuile-groupe-nom">
-                            <span
-                              className={`groupe-pastille-nav couleur-${couleur}`}
-                              aria-hidden="true"
-                            />
-                            <span>{g.name}</span>
-                          </a>
-                          <span className={`pilule pilule-role-${g.role}`}>
-                            {t(g.role === 'admin' ? 'tableau.role_admin' : 'tableau.role_member')}
-                          </span>
-                        </div>
-                        <div className="tuile-groupe-liens">
-                          <a href={`${base}/agenda`} className="pilule-lien pilule-lien-agenda">
-                            {t('tableau.raccourci_agenda')}
-                          </a>
-                          <a href={`${base}/listes`} className="pilule-lien">
-                            {t('tableau.raccourci_listes')}
-                          </a>
-                          <a href={`${base}/depenses`} className="pilule-lien pilule-lien-depenses">
-                            {t('tableau.raccourci_depenses')}
-                          </a>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              )}
-            </section>
-          )}
-          {!invitationOuverte && route.type === 'nouveau' && (
-            <NouveauGroupe
-              onCree={(id) => {
-                recharger();
-                aller(`#/groupe/${encodeURIComponent(id)}`);
-              }}
-            />
-          )}
-          {!invitationOuverte && route.type === 'invitations' && <Invitations onChange={recharger} />}
-          {!invitationOuverte && route.type === 'notifications' && (
-            <Notifications groupes={moi.groupes} onChange={rafraichirNotifications} onInvitationRepondue={recharger} />
-          )}
-          {!invitationOuverte && route.type === 'connaissances' && <Connaissances />}
-          {!invitationOuverte && route.type === 'compte' && (
-            <Compte
-              moi={moi}
-              groupes={moi.groupes}
-              infoVersion={infoVersion}
-              onProfilChange={recharger}
-              onDeconnexion={gererDeconnexion}
-            />
-          )}
-          {!invitationOuverte && route.type === 'agenda-perso' && (
-            <EvenementPersonnel key={route.creneauId} creneauId={route.creneauId} />
-          )}
-          {!invitationOuverte && route.type === 'exploitation' && <Exploitation serviceEmail={moi.service_email} />}
-          {!invitationOuverte && route.type === 'introuvable' && (
-            <section className="carte">
-              <h2>{t('introuvable.titre')}</h2>
-              <p>{t('introuvable.message')}</p>
-              <p>
-                <a href="#/" className="bouton bouton-primaire">
-                  {t('introuvable.retour')}
-                </a>
-              </p>
-            </section>
-          )}
-          {!invitationOuverte && groupeCourant !== '' && (
-            <FournisseurGroupe key={groupeCourant} groupId={groupeCourant} nomInitial={groupeActifObj?.name}>
-              {route.type === 'groupe' && (
-                <Groupe
-                  key={route.id}
-                  groupId={route.id}
-                  serviceEmail={moi.service_email}
-                  onQuitte={() => {
-                    recharger();
-                    aller('#/');
-                  }}
-                />
-              )}
-              {route.type === 'agenda' && <Agenda key={route.id} groupId={route.id} />}
-              {route.type === 'listes' && <Listes key={route.id} groupId={route.id} />}
-              {route.type === 'liste' && <Liste key={route.listeId} groupId={route.id} listeId={route.listeId} />}
-              {route.type === 'sondages' && <Sondages key={route.id} groupId={route.id} />}
-              {route.type === 'sondage' && (
-                <Sondage key={route.sondageId} groupId={route.id} sondageId={route.sondageId} />
-              )}
-              {route.type === 'depenses' && <Depenses key={route.id} groupId={route.id} />}
-              {route.type === 'fils' && <Fils key={route.id} groupId={route.id} />}
-              {route.type === 'fil' && <Fil key={route.filId} groupId={route.id} filId={route.filId} />}
-              {route.type === 'albums' && <Albums key={route.id} groupId={route.id} albumId={route.albumId} />}
-              {route.type === 'evenement-nouveau' && <NouvelEvenement key={route.id} groupId={route.id} />}
-              {route.type === 'evenement' && (
-                <Evenement key={route.evenementId} groupId={route.id} evenementId={route.evenementId} />
-              )}
-            </FournisseurGroupe>
-          )}
+        <div key={cleTransition} className="d-content transition-page">
+          <BanniereNotificationsPush />
+          {contenuRoutes}
         </div>
       </main>
 
-      <nav className="nav-mobile" aria-label={t('nav.mobile')}>
-        <a
-          href="#/"
-          className={`nav-mobile-lien${route.type === 'accueil' ? ' actif' : ''}`}
-          aria-current={route.type === 'accueil' ? 'page' : undefined}
-        >
-          <span className="nav-mobile-icone-boite">
-            <IconeTableauDeBord className="nav-mobile-icone" />
-          </span>
-          <span>{t('nav.accueil')}</span>
-        </a>
-        <a
-          href="#/groupes"
-          className={`nav-mobile-lien${route.type === 'groupes' || groupeCourant !== '' ? ' actif' : ''}`}
-          aria-current={route.type === 'groupes' ? 'page' : undefined}
-        >
-          <span className="nav-mobile-icone-boite">
-            <IconeGroupes className="nav-mobile-icone" />
-          </span>
-          <span>{t('nav.groupes_mobile')}</span>
-        </a>
-        <button
-          type="button"
-          ref={boutonCreer}
-          className={`nav-mobile-lien nav-mobile-bouton nav-mobile-bouton-central${route.type === 'nouveau' ? ' actif' : ''}`}
-          aria-haspopup="dialog"
-          aria-expanded={feuilleOuverte && origineFeuille === 'bandeau'}
-          onClick={() => ouvrirFeuille('bandeau')}
-        >
-          <span className="nav-mobile-cercle-plus" aria-hidden="true">
-            <IconePlus className="nav-mobile-icone" />
-          </span>
-          <span>{t('nav.creer_mobile')}</span>
-        </button>
-        <a
-          href="#/notifications"
-          className={`nav-mobile-lien${enNotifications ? ' actif' : ''}`}
-          aria-current={enNotifications ? 'page' : undefined}
-        >
-          <span className="nav-mobile-icone-boite">
-            <IconeCloche className="nav-mobile-icone" />
-            {badgeNotifications > 0 && <span className="badge-alerte nav-mobile-badge">{badgeNotifications}</span>}
-          </span>
-          <span>{t('nav.notifs_mobile')}</span>
-        </a>
-        <a
-          href="#/compte"
-          className={`nav-mobile-lien${route.type === 'compte' ? ' actif' : ''}`}
-          aria-current={route.type === 'compte' ? 'page' : undefined}
-        >
-          <span className="nav-mobile-icone-boite">
-            <IconeUtilisateur className="nav-mobile-icone" />
-          </span>
-          <span>{t('nav.compte_mobile')}</span>
-        </a>
-      </nav>
-      <FeuilleCreation
-        ouvert={feuilleOuverte}
-        groupes={moi.groupes}
-        groupeInitial={groupeCourant}
-        boutonsOuvrants={boutonsOuvrants}
-        onFermer={() => setFeuilleOuverte(false)}
-      />
-      <ScannerQrDialog ouvert={scannerOuvert} onFermer={() => setScannerOuvert(false)} />
-      <BanniereInstallation />
+      {dialoguesGlobaux}
     </div>
   );
 }
