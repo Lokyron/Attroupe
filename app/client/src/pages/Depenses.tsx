@@ -26,6 +26,7 @@ import { useGroupe } from '../components/FournisseurGroupe';
 import { IconeBalance, IconePoubelle, IconeRecu } from '../components/Icones';
 import { fusionnerEtats, premiereErreur } from '../hooks/etatsLecture';
 import { useLecture } from '../hooks/useLecture';
+import { useModeInterface } from '../hooks/useModeInterface';
 import { useSoumission } from '../hooks/useSoumission';
 import { t } from '../i18n';
 import { formaterMontantExposant } from '../lib/montants';
@@ -132,6 +133,7 @@ export function SectionDepenses({
   deviseCibleDefaut,
   membresFournis,
 }: PropsSectionDepenses) {
+  const modeInterface = useModeInterface();
   // Erreur des actions (écritures, rechargement partiel) ; celle de la lecture initiale est gérée par `ChargementPage`.
   const [erreur, setErreur] = useState<string | null>(null);
 
@@ -494,43 +496,8 @@ export function SectionDepenses({
       }}
       squelette={<SqueletteListe lignes={4} />}
     >
-      {donnees !== null && groupe !== null && soldes !== null && (
-        <div className="page-groupe-pile">
-          <Erreur message={erreur} />
-
-          {evenementId !== undefined && (estCloture || peutCloturer) && (
-            <div className="carte barre">
-              {estCloture ? (
-                <>
-                  <span role="status" className="pilule pilule-statut-maybe">
-                    {t('depenses.cloture_active')}
-                  </span>
-                  {peutCloturer && (
-                    <button
-                      type="button"
-                      className="bouton-compact"
-                      disabled={soumCloture.enCours}
-                      onClick={() => setConfirmation({ type: 'rouvrir' })}
-                    >
-                      {soumCloture.enCours ? t('commun.enregistrement') : t('depenses.reouvrir')}
-                    </button>
-                  )}
-                </>
-              ) : (
-                peutCloturer && (
-                  <button
-                    type="button"
-                    className="bouton-compact"
-                    disabled={soumCloture.enCours}
-                    onClick={() => setConfirmation({ type: 'cloturer' })}
-                  >
-                    {soumCloture.enCours ? t('commun.enregistrement') : t('depenses.cloturer')}
-                  </button>
-                )
-              )}
-            </div>
-          )}
-
+      {donnees !== null && groupe !== null && soldes !== null && (() => {
+        const carteSoldes = (
           <div className="carte">
             <div className="carte-entete">
               <h3 className="widget-titre">
@@ -632,9 +599,10 @@ export function SectionDepenses({
               </div>
             )}
           </div>
+        );
 
-          {!estCloture && formDepenseOuvert && (
-            <div ref={refFormDepense} className="carte">
+        const formulaireDepense = !estCloture && formDepenseOuvert && (
+          <div ref={refFormDepense} className="carte">
               <div className="carte-entete">
                 <h3>{t('depenses.ajouter_titre')}</h3>
               </div>
@@ -818,10 +786,10 @@ export function SectionDepenses({
                 </button>
               </form>
             </div>
-          )}
+        );
 
-          {!estCloture && formRembOuvert && actifs.length >= 2 && (
-            <div ref={refFormRemb} className="carte">
+        const formulaireRemboursement = !estCloture && formRembOuvert && actifs.length >= 2 && (
+          <div ref={refFormRemb} className="carte">
               <div className="carte-entete">
                 <h3>{t('depenses.declarer_remboursement')}</h3>
               </div>
@@ -930,8 +898,9 @@ export function SectionDepenses({
                 </button>
               </form>
             </div>
-          )}
+        );
 
+        const carteDepenses = (
           <div className="carte">
             <div className="carte-entete">
               <h3 className="widget-titre">
@@ -1038,9 +1007,10 @@ export function SectionDepenses({
               </>
             )}
           </div>
+        );
 
-          {(remboursements.length > 0 || (!estCloture && actifs.length >= 2)) && (
-            <div className="carte">
+        const carteReglements = (remboursements.length > 0 || (!estCloture && actifs.length >= 2)) && (
+          <div className="carte">
               <div className="carte-entete">
                 <h3>{t('depenses.reglements_titre')}</h3>
               </div>
@@ -1147,20 +1117,80 @@ export function SectionDepenses({
                 </>
               )}
             </div>
-          )}
+        );
 
-          <DialogueConfirmation
-            ouvert={confirmation !== null}
-            titre={textesConfirmation.titre}
-            consequence={textesConfirmation.consequence}
-            reversible={textesConfirmation.reversible}
-            libelleConfirmer={textesConfirmation.action}
-            danger={textesConfirmation.danger}
-            onConfirmer={confirmerAction}
-            onAnnuler={() => setConfirmation(null)}
-          />
-        </div>
-      )}
+        return (
+          <div className="page-groupe-pile">
+            <Erreur message={erreur} />
+
+            {evenementId !== undefined && (estCloture || peutCloturer) && (
+              <div className="carte barre">
+                {estCloture ? (
+                  <>
+                    <span role="status" className="pilule pilule-statut-maybe">
+                      {t('depenses.cloture_active')}
+                    </span>
+                    {peutCloturer && (
+                      <button
+                        type="button"
+                        className="bouton-compact"
+                        disabled={soumCloture.enCours}
+                        onClick={() => setConfirmation({ type: 'rouvrir' })}
+                      >
+                        {soumCloture.enCours ? t('commun.enregistrement') : t('depenses.reouvrir')}
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  peutCloturer && (
+                    <button
+                      type="button"
+                      className="bouton-compact"
+                      disabled={soumCloture.enCours}
+                      onClick={() => setConfirmation({ type: 'cloturer' })}
+                    >
+                      {soumCloture.enCours ? t('commun.enregistrement') : t('depenses.cloturer')}
+                    </button>
+                  )
+                )}
+              </div>
+            )}
+
+            {modeInterface === 'pc' ? (
+              <div className="depenses-grille-pc">
+                <div className="page-groupe-pile">
+                  {carteSoldes}
+                  {formulaireRemboursement}
+                  {carteReglements}
+                </div>
+                <div className="page-groupe-pile">
+                  {formulaireDepense}
+                  {carteDepenses}
+                </div>
+              </div>
+            ) : (
+              <>
+                {carteSoldes}
+                {formulaireDepense}
+                {formulaireRemboursement}
+                {carteDepenses}
+                {carteReglements}
+              </>
+            )}
+
+            <DialogueConfirmation
+              ouvert={confirmation !== null}
+              titre={textesConfirmation.titre}
+              consequence={textesConfirmation.consequence}
+              reversible={textesConfirmation.reversible}
+              libelleConfirmer={textesConfirmation.action}
+              danger={textesConfirmation.danger}
+              onConfirmer={confirmerAction}
+              onAnnuler={() => setConfirmation(null)}
+            />
+          </div>
+        );
+      })()}
     </ChargementPage>
   );
 }

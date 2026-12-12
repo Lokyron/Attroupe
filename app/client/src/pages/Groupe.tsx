@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   changerRole,
   inviter,
@@ -33,14 +33,20 @@ import { EnteteGroupe } from '../components/EnteteGroupe';
 import { Erreur, messageDe } from '../components/Erreur';
 import { useGroupe } from '../components/FournisseurGroupe';
 import {
+  IconeCalendrier,
   IconeCamera,
   IconeCopier,
   IconeEnveloppe,
   IconeGroupes,
+  IconeListe,
+  IconeMessage,
   IconeParametres,
+  IconeRecu,
+  IconeSondage,
 } from '../components/Icones';
 import { fusionnerEtats, premiereErreur } from '../hooks/etatsLecture';
 import { useLecture } from '../hooks/useLecture';
+import { useModeInterface } from '../hooks/useModeInterface';
 import { useSoumission } from '../hooks/useSoumission';
 import { t, type CleTexte } from '../i18n';
 import { ADRESSES_MAX, adressesDeSaisie, premiereAdresseInvalide } from '../lib/adresses-saisies';
@@ -81,7 +87,7 @@ async function lireTout(groupId: string, estAdmin: boolean): Promise<DonneesGrou
   };
 }
 
-/** Un groupe : en-tête, raccourcis Bento, membres, invitations (admin), Immich (admin) et paramètres. */
+/** Un groupe : hub tactile 2 colonnes sur téléphone, vue Bento 2 colonnes sur PC, membres, invitations (admin), Immich (admin) et paramètres. */
 export function Groupe({
   groupId,
   serviceEmail,
@@ -91,6 +97,8 @@ export function Groupe({
   serviceEmail?: 'actif' | 'non_configure';
   onQuitte: () => void;
 }) {
+  const modeInterface = useModeInterface();
+  const estTelephone = modeInterface === 'telephone';
   const { groupe, etat: etatGroupe, erreur: erreurGroupe, rechargerGroupe, rafraichirGroupe } = useGroupe();
   // `null` = rôle encore inconnu. Les lectures d'admin ne partent qu'une fois le rôle connu ; la
   // fusion des états garde UN seul squelette pendant cette seconde phase.
@@ -309,12 +317,625 @@ export function Groupe({
       await rafraichir();
     });
   const admin = groupe.mon_role === 'admin';
+  const base = `#/groupe/${encodeURIComponent(groupId)}`;
   const indexMode = mode === 'email' ? 0 : mode === 'username' ? 1 : 2;
   const invitationsEnAttente = invitations.filter((i) => i.status === 'pending');
   const nbActifs = membres.filter((m) => m.status === 'active').length;
   const libelleMembres = t(nbActifs <= 1 ? 'groupe.nb_membres_singulier' : 'groupe.nb_membres_pluriel', {
     n: String(nbActifs),
   });
+
+  const modulesMobile: ReadonlyArray<{
+    readonly href: string;
+    readonly titre: string;
+    readonly desc: string;
+    readonly icone: ReactNode;
+    readonly classeTeinte: string;
+    readonly visible: boolean;
+  }> = [
+    {
+      href: `${base}/agenda`,
+      titre: t('groupe_nav.agenda'),
+      desc: t('groupe.raccourci_agenda_desc'),
+      icone: <IconeCalendrier className="icone" />,
+      classeTeinte: 'bordure-indigo',
+      visible: true,
+    },
+    {
+      href: `${base}/listes`,
+      titre: t('groupe_nav.listes'),
+      desc: t('groupe.raccourci_listes_desc'),
+      icone: <IconeListe className="icone" />,
+      classeTeinte: 'bordure-emeraude',
+      visible: true,
+    },
+    {
+      href: `${base}/sondages`,
+      titre: t('groupe_nav.sondages'),
+      desc: t('groupe.raccourci_sondages_desc'),
+      icone: <IconeSondage className="icone" />,
+      classeTeinte: 'bordure-ambre',
+      visible: true,
+    },
+    {
+      href: `${base}/depenses`,
+      titre: t('groupe_nav.depenses'),
+      desc: t('groupe.raccourci_depenses_desc'),
+      icone: <IconeRecu className="icone" />,
+      classeTeinte: 'bordure-rose',
+      visible: true,
+    },
+    {
+      href: `${base}/fils`,
+      titre: t('groupe_nav.fils'),
+      desc: t('groupe.raccourci_fils_desc'),
+      icone: <IconeMessage className="icone" />,
+      classeTeinte: 'bordure-cyan',
+      visible: true,
+    },
+    {
+      href: `${base}/albums`,
+      titre: t('groupe_nav.photos'),
+      desc: t('groupe.raccourci_photos_desc'),
+      icone: <IconeCamera className="icone" />,
+      classeTeinte: 'bordure-violet',
+      visible: groupe.fonctionnalites.photos,
+    },
+  ];
+
+  const modulesMobileVisibles = modulesMobile.filter((m) => m.visible);
+  const grilleTuilesMobile = (
+    <nav className="groupe-tuiles-mobile" aria-label={t('groupe.modules_titre')}>
+      {modulesMobileVisibles.map((m, idx) => {
+        const estDerniereOrpheline = modulesMobileVisibles.length % 2 === 1 && idx === modulesMobileVisibles.length - 1;
+        return (
+          <a
+            key={m.href}
+            href={m.href}
+            className={`groupe-tuile-mobile ${m.classeTeinte}${estDerniereOrpheline ? ' groupe-tuile-mobile-large' : ''}`}
+          >
+            <span className="groupe-tuile-mobile-icone" aria-hidden="true">
+              {m.icone}
+            </span>
+            <span className="tuile-module-texte">
+              <strong className="groupe-tuile-mobile-titre">{m.titre}</strong>
+              <span className="groupe-tuile-mobile-meta">{m.desc}</span>
+            </span>
+          </a>
+        );
+      })}
+    </nav>
+  );
+
+  const carteResume = (
+    <div className="carte">
+      <div className="carte-entete">
+        <h3 className="widget-titre">
+          <IconeParametres className="widget-titre-icone" />
+          <span>{t('groupe.parametres_titre')}</span>
+        </h3>
+      </div>
+      <p className="discret">{t(admin ? 'groupe.mon_role_admin' : 'groupe.mon_role_member')}</p>
+      <div className="groupe-meta">
+        <span className="pilule">{t('groupe.devise', { devise: groupe.default_currency_code })}</span>
+        <span className="pilule">{t('groupe.fuseau', { fuseau: groupe.time_zone })}</span>
+      </div>
+      <div className="liste-compacte-haut barre-compacte">
+        <button type="button" className="bouton-compact" onClick={() => setModeGestion(true)}>
+          {t('groupe.onglet_gerer')}
+        </button>
+      </div>
+    </div>
+  );
+
+  const carteMembres = (
+    <div className="carte">
+      <div className="carte-entete">
+        <h3 className="widget-titre">
+          <IconeGroupes className="widget-titre-icone icone-emeraude" />
+          <span>{t('membres.titre')}</span>
+        </h3>
+        <span className="pilule">{libelleMembres}</span>
+      </div>
+      <ul className="liste-elements">
+        {membres.map((m) => {
+          const actif = m.status === 'active';
+          return (
+            <li key={m.id} className="ligne ligne-membre">
+              <div className="ligne-membre-info">
+                {m.avatar_url !== null ? (
+                  <img
+                    src={m.avatar_url}
+                    alt={t('avatar.alt', { nom: m.display_name })}
+                    className="avatar-photo avatar-photo-mini"
+                  />
+                ) : (
+                  <span className="avatar-initiales avatar-initiales-mini" aria-hidden="true">
+                    {initialesDe(m.display_name)}
+                  </span>
+                )}
+                <div className="ligne-principale">
+                  <span className="ligne-titre">{m.display_name}</span>
+                  <div className="ligne-badges">
+                    <span className={`pilule${m.role === 'admin' ? ' pilule-role-admin' : ''}`}>
+                      {t(m.role === 'admin' ? 'groupe.role_admin_court' : 'groupe.role_member_court')}
+                    </span>
+                    {!actif && <span className="pilule">{t('groupe.ancien_membre')}</span>}
+                  </div>
+                </div>
+              </div>
+              {admin && actif && m.id !== groupe.mon_appartenance_id && (
+                <div className="ligne-actions-discretes">
+                  <button
+                    type="button"
+                    className="bouton-compact"
+                    aria-label={`${t(m.role === 'admin' ? 'membres.retrograder' : 'membres.promouvoir')} ${m.display_name}`}
+                    disabled={membre.enCours}
+                    onClick={() => (m.role === 'admin' ? changerLeRole(m) : setAPromouvoir(m))}
+                  >
+                    {t(m.role === 'admin' ? 'membres.retrograder' : 'membres.promouvoir')}
+                  </button>
+                  <button
+                    type="button"
+                    className="bouton-compact bouton-danger-discret"
+                    aria-label={`${t('membres.retirer')} ${m.display_name}`}
+                    disabled={membre.enCours}
+                    onClick={() => setARetirer(m)}
+                  >
+                    {t('membres.retirer')}
+                  </button>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+
+  const encartCorbeille = (
+    <EncartCorbeilleGroupe
+      groupId={groupId}
+      monRole={groupe.mon_role}
+      archive={groupe.archived_at !== null}
+      membres={membres}
+      onAction={() => {
+        void rafraichir().catch((err: unknown) => setErreur(messageDe(err)));
+      }}
+    />
+  );
+
+  const encartJournal = admin && (
+    <EncartJournalGroupe groupId={groupId} monRole={groupe.mon_role} revision={journalRevision} />
+  );
+
+  const carteInvitations = admin && (
+    <div className="carte">
+      <div className="carte-entete">
+        <h3 className="widget-titre">
+          <IconeEnveloppe className="widget-titre-icone icone-indigo" />
+          <span>{t('invitations_emises.titre')}</span>
+        </h3>
+      </div>
+      <div
+        className="selecteur-slide"
+        role="group"
+        aria-label={t('invitations_emises.titre')}
+        data-index={indexMode}
+      >
+        <span className="selecteur-slide-curseur" aria-hidden="true" />
+        <button type="button" aria-pressed={mode === 'email'} onClick={() => setMode('email')}>
+          {t('invitations_emises.mode_email')}
+        </button>
+        <button type="button" aria-pressed={mode === 'username'} onClick={() => setMode('username')}>
+          {t('invitations_emises.mode_pseudo')}
+        </button>
+        <button type="button" aria-pressed={mode === 'qr'} onClick={ouvrirOngletQr}>
+          {t('invitations_emises.mode_qr')}
+        </button>
+      </div>
+      {mode === 'qr' ? (
+        <div className="qr-invitation-bloc">
+          {qrChargement && <p className="discret">{t('commun.chargement')}</p>}
+          {!qrChargement && qrInvitation !== null && (
+            <>
+              <div className="qr-invitation-cadre">
+                <QrCodeSvg
+                  valeur={qrInvitation.url}
+                  taille={180}
+                  label={t('invitations_emises.qr_alt', { groupe: groupe.name })}
+                />
+              </div>
+              <p className="qr-invitation-expiration">
+                {t('invitations_emises.qr_expiration', {
+                  date: new Date(qrInvitation.expires_at).toLocaleDateString('fr-FR', {
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric',
+                  }),
+                })}
+              </p>
+              <div className="barre-compacte">
+                <button type="button" className="bouton-compact" onClick={copierLienQr}>
+                  <IconeCopier className="icone-mini" /> {t('invitations_emises.qr_copier')}
+                </button>
+                <button
+                  type="button"
+                  className="bouton-compact"
+                  disabled={invitation.enCours || revocation.enCours}
+                  onClick={regenererQr}
+                >
+                  {t('invitations_emises.qr_regenerer')}
+                </button>
+                <button
+                  type="button"
+                  className="bouton-compact bouton-danger-discret"
+                  disabled={invitation.enCours || revocation.enCours}
+                  onClick={revoquerQr}
+                >
+                  {t('invitations_emises.qr_revoquer')}
+                </button>
+              </div>
+              {qrCopie === true && (
+                <p role="status" className="message-succes">
+                  {t('invitations_emises.qr_copie')}
+                </p>
+              )}
+              {qrCopie === false && (
+                <>
+                  <p role="alert">{t('invitations_emises.copie_impossible')}</p>
+                  <input
+                    ref={champQrLien}
+                    type="text"
+                    readOnly
+                    className="champ-adresse"
+                    value={qrInvitation.url}
+                    aria-label={t('invitations_emises.lien_champ')}
+                    onFocus={(e) => e.target.select()}
+                  />
+                </>
+              )}
+            </>
+          )}
+          {!qrChargement && qrInvitation === null && (
+            <>
+              <p className="discret">{t('invitations_emises.qr_absent')}</p>
+              <button
+                type="button"
+                className="bouton-primaire"
+                disabled={invitation.enCours}
+                onClick={regenererQr}
+              >
+                {t('invitations_emises.qr_generer')}
+              </button>
+            </>
+          )}
+        </div>
+      ) : (
+        <form onSubmit={soumettreInvitation} className="formulaire-compact">
+          <div className="ligne-ajout-compact">
+            {mode === 'email' ? (
+              <textarea
+                value={cible}
+                onChange={(e) => setCible(e.target.value)}
+                aria-label={t('invitations_emises.cible_emails')}
+                placeholder={t('invitations_emises.cible_emails')}
+                rows={3}
+                required
+              />
+            ) : (
+              <input
+                type="text"
+                value={cible}
+                onChange={(e) => setCible(e.target.value)}
+                aria-label={t('invitations_emises.cible_nom')}
+                placeholder={t('invitations_emises.cible_nom')}
+                required
+              />
+            )}
+            <button type="submit" disabled={invitation.enCours}>
+              {invitation.enCours ? t('commun.envoi') : t('invitations_emises.inviter')}
+            </button>
+          </div>
+          {mode === 'email' && (
+            <p className="texte-doux">
+              {t('invitations_emises.aide_emails', { max: String(ADRESSES_MAX) })}{' '}
+              {adresses.length > 0 && t('invitations_emises.adresses_reconnues', { nombre: String(adresses.length) })}
+            </p>
+          )}
+        </form>
+      )}
+      {serviceEmail === 'non_configure' && (
+        <>
+          <p className="texte-doux">{t('invitations_emises.sans_email')}</p>
+          <div className="barre-compacte">
+            <button type="button" className="bouton-compact" onClick={copierLien}>
+              <IconeCopier className="icone-mini" /> {t('invitations_emises.copier_lien')}
+            </button>
+          </div>
+          {lienCopie === true && (
+            <p role="status" className="message-succes">
+              {t('invitations_emises.lien_copie')}
+            </p>
+          )}
+          {lienCopie === false && (
+            <>
+              <p role="alert">{t('invitations_emises.copie_impossible')}</p>
+              <input
+                ref={champLien}
+                type="text"
+                readOnly
+                className="champ-adresse"
+                value={adresseApplication}
+                aria-label={t('invitations_emises.lien_champ')}
+                onFocus={(e) => e.target.select()}
+              />
+            </>
+          )}
+        </>
+      )}
+      {info !== null && (
+        <p role="status" className="info">
+          {info}
+        </p>
+      )}
+      {invitationsEnAttente.length === 0 ? (
+        <p className="discret invitations-attente-vide">{t('invitations_emises.aucune_en_attente')}</p>
+      ) : (
+        <details className="invitations-attente-pli">
+          <summary className="invitations-attente-resume">
+            {t('invitations_emises.en_attente_resume', { n: String(invitationsEnAttente.length) })}
+          </summary>
+          <ul className="liste-elements liste-compacte-haut">
+            {invitationsEnAttente.map((i) => (
+              <li key={i.id} className="ligne">
+                <div className="ligne-principale">
+                  <span className="ligne-titre">{cibleInvitation(i)}</span>
+                  <span className="ligne-meta">{t('invitations_emises.statut_pending')}</span>
+                </div>
+                <div className="barre-compacte">
+                  {i.kind === 'email' && (
+                    <button
+                      type="button"
+                      className="bouton-compact"
+                      aria-label={
+                        cibleInvitation(i) === ''
+                          ? undefined
+                          : `${t('invitations_emises.renvoyer')} ${cibleInvitation(i)}`
+                      }
+                      disabled={revocation.enCours}
+                      onClick={() => renvoyer(i)}
+                    >
+                      {t('invitations_emises.renvoyer')}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="bouton-compact"
+                    aria-label={
+                      cibleInvitation(i) === ''
+                        ? undefined
+                        : `${t('invitations_emises.revoquer')} ${cibleInvitation(i)}`
+                    }
+                    disabled={revocation.enCours}
+                    onClick={() => setARevoquer(i)}
+                  >
+                    {t('invitations_emises.revoquer')}
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+
+  const carteImmich = admin && (
+    <div className="carte">
+      <div className="carte-entete">
+        <h3 className="widget-titre">
+          <IconeCamera className="widget-titre-icone icone-ambre" />
+          <span>{t('immich.titre')}</span>
+        </h3>
+        {immich !== null && immich.configure && (
+          <span className={`pilule${immich.status === 'ok' ? ' pilule-statut-yes' : ' pilule-statut-maybe'}`}>
+            {t(`immich.statut_${immich.status}` as CleTexte)}
+          </span>
+        )}
+      </div>
+      {immich !== null && immich.configure ? (
+        <div className="bloc-immich-resume">
+          <p className="discret ligne-meta">
+            {t('immich.etat', {
+              url: immich.base_url,
+              statut: t(`immich.statut_${immich.status}` as CleTexte),
+            })}
+          </p>
+          <div className="barre">
+            <button
+              type="button"
+              className="bouton-compact"
+              disabled={immichAction.enCours}
+              onClick={() =>
+                agir(immichAction, async () => {
+                  await testerConfigImmich(groupId);
+                  await rafraichir();
+                })
+              }
+            >
+              {t('immich.tester')}
+            </button>
+            <button
+              type="button"
+              className="bouton-compact"
+              onClick={() => {
+                if (!editionImmich && immichUrl === '') setImmichUrl(immich.base_url);
+                setEditionImmich(!editionImmich);
+              }}
+            >
+              {t(editionImmich ? 'groupe.immich_masquer' : 'groupe.immich_modifier')}
+            </button>
+            <button
+              type="button"
+              className="bouton-compact bouton-danger-discret"
+              disabled={immichAction.enCours}
+              onClick={() => setDebrancherOuvert(true)}
+            >
+              {t('immich.debrancher')}
+            </button>
+          </div>
+        </div>
+      ) : erreurImmich !== null ? (
+        <Erreur
+          message={erreurImmich}
+          onReessayer={() => void rafraichir().catch((err: unknown) => setErreur(messageDe(err)))}
+        />
+      ) : (
+        <div className="bloc-immich-resume">
+          <p className="discret">{t('immich.non_configure')}</p>
+          {!editionImmich && (
+            <button type="button" className="bouton-compact" onClick={() => setEditionImmich(true)}>
+              {t('groupe.immich_configurer')}
+            </button>
+          )}
+        </div>
+      )}
+      {editionImmich && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            agir(
+              immichAction,
+              async () => {
+                await configurerImmich(groupId, immichUrl, immichCle);
+                await rafraichir();
+              },
+              () => {
+                setImmichCle('');
+                setEditionImmich(false);
+              },
+            );
+          }}
+          className="formulaire liste-compacte-haut"
+        >
+          <label>
+            {t('immich.url')}
+            <input type="url" value={immichUrl} onChange={(e) => setImmichUrl(e.target.value)} required />
+          </label>
+          <label>
+            {t('immich.cle')}
+            <input type="password" value={immichCle} onChange={(e) => setImmichCle(e.target.value)} required />
+          </label>
+          <button type="submit" disabled={immichAction.enCours}>
+            {immichAction.enCours ? t('commun.enregistrement') : t('immich.enregistrer')}
+          </button>
+        </form>
+      )}
+    </div>
+  );
+
+  const carteParametres = (
+    <div className="carte carte-parametres-discrets">
+      <div className="carte-entete">
+        <h3 className="widget-titre">
+          <IconeParametres className="widget-titre-icone" />
+          <span>{t('groupe.parametres_titre')}</span>
+        </h3>
+        {role === 'admin' && !editionParametres && (
+          <button
+            type="button"
+            className="bouton-compact"
+            onClick={() => {
+              setNomEdite(groupe.name);
+              setDeviseEditee(groupe.default_currency_code);
+              setFuseauEdite(groupe.time_zone);
+              setEditionParametres(true);
+            }}
+          >
+            {t('groupe.modifier_parametres')}
+          </button>
+        )}
+      </div>
+      {editionParametres && role === 'admin' ? (
+        <form
+          className="formulaire"
+          onSubmit={(e) => {
+            e.preventDefault();
+            agir(
+              parametresAction,
+              async () => {
+                await modifierGroupe(groupId, {
+                  name: nomEdite.trim(),
+                  default_currency_code: deviseEditee.trim().toUpperCase(),
+                  time_zone: fuseauEdite.trim(),
+                });
+                await rafraichir();
+              },
+              () => {
+                setEditionParametres(false);
+                setInfo(t('groupe.parametres_enregistres'));
+              },
+            );
+          }}
+        >
+          <label>
+            {t('groupe.champ_nom')}
+            <input type="text" value={nomEdite} maxLength={80} onChange={(e) => setNomEdite(e.target.value)} required />
+          </label>
+          <div className="grille-champs-2">
+            <label>
+              {t('groupe.champ_devise')}
+              <select value={deviseEditee} onChange={(e) => setDeviseEditee(e.target.value)} required>
+                {Array.from(new Set([groupe.default_currency_code, 'EUR', 'USD', 'CHF', 'GBP', 'CAD'])).map((code) => (
+                  <option key={code} value={code}>
+                    {code}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {t('groupe.champ_fuseau')}
+              <ChampFuseau value={fuseauEdite} onChange={setFuseauEdite} />
+            </label>
+          </div>
+          <div className="barre-compacte">
+            <button type="submit" disabled={parametresAction.enCours}>
+              {parametresAction.enCours ? t('commun.enregistrement') : t('commun.enregistrer')}
+            </button>
+            <button type="button" onClick={() => setEditionParametres(false)}>
+              {t('commun.annuler')}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <div className="groupe-meta">
+          <span className="pilule">{t('groupe.devise', { devise: groupe.default_currency_code })}</span>
+          <span className="pilule">{t('groupe.fuseau', { fuseau: groupe.time_zone })}</span>
+        </div>
+      )}
+      <div className="liste-compacte-haut barre-compacte">
+        <button
+          type="button"
+          className="bouton-danger-discret"
+          disabled={sortie.enCours}
+          onClick={() => setQuitterOuvert(true)}
+        >
+          {t('groupe.quitter')}
+        </button>
+        {role === 'admin' && (
+          <button
+            type="button"
+            className="bouton-danger-discret"
+            disabled={sortie.enCours}
+            onClick={() => setSupprimerOuvert(true)}
+          >
+            {t('groupe.supprimer')}
+          </button>
+        )}
+      </div>
+    </div>
+  );
 
   return (
     <section className="page-groupe-pile">
@@ -355,516 +976,39 @@ export function Groupe({
 
       <Erreur message={premiereErreur(erreur, erreurGroupe)} />
 
-      <div className="grille-bento-groupe">
-        <div className="bento-colonne-gauche">
-          <div className="carte">
-            <div className="carte-entete">
-              <h3 className="widget-titre">
-                <IconeGroupes className="widget-titre-icone icone-emeraude" />
-                <span>{t('membres.titre')}</span>
-              </h3>
-              <span className="pilule">{libelleMembres}</span>
-            </div>
-            <ul className="liste-elements">
-              {membres.map((m) => {
-                const actif = m.status === 'active';
-                return (
-                  <li key={m.id} className="ligne ligne-membre">
-                    <div className="ligne-membre-info">
-                      {m.avatar_url !== null ? (
-                        <img
-                          src={m.avatar_url}
-                          alt={t('avatar.alt', { nom: m.display_name })}
-                          className="avatar-photo avatar-photo-mini"
-                        />
-                      ) : (
-                        <span className="avatar-initiales avatar-initiales-mini" aria-hidden="true">
-                          {initialesDe(m.display_name)}
-                        </span>
-                      )}
-                      <div className="ligne-principale">
-                        <span className="ligne-titre">{m.display_name}</span>
-                        <div className="ligne-badges">
-                          <span className={`pilule${m.role === 'admin' ? ' pilule-role-admin' : ''}`}>
-                            {t(m.role === 'admin' ? 'groupe.role_admin_court' : 'groupe.role_member_court')}
-                          </span>
-                          {!actif && <span className="pilule">{t('groupe.ancien_membre')}</span>}
-                        </div>
-                      </div>
-                    </div>
-                    {admin && actif && m.id !== groupe.mon_appartenance_id && (
-                      <div className="ligne-actions-discretes">
-                        <button
-                          type="button"
-                          className="bouton-compact"
-                          aria-label={`${t(m.role === 'admin' ? 'membres.retrograder' : 'membres.promouvoir')} ${m.display_name}`}
-                          disabled={membre.enCours}
-                          onClick={() => (m.role === 'admin' ? changerLeRole(m) : setAPromouvoir(m))}
-                        >
-                          {t(m.role === 'admin' ? 'membres.retrograder' : 'membres.promouvoir')}
-                        </button>
-                        <button
-                          type="button"
-                          className="bouton-compact bouton-danger-discret"
-                          aria-label={`${t('membres.retirer')} ${m.display_name}`}
-                          disabled={membre.enCours}
-                          onClick={() => setARetirer(m)}
-                        >
-                          {t('membres.retirer')}
-                        </button>
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+      {estTelephone ? (
+        modeGestion ? (
+          <>
+            {carteInvitations}
+            {carteImmich}
+            {carteParametres}
+            {carteMembres}
+            {encartCorbeille}
+            {encartJournal}
+          </>
+        ) : (
+          <>
+            {grilleTuilesMobile}
+            {carteResume}
+            {carteMembres}
+          </>
+        )
+      ) : (
+        <div className="grille-bento-groupe">
+          <div className="bento-colonne-gauche">
+            {carteMembres}
+            {modeGestion && encartCorbeille}
+            {modeGestion && encartJournal}
           </div>
-          {modeGestion && (
-            <EncartCorbeilleGroupe
-              groupId={groupId}
-              monRole={groupe.mon_role}
-              archive={groupe.archived_at !== null}
-              membres={membres}
-              onAction={() => {
-                void rafraichir().catch((err: unknown) => setErreur(messageDe(err)));
-              }}
-            />
-          )}
-          {modeGestion && admin && (
-            <EncartJournalGroupe groupId={groupId} monRole={groupe.mon_role} revision={journalRevision} />
-          )}
-        </div>
 
-        <div className="bento-colonne-droite">
-          {modeGestion && admin && (
-            <div className="carte">
-              <div className="carte-entete">
-                <h3 className="widget-titre">
-                  <IconeEnveloppe className="widget-titre-icone icone-indigo" />
-                  <span>{t('invitations_emises.titre')}</span>
-                </h3>
-              </div>
-              <div
-                className="selecteur-slide"
-                role="group"
-                aria-label={t('invitations_emises.titre')}
-                data-index={indexMode}
-              >
-                <span className="selecteur-slide-curseur" aria-hidden="true" />
-                <button type="button" aria-pressed={mode === 'email'} onClick={() => setMode('email')}>
-                  {t('invitations_emises.mode_email')}
-                </button>
-                <button type="button" aria-pressed={mode === 'username'} onClick={() => setMode('username')}>
-                  {t('invitations_emises.mode_pseudo')}
-                </button>
-                <button type="button" aria-pressed={mode === 'qr'} onClick={ouvrirOngletQr}>
-                  {t('invitations_emises.mode_qr')}
-                </button>
-              </div>
-              {mode === 'qr' ? (
-                <div className="qr-invitation-bloc">
-                  {qrChargement && <p className="discret">{t('commun.chargement')}</p>}
-                  {!qrChargement && qrInvitation !== null && (
-                    <>
-                      <div className="qr-invitation-cadre">
-                        <QrCodeSvg
-                          valeur={qrInvitation.url}
-                          taille={180}
-                          label={t('invitations_emises.qr_alt', { groupe: groupe.name })}
-                        />
-                      </div>
-                      <p className="qr-invitation-expiration">
-                        {t('invitations_emises.qr_expiration', {
-                          date: new Date(qrInvitation.expires_at).toLocaleDateString('fr-FR', {
-                            day: 'numeric',
-                            month: 'long',
-                            year: 'numeric',
-                          }),
-                        })}
-                      </p>
-                      <div className="barre-compacte">
-                        <button type="button" className="bouton-compact" onClick={copierLienQr}>
-                          <IconeCopier className="icone-mini" /> {t('invitations_emises.qr_copier')}
-                        </button>
-                        <button
-                          type="button"
-                          className="bouton-compact"
-                          disabled={invitation.enCours || revocation.enCours}
-                          onClick={regenererQr}
-                        >
-                          {t('invitations_emises.qr_regenerer')}
-                        </button>
-                        <button
-                          type="button"
-                          className="bouton-compact bouton-danger-discret"
-                          disabled={invitation.enCours || revocation.enCours}
-                          onClick={revoquerQr}
-                        >
-                          {t('invitations_emises.qr_revoquer')}
-                        </button>
-                      </div>
-                      {qrCopie === true && (
-                        <p role="status" className="message-succes">
-                          {t('invitations_emises.qr_copie')}
-                        </p>
-                      )}
-                      {qrCopie === false && (
-                        <>
-                          <p role="alert">{t('invitations_emises.copie_impossible')}</p>
-                          <input
-                            ref={champQrLien}
-                            type="text"
-                            readOnly
-                            className="champ-adresse"
-                            value={qrInvitation.url}
-                            aria-label={t('invitations_emises.lien_champ')}
-                            onFocus={(e) => e.target.select()}
-                          />
-                        </>
-                      )}
-                    </>
-                  )}
-                  {!qrChargement && qrInvitation === null && (
-                    <>
-                      <p className="discret">{t('invitations_emises.qr_absent')}</p>
-                      <button
-                        type="button"
-                        className="bouton-primaire"
-                        disabled={invitation.enCours}
-                        onClick={regenererQr}
-                      >
-                        {t('invitations_emises.qr_generer')}
-                      </button>
-                    </>
-                  )}
-                </div>
-              ) : (
-                <form onSubmit={soumettreInvitation} className="formulaire-compact">
-                  <div className="ligne-ajout-compact">
-                    {mode === 'email' ? (
-                      <textarea
-                        value={cible}
-                        onChange={(e) => setCible(e.target.value)}
-                        aria-label={t('invitations_emises.cible_emails')}
-                        placeholder={t('invitations_emises.cible_emails')}
-                        rows={3}
-                        required
-                      />
-                    ) : (
-                      <input
-                        type="text"
-                        value={cible}
-                        onChange={(e) => setCible(e.target.value)}
-                        aria-label={t('invitations_emises.cible_nom')}
-                        placeholder={t('invitations_emises.cible_nom')}
-                        required
-                      />
-                    )}
-                    <button type="submit" disabled={invitation.enCours}>
-                      {invitation.enCours ? t('commun.envoi') : t('invitations_emises.inviter')}
-                    </button>
-                  </div>
-                  {mode === 'email' && (
-                    <p className="texte-doux">
-                      {t('invitations_emises.aide_emails', { max: String(ADRESSES_MAX) })}{' '}
-                      {adresses.length > 0 && t('invitations_emises.adresses_reconnues', { nombre: String(adresses.length) })}
-                    </p>
-                  )}
-                </form>
-              )}
-              {serviceEmail === 'non_configure' && (
-                <>
-                  <p className="texte-doux">{t('invitations_emises.sans_email')}</p>
-                  <div className="barre-compacte">
-                    <button type="button" className="bouton-compact" onClick={copierLien}>
-                      <IconeCopier className="icone-mini" /> {t('invitations_emises.copier_lien')}
-                    </button>
-                  </div>
-                  {lienCopie === true && (
-                    <p role="status" className="message-succes">
-                      {t('invitations_emises.lien_copie')}
-                    </p>
-                  )}
-                  {lienCopie === false && (
-                    <>
-                      <p role="alert">{t('invitations_emises.copie_impossible')}</p>
-                      <input
-                        ref={champLien}
-                        type="text"
-                        readOnly
-                        className="champ-adresse"
-                        value={adresseApplication}
-                        aria-label={t('invitations_emises.lien_champ')}
-                        onFocus={(e) => e.target.select()}
-                      />
-                    </>
-                  )}
-                </>
-              )}
-              {info !== null && (
-                <p role="status" className="info">
-                  {info}
-                </p>
-              )}
-              {invitationsEnAttente.length === 0 ? (
-                <p className="discret invitations-attente-vide">{t('invitations_emises.aucune_en_attente')}</p>
-              ) : (
-                <details className="invitations-attente-pli">
-                  <summary className="invitations-attente-resume">
-                    {t('invitations_emises.en_attente_resume', { n: String(invitationsEnAttente.length) })}
-                  </summary>
-                  <ul className="liste-elements liste-compacte-haut">
-                    {invitationsEnAttente.map((i) => (
-                      <li key={i.id} className="ligne">
-                        <div className="ligne-principale">
-                          <span className="ligne-titre">{cibleInvitation(i)}</span>
-                          <span className="ligne-meta">{t('invitations_emises.statut_pending')}</span>
-                        </div>
-                        <div className="barre-compacte">
-                          {i.kind === 'email' && (
-                            <button
-                              type="button"
-                              className="bouton-compact"
-                              aria-label={
-                                cibleInvitation(i) === ''
-                                  ? undefined
-                                  : `${t('invitations_emises.renvoyer')} ${cibleInvitation(i)}`
-                              }
-                              disabled={revocation.enCours}
-                              onClick={() => renvoyer(i)}
-                            >
-                              {t('invitations_emises.renvoyer')}
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            className="bouton-compact"
-                            aria-label={
-                              cibleInvitation(i) === ''
-                                ? undefined
-                                : `${t('invitations_emises.revoquer')} ${cibleInvitation(i)}`
-                            }
-                            disabled={revocation.enCours}
-                            onClick={() => setARevoquer(i)}
-                          >
-                            {t('invitations_emises.revoquer')}
-                          </button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              )}
-            </div>
-          )}
-
-          {modeGestion && admin && (
-            <div className="carte">
-              <div className="carte-entete">
-                <h3 className="widget-titre">
-                  <IconeCamera className="widget-titre-icone icone-ambre" />
-                  <span>{t('immich.titre')}</span>
-                </h3>
-                {immich !== null && immich.configure && (
-                  <span className={`pilule${immich.status === 'ok' ? ' pilule-statut-yes' : ' pilule-statut-maybe'}`}>
-                    {t(`immich.statut_${immich.status}` as CleTexte)}
-                  </span>
-                )}
-              </div>
-              {immich !== null && immich.configure ? (
-                <div className="bloc-immich-resume">
-                  <p className="discret ligne-meta">
-                    {t('immich.etat', {
-                      url: immich.base_url,
-                      statut: t(`immich.statut_${immich.status}` as CleTexte),
-                    })}
-                  </p>
-                  <div className="barre">
-                    <button
-                      type="button"
-                      className="bouton-compact"
-                      disabled={immichAction.enCours}
-                      onClick={() =>
-                        agir(immichAction, async () => {
-                          await testerConfigImmich(groupId);
-                          await rafraichir();
-                        })
-                      }
-                    >
-                      {t('immich.tester')}
-                    </button>
-                    <button
-                      type="button"
-                      className="bouton-compact"
-                      onClick={() => {
-                        if (!editionImmich && immichUrl === '') setImmichUrl(immich.base_url);
-                        setEditionImmich(!editionImmich);
-                      }}
-                    >
-                      {t(editionImmich ? 'groupe.immich_masquer' : 'groupe.immich_modifier')}
-                    </button>
-                    <button
-                      type="button"
-                      className="bouton-compact bouton-danger-discret"
-                      disabled={immichAction.enCours}
-                      onClick={() => setDebrancherOuvert(true)}
-                    >
-                      {t('immich.debrancher')}
-                    </button>
-                  </div>
-                </div>
-              ) : erreurImmich !== null ? (
-                <Erreur
-                  message={erreurImmich}
-                  onReessayer={() => void rafraichir().catch((err: unknown) => setErreur(messageDe(err)))}
-                />
-              ) : (
-                <div className="bloc-immich-resume">
-                  <p className="discret">{t('immich.non_configure')}</p>
-                  {!editionImmich && (
-                    <button type="button" className="bouton-compact" onClick={() => setEditionImmich(true)}>
-                      {t('groupe.immich_configurer')}
-                    </button>
-                  )}
-                </div>
-              )}
-              {editionImmich && (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    agir(
-                      immichAction,
-                      async () => {
-                        await configurerImmich(groupId, immichUrl, immichCle);
-                        await rafraichir();
-                      },
-                      () => {
-                        setImmichCle('');
-                        setEditionImmich(false);
-                      },
-                    );
-                  }}
-                  className="formulaire liste-compacte-haut"
-                >
-                  <label>
-                    {t('immich.url')}
-                    <input type="url" value={immichUrl} onChange={(e) => setImmichUrl(e.target.value)} required />
-                  </label>
-                  <label>
-                    {t('immich.cle')}
-                    <input type="password" value={immichCle} onChange={(e) => setImmichCle(e.target.value)} required />
-                  </label>
-                  <button type="submit" disabled={immichAction.enCours}>
-                    {immichAction.enCours ? t('commun.enregistrement') : t('immich.enregistrer')}
-                  </button>
-                </form>
-              )}
-            </div>
-          )}
-
-          {modeGestion && (
-            <div className="carte carte-parametres-discrets">
-            <div className="carte-entete">
-              <h3 className="widget-titre">
-                <IconeParametres className="widget-titre-icone" />
-                <span>{t('groupe.parametres_titre')}</span>
-              </h3>
-              {role === 'admin' && !editionParametres && (
-                <button
-                  type="button"
-                  className="bouton-compact"
-                  onClick={() => {
-                    setNomEdite(groupe.name);
-                    setDeviseEditee(groupe.default_currency_code);
-                    setFuseauEdite(groupe.time_zone);
-                    setEditionParametres(true);
-                  }}
-                >
-                  {t('groupe.modifier_parametres')}
-                </button>
-              )}
-            </div>
-            {editionParametres && role === 'admin' ? (
-              <form
-                className="formulaire"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  agir(
-                    parametresAction,
-                    async () => {
-                      await modifierGroupe(groupId, {
-                        name: nomEdite.trim(),
-                        default_currency_code: deviseEditee.trim().toUpperCase(),
-                        time_zone: fuseauEdite.trim(),
-                      });
-                      await rafraichir();
-                    },
-                    () => {
-                      setEditionParametres(false);
-                      setInfo(t('groupe.parametres_enregistres'));
-                    },
-                  );
-                }}
-              >
-                <label>
-                  {t('groupe.champ_nom')}
-                  <input type="text" value={nomEdite} maxLength={80} onChange={(e) => setNomEdite(e.target.value)} required />
-                </label>
-                <div className="grille-champs-2">
-                  <label>
-                    {t('groupe.champ_devise')}
-                    <select value={deviseEditee} onChange={(e) => setDeviseEditee(e.target.value)} required>
-                      {Array.from(new Set([groupe.default_currency_code, 'EUR', 'USD', 'CHF', 'GBP', 'CAD'])).map((code) => (
-                        <option key={code} value={code}>
-                          {code}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    {t('groupe.champ_fuseau')}
-                    <ChampFuseau value={fuseauEdite} onChange={setFuseauEdite} />
-                  </label>
-                </div>
-                <div className="barre-compacte">
-                  <button type="submit" disabled={parametresAction.enCours}>
-                    {parametresAction.enCours ? t('commun.enregistrement') : t('commun.enregistrer')}
-                  </button>
-                  <button type="button" onClick={() => setEditionParametres(false)}>
-                    {t('commun.annuler')}
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <div className="groupe-meta">
-                <span className="pilule">{t('groupe.devise', { devise: groupe.default_currency_code })}</span>
-                <span className="pilule">{t('groupe.fuseau', { fuseau: groupe.time_zone })}</span>
-              </div>
-            )}
-            <div className="liste-compacte-haut barre-compacte">
-              <button
-                type="button"
-                className="bouton-danger-discret"
-                disabled={sortie.enCours}
-                onClick={() => setQuitterOuvert(true)}
-              >
-                {t('groupe.quitter')}
-              </button>
-              {role === 'admin' && (
-                <button
-                  type="button"
-                  className="bouton-danger-discret"
-                  disabled={sortie.enCours}
-                  onClick={() => setSupprimerOuvert(true)}
-                >
-                  {t('groupe.supprimer')}
-                </button>
-              )}
-            </div>
+          <div className="bento-colonne-droite">
+            {!modeGestion && carteResume}
+            {modeGestion && carteInvitations}
+            {modeGestion && carteImmich}
+            {modeGestion && carteParametres}
           </div>
-          )}
         </div>
-      </div>
+      )}
 
       <DialogueConfirmation
         ouvert={aPromouvoir !== null}

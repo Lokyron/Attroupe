@@ -3,12 +3,17 @@ import { ErreurApi, SESSION_EXPIREE } from './api/client';
 import { deconnecter, lireMoi, type Moi } from './api/groupes';
 import { lireVersion, type InfoVersion } from './api/version';
 import {
+  IconeCalendrier,
   IconeCloche,
   IconeConnaissances,
   IconeDeconnexion,
   IconeGroupes,
+  IconeListe,
+  IconeMessage,
   IconePlus,
   IconeQrCode,
+  IconeRecu,
+  IconeSondage,
   IconeTableauDeBord,
   IconeUtilisateur,
 } from './components/Icones';
@@ -18,6 +23,7 @@ import { BanniereNotificationsPush } from './components/BanniereNotificationsPus
 import { FeuilleCreation } from './components/FeuilleCreation';
 import { FournisseurGroupe } from './components/FournisseurGroupe';
 import { ScannerQrDialog } from './components/ScannerQrDialog';
+import { useModeInterface } from './hooks/useModeInterface';
 import { t } from './i18n';
 import {
   codeQrALArrivee,
@@ -53,6 +59,7 @@ import { NouveauGroupe } from './pages/NouveauGroupe';
 import { Sondage } from './pages/Sondage';
 import { Sondages } from './pages/Sondages';
 import { TableauDeBord } from './pages/TableauDeBord';
+import { COULEURS_GROUPES } from './pages/tableau/selecteurs';
 import { aFormeDIdentifiant, decoderSegment, estFragmentDeRoute, separerFragment } from './lib/fragment-route';
 import { initialesDe } from './lib/initiales';
 
@@ -193,6 +200,7 @@ function aller(hash: string): void {
 export function App() {
   const [etat, setEtat] = useState<Etat>({ type: 'chargement' });
   const [route, setRoute] = useState<Route>(lireRoute);
+  const modeInterface = useModeInterface();
   const [feuilleOuverte, setFeuilleOuverte] = useState(false);
   const boutonCreer = useRef<HTMLButtonElement>(null);
   const boutonCreerLateral = useRef<HTMLButtonElement>(null);
@@ -418,7 +426,6 @@ export function App() {
   const groupeActifObj = moi.groupes.find((g) => g.group_id === groupeCourant);
   const initiales = initialesDe(moi.display_name);
   const libelleTousGroupes = t('nav.selecteur_tous', { n: String(moi.groupes.length) });
-  const couleursPastilles = ['#4338ca', '#059669', '#d97706', '#2563eb', '#7c3aed', '#e11d48'];
   const gererDeconnexion = (): void => {
     // Le jeton d'invitation est un secret porteur de droits : effacé du stockage ici, et déjà retiré de l'URL à l'arrivée.
     oublierInvitation();
@@ -427,7 +434,7 @@ export function App() {
   };
 
   return (
-    <div className="coque-app">
+    <div className="coque-app" data-interface-mode={modeInterface}>
       <a
         href="#contenu-principal"
         className="lien-evitement"
@@ -443,8 +450,13 @@ export function App() {
         <div className="barre-laterale-haut">
           <div className="barre-laterale-entete">
             <a href="#/" className="marque">
-              <img src="/icons/logo.png" alt={''} className="marque-logo" aria-hidden="true" />
-              <span>{t('app.nom')}</span>
+              <span className="marque-logo-boite" aria-hidden="true">
+                <img src="/icons/logo.png" alt={''} className="marque-logo" aria-hidden="true" />
+              </span>
+              <span className="marque-texte-pile">
+                <span className="marque-nom">{t('app.nom')}</span>
+                <span className="marque-accroche">{t('app.accroche')}</span>
+              </span>
             </a>
             <button
               type="button"
@@ -465,16 +477,20 @@ export function App() {
               className={`nav-laterale-lien${route.type === 'accueil' ? ' actif' : ''}`}
               aria-current={route.type === 'accueil' ? 'page' : undefined}
             >
-              <IconeTableauDeBord className="nav-laterale-icone" />
-              <span>{t('nav.accueil')}</span>
+              <span className="nav-laterale-lien-principal">
+                <IconeTableauDeBord className="nav-laterale-icone" />
+                <span>{t('nav.accueil')}</span>
+              </span>
             </a>
             <a
               href="#/notifications"
               className={`nav-laterale-lien${enNotifications ? ' actif' : ''}`}
               aria-current={enNotifications ? 'page' : undefined}
             >
-              <IconeCloche className="nav-laterale-icone" />
-              <span>{t('nav.notifications')}</span>
+              <span className="nav-laterale-lien-principal">
+                <IconeCloche className="nav-laterale-icone" />
+                <span>{t('nav.notifications')}</span>
+              </span>
               {badgeNotifications > 0 && <span className="badge-alerte nav-laterale-badge">{badgeNotifications}</span>}
             </a>
             <a
@@ -482,8 +498,10 @@ export function App() {
               className={`nav-laterale-lien${route.type === 'invitations' ? ' actif' : ''}`}
               aria-current={route.type === 'invitations' ? 'page' : undefined}
             >
-              <IconeQrCode className="nav-laterale-icone" />
-              <span>{t('nav.invitations')}</span>
+              <span className="nav-laterale-lien-principal">
+                <IconeQrCode className="nav-laterale-icone" />
+                <span>{t('nav.invitations')}</span>
+              </span>
               {moi.invitations_en_attente > 0 && (
                 <span className="badge-alerte nav-laterale-badge">{moi.invitations_en_attente}</span>
               )}
@@ -493,41 +511,121 @@ export function App() {
               className={`nav-laterale-lien${route.type === 'connaissances' ? ' actif' : ''}`}
               aria-current={route.type === 'connaissances' ? 'page' : undefined}
             >
-              <IconeConnaissances className="nav-laterale-icone" />
-              <span>{t('nav.connaissances')}</span>
+              <span className="nav-laterale-lien-principal">
+                <IconeConnaissances className="nav-laterale-icone" />
+                <span>{t('nav.connaissances')}</span>
+              </span>
             </a>
             <a
               href="#/compte"
               className={`nav-laterale-lien${route.type === 'compte' ? ' actif' : ''}`}
               aria-current={route.type === 'compte' ? 'page' : undefined}
             >
-              <IconeUtilisateur className="nav-laterale-icone" />
-              <span>{t('nav.compte')}</span>
+              <span className="nav-laterale-lien-principal">
+                <IconeUtilisateur className="nav-laterale-icone" />
+                <span>{t('nav.compte')}</span>
+              </span>
             </a>
           </nav>
 
           <div className="bloc-groupe-actif">
-            <p className="bloc-groupe-actif-titre">{t('nav.mes_groupes')}</p>
+            <div className="bloc-groupe-actif-entete">
+              <p className="bloc-groupe-actif-titre">{t('nav.mes_groupes')}</p>
+              <a
+                href="#/nouveau"
+                className="bloc-groupe-actif-ajouter"
+                aria-label={t('nav.nouveau_groupe')}
+                title={t('nav.nouveau_groupe')}
+              >
+                <IconePlus className="icone-mini" />
+              </a>
+            </div>
             <nav className="nav-laterale-groupe" aria-label={t('nav.mes_groupes')}>
               {moi.groupes.map((g, index) => {
                 const actif = groupeCourant === g.group_id;
-                const couleur = couleursPastilles[index % couleursPastilles.length];
+                const couleur = COULEURS_GROUPES[index % COULEURS_GROUPES.length] ?? 'indigo';
+                const baseGroupe = `#/groupe/${encodeURIComponent(g.group_id)}`;
+                const afficherSousNav = modeInterface === 'pc' && actif;
+                const sousLiens = [
+                  {
+                    id: 'apercu',
+                    href: baseGroupe,
+                    libelle: t('groupe_nav.apercu'),
+                    icone: <IconeGroupes className="icone-mini" />,
+                    courant: route.type === 'groupe',
+                  },
+                  {
+                    id: 'agenda',
+                    href: `${baseGroupe}/agenda`,
+                    libelle: t('groupe_nav.agenda'),
+                    icone: <IconeCalendrier className="icone-mini" />,
+                    courant: route.type === 'agenda' || route.type === 'evenement' || route.type === 'evenement-nouveau',
+                  },
+                  {
+                    id: 'listes',
+                    href: `${baseGroupe}/listes`,
+                    libelle: t('groupe_nav.listes'),
+                    icone: <IconeListe className="icone-mini" />,
+                    courant: route.type === 'listes' || route.type === 'liste',
+                  },
+                  {
+                    id: 'sondages',
+                    href: `${baseGroupe}/sondages`,
+                    libelle: t('groupe_nav.sondages'),
+                    icone: <IconeSondage className="icone-mini" />,
+                    courant: route.type === 'sondages' || route.type === 'sondage',
+                  },
+                  {
+                    id: 'depenses',
+                    href: `${baseGroupe}/depenses`,
+                    libelle: t('groupe_nav.depenses'),
+                    icone: <IconeRecu className="icone-mini" />,
+                    courant: route.type === 'depenses',
+                  },
+                  {
+                    id: 'fils',
+                    href: `${baseGroupe}/fils`,
+                    libelle: t('groupe_nav.fils'),
+                    icone: <IconeMessage className="icone-mini" />,
+                    courant: route.type === 'fils' || route.type === 'fil',
+                  },
+                ];
                 return (
-                  <a
-                    key={g.group_id}
-                    href={`#/groupe/${encodeURIComponent(g.group_id)}`}
-                    className={`nav-laterale-lien${actif ? ' actif' : ''}`}
-                    aria-current={actif ? 'page' : undefined}
-                  >
-                    <span className="groupe-pastille-nav" style={{ backgroundColor: couleur }} aria-hidden="true" />
-                    <span className="nav-groupe-nom">{g.name}</span>
-                  </a>
+                  <div key={g.group_id} className={`nav-laterale-groupe-bloc bordure-${couleur}`}>
+                    <a
+                      href={baseGroupe}
+                      className={`nav-laterale-lien${actif ? ' actif' : ''}`}
+                      aria-current={actif && !afficherSousNav ? 'page' : undefined}
+                    >
+                      <span className="nav-laterale-lien-principal">
+                        <span className={`groupe-pastille-nav couleur-${couleur}`} aria-hidden="true" />
+                        <span className="nav-groupe-nom">{g.name}</span>
+                      </span>
+                    </a>
+                    {afficherSousNav && (
+                      <div className="nav-laterale-sous-groupe">
+                        {sousLiens.map((s) => (
+                          <a
+                            key={s.id}
+                            href={s.href}
+                            className={`nav-laterale-sous-lien${s.courant ? ' actif' : ''}`}
+                            aria-current={s.courant ? 'page' : undefined}
+                          >
+                            {s.icone}
+                            <span>{s.libelle}</span>
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 );
               })}
               {moi.groupes.length === 0 && (
                 <a href="#/nouveau" className="nav-laterale-lien">
-                  <IconePlus className="nav-laterale-icone" />
-                  <span>{t('nav.nouveau_groupe')}</span>
+                  <span className="nav-laterale-lien-principal">
+                    <IconePlus className="nav-laterale-icone" />
+                    <span>{t('nav.nouveau_groupe')}</span>
+                  </span>
                 </a>
               )}
             </nav>
@@ -535,7 +633,7 @@ export function App() {
         </div>
 
         <div className="barre-laterale-pied">
-          <a href="#/compte" className="barre-laterale-utilisateur">
+          <a href="#/compte" className={`barre-laterale-utilisateur${route.type === 'compte' ? ' actif' : ''}`}>
             {moi.avatar_url !== null ? (
               <img src={moi.avatar_url} alt={t('avatar.alt', { nom: moi.display_name })} className="avatar-photo" />
             ) : (
@@ -564,7 +662,9 @@ export function App() {
         <h1 className="sr-only">{titreDeRoute(route)}</h1>
         <header className="entete">
           <a href="#/" className="marque">
-            <img src="/icons/logo.png" alt={''} className="marque-logo" aria-hidden="true" />
+            <span className="marque-logo-boite" aria-hidden="true">
+              <img src="/icons/logo.png" alt={''} className="marque-logo" aria-hidden="true" />
+            </span>
             <span className="marque-texte">{t('app.nom')}</span>
           </a>
           <select
@@ -591,8 +691,9 @@ export function App() {
             </button>
             <a
               href="#/connaissances"
-              className="bouton-icone-entete"
+              className={`bouton-icone-entete${route.type === 'connaissances' ? ' actif' : ''}`}
               aria-label={t('nav.connaissances')}
+              aria-current={route.type === 'connaissances' ? 'page' : undefined}
             >
               <IconeConnaissances className="icone-bouton" />
             </a>
@@ -643,16 +744,16 @@ export function App() {
               {moi.groupes.length === 0 ? (
                 <p className="discret">{t('tableau.groupes_vide')}</p>
               ) : (
-                <div className="liste-groupes-compacte">
+                <div className={`liste-groupes-compacte${modeInterface === 'pc' ? ' liste-groupes-grille' : ''}`}>
                   {moi.groupes.map((g, index) => {
                     const base = `#/groupe/${encodeURIComponent(g.group_id)}`;
+                    const couleur = COULEURS_GROUPES[index % COULEURS_GROUPES.length] ?? 'indigo';
                     return (
-                      <article key={g.group_id} className="tuile-groupe">
+                      <article key={g.group_id} className={`tuile-groupe bordure-${couleur}`}>
                         <div className="tuile-groupe-haut">
                           <a href={base} className="tuile-groupe-nom">
                             <span
-                              className="groupe-pastille-nav"
-                              style={{ backgroundColor: couleursPastilles[index % couleursPastilles.length] }}
+                              className={`groupe-pastille-nav couleur-${couleur}`}
                               aria-hidden="true"
                             />
                             <span>{g.name}</span>
@@ -755,7 +856,9 @@ export function App() {
           className={`nav-mobile-lien${route.type === 'accueil' ? ' actif' : ''}`}
           aria-current={route.type === 'accueil' ? 'page' : undefined}
         >
-          <IconeTableauDeBord className="nav-mobile-icone" />
+          <span className="nav-mobile-icone-boite">
+            <IconeTableauDeBord className="nav-mobile-icone" />
+          </span>
           <span>{t('nav.accueil')}</span>
         </a>
         <a
@@ -763,7 +866,9 @@ export function App() {
           className={`nav-mobile-lien${route.type === 'groupes' || groupeCourant !== '' ? ' actif' : ''}`}
           aria-current={route.type === 'groupes' ? 'page' : undefined}
         >
-          <IconeGroupes className="nav-mobile-icone" />
+          <span className="nav-mobile-icone-boite">
+            <IconeGroupes className="nav-mobile-icone" />
+          </span>
           <span>{t('nav.groupes_mobile')}</span>
         </a>
         <button
@@ -795,7 +900,9 @@ export function App() {
           className={`nav-mobile-lien${route.type === 'compte' ? ' actif' : ''}`}
           aria-current={route.type === 'compte' ? 'page' : undefined}
         >
-          <IconeUtilisateur className="nav-mobile-icone" />
+          <span className="nav-mobile-icone-boite">
+            <IconeUtilisateur className="nav-mobile-icone" />
+          </span>
           <span>{t('nav.compte_mobile')}</span>
         </a>
       </nav>

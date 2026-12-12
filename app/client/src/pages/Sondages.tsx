@@ -4,6 +4,7 @@ import { useRechargement } from '../api/rechargement';
 import {
   creerSondage,
   listerSondages,
+  type DetailSondage,
   type NouvelleOptionSondage,
   type ResumeSondage,
   type StatutSondage,
@@ -19,10 +20,12 @@ import { GrilleCartes } from '../components/GrilleCartes';
 import { IconePoubelle, IconeSondage } from '../components/Icones';
 import { premiereErreur } from '../hooks/etatsLecture';
 import { useLecture } from '../hooks/useLecture';
+import { useModeInterface } from '../hooks/useModeInterface';
 import { useSoumission } from '../hooks/useSoumission';
 import { t, type CleTexte } from '../i18n';
 import { lienSondage } from '../lib/liens';
 import { cleAccord } from '../lib/pluriel';
+import { ContenuSondage } from './Sondage';
 
 interface CreneauSaisi {
   readonly cle: number;
@@ -55,8 +58,28 @@ function classeStatutSondage(statut: ResumeSondage['status']): string {
   return 'pilule';
 }
 
-/** Liste des sondages (dates ou choix libres) du groupe et formulaire de création repliable. */
+function versResumeSondage(detail: DetailSondage): ResumeSondage {
+  return {
+    id: detail.id,
+    title: detail.title,
+    description: detail.description,
+    kind: detail.kind,
+    allow_member_options: detail.allow_member_options,
+    peut_gerer: detail.peut_gerer,
+    status: detail.status,
+    closes_at: detail.closes_at,
+    resulting_event_id: detail.resulting_event_id,
+    created_by_membership_id: detail.created_by_membership_id,
+    created_at: detail.created_at,
+    updated_at: detail.updated_at,
+    auteur: detail.auteur,
+    options_count: detail.options.length,
+  };
+}
+
+/** Liste des sondages (dates ou choix libres) du groupe. Sur PC : Maître-Détail ; sur téléphone : cartes tactiles. */
 export function Sondages({ groupId }: { groupId: string }) {
+  const mode = useModeInterface();
   // Lecture initiale (trois états) ; `sondages` en est la copie locale, rafraîchie par le temps réel sans repasser par le squelette.
   const lecture = useLecture(() => listerSondages(groupId), [groupId]);
   const [source, setSource] = useState(lecture.donnees);
@@ -65,6 +88,7 @@ export function Sondages({ groupId }: { groupId: string }) {
     setSource(lecture.donnees);
     setSondages(lecture.donnees);
   }
+  const [sondageSelectionneId, setSondageSelectionneId] = useState<string | null>(null);
   const { enCours, lancer } = useSoumission();
   const [formulaireOuvert, setFormulaireOuvert] = useState(false);
   const { groupe, erreur: erreurGroupe } = useGroupe();
@@ -152,10 +176,47 @@ export function Sondages({ groupId }: { groupId: string }) {
         allow_member_options: autoriserPropositionsMembres,
         options,
       }).then((cree) => {
+        if (mode === 'pc') {
+          const resume = versResumeSondage(cree);
+          setTitre('');
+          setDescription('');
+          setCloture('');
+          setCreneaux([{ cle: 1, all_day: false, starts_at: '', ends_at: '' }]);
+          setOptionsLibres([
+            { cle: 1, label: '' },
+            { cle: 2, label: '' },
+          ]);
+          setProchaineCle(3);
+          setFormulaireOuvert(false);
+          setSondages((courants) => (courants === null ? [resume] : [resume, ...courants.filter((x) => x.id !== resume.id)]));
+          setSondageSelectionneId(cree.id);
+          return;
+        }
         window.location.hash = lienSondage(groupId, cree.id);
       }),
     ).catch((err: unknown) => setErreur(messageDe(err)));
   };
+
+  const surSondageChange = (detail: DetailSondage): void => {
+    const resume = versResumeSondage(detail);
+    setSondages((courants) => {
+      if (courants === null) return null;
+      const existant = courants.find((x) => x.id === resume.id);
+      if (
+        existant !== undefined &&
+        existant.title === resume.title &&
+        existant.status === resume.status &&
+        existant.options_count === resume.options_count &&
+        existant.resulting_event_id === resume.resulting_event_id
+      ) {
+        return courants;
+      }
+      return courants.map((x) => (x.id === resume.id ? resume : x));
+    });
+  };
+
+  const listeSondages = sondages ?? [];
+  const sondageSelectionne = listeSondages.find((s) => s.id === sondageSelectionneId) ?? listeSondages[0] ?? null;
 
   const optionsInvalides =
     typeSondage === 'choice'
@@ -313,7 +374,7 @@ export function Sondages({ groupId }: { groupId: string }) {
       )}
 
       <ChargementPage etat={lecture.etat} erreur={lecture.erreur} onReessayer={lecture.recharger}>
-        {sondages !== null && sondages.length === 0 ? (
+        {sondages !== null && (sondages.length === 0 || sondageSelectionne === null) ? (
           <div className="carte">
             <div className="etat-vide">
               <p>{t('sondages.aucun')}</p>
@@ -324,9 +385,57 @@ export function Sondages({ groupId }: { groupId: string }) {
               )}
             </div>
           </div>
+        ) : mode === 'pc' && sondageSelectionne !== null ? (
+          <div className="maitre-detail">
+            <div className="maitre-detail-liste">
+              <div className="carte">
+                <ul className="liste-elements">
+                  {listeSondages.map((s) => {
+                    const actif = s.id === sondageSelectionne.id;
+                    return (
+                      <li key={s.id}>
+                        <button
+                          type="button"
+                          className={`ligne-interactive${actif ? ' actif' : ''}`}
+                          aria-current={actif ? 'true' : undefined}
+                          onClick={() => setSondageSelectionneId(s.id)}
+                        >
+                          <div className="ligne-membre-info">
+                            <span className="kpi-icone-badge module-icone-badge kpi-badge-ambre" aria-hidden="true">
+                              <IconeSondage className="icone" />
+                            </span>
+                            <div className="ligne-principale">
+                              <span className="ligne-titre">{s.title}</span>
+                              <span className="ligne-meta">
+                                {t(CLE_TYPE[s.kind])}
+                                {t('commun.separateur_point')}
+                                {t(cleAccord(s.kind === 'choice' ? 'sondages.nb_options' : 'sondages.nb_creneaux', s.options_count), {
+                                  n: String(s.options_count),
+                                })}
+                              </span>
+                            </div>
+                          </div>
+                          <span className={classeStatutSondage(s.status)}>{t(CLE_STATUT[s.status])}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            </div>
+            <div className="maitre-detail-panneau">
+              <ContenuSondage
+                key={`${groupId}/${sondageSelectionne.id}`}
+                groupId={groupId}
+                sondageId={sondageSelectionne.id}
+                embarque
+                onSondageChange={surSondageChange}
+              />
+            </div>
+          </div>
         ) : (
           <GrilleCartes
-            elements={sondages ?? []}
+            elements={listeSondages}
             cle={(s) => s.id}
             rendu={(s) => (
               <a className="carte carte-lien-module" href={lienSondage(groupId, s.id)}>

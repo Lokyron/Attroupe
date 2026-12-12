@@ -26,12 +26,27 @@ import { premiereErreur } from '../hooks/etatsLecture';
 import { useLecture } from '../hooks/useLecture';
 import { useSoumission } from '../hooks/useSoumission';
 import { t } from '../i18n';
+import { lienListe } from '../lib/liens';
+
+export interface PropsContenuListe {
+  readonly groupId: string;
+  readonly listeId: string;
+  readonly embarque?: boolean | undefined;
+  readonly onSupprimee?: ((listeId: string) => void) | undefined;
+  readonly onListeChangee?: ((liste: DetailListe) => void) | undefined;
+}
 
 /**
- * Une liste de courses ou de tâches : barre d'ajout rapide en haut, éléments à faire en premier et cochés regroupés en dessous,
- * attribution en un clic et synchronisation temps réel.
+ * Contenu interactif d'une liste de courses ou de tâches : barre d'ajout rapide, éléments à faire et cochés,
+ * attribution en un clic et synchronisation temps réel. Utilisable en page complète ou embarqué en Maître-Détail PC.
  */
-export function Liste({ groupId, listeId }: { groupId: string; listeId: string }) {
+export function ContenuListe({
+  groupId,
+  listeId,
+  embarque = false,
+  onSupprimee,
+  onListeChangee,
+}: PropsContenuListe) {
   // Lecture initiale (trois états) ; `liste` en est la copie locale, que le temps réel et les actions optimistes modifient
   // sans repasser par le squelette.
   const lecture = useLecture(
@@ -89,6 +104,12 @@ export function Liste({ groupId, listeId }: { groupId: string; listeId: string }
   useEffect(() => {
     if (renommage !== null) champRenommage.current?.focus();
   }, [renommage === null]);
+
+  const surListeChangee = useRef(onListeChangee);
+  surListeChangee.current = onListeChangee;
+  useEffect(() => {
+    if (liste !== null) surListeChangee.current?.(liste);
+  }, [liste]);
 
   useTempsReelGroupe({
     onOuvert: recharger,
@@ -203,6 +224,10 @@ export function Liste({ groupId, listeId }: { groupId: string; listeId: string }
     ecriture
       .lancer(() =>
         supprimerListe(groupId, listeId).then(() => {
+          if (onSupprimee !== undefined) {
+            onSupprimee(listeId);
+            return;
+          }
           window.location.hash = retourListes;
         }),
       )
@@ -229,6 +254,15 @@ export function Liste({ groupId, listeId }: { groupId: string; listeId: string }
 
   const retourListes = `#/groupe/${encodeURIComponent(groupId)}/listes`;
   if (disparue) {
+    if (embarque) {
+      return (
+        <div className="page-groupe-pile liste-courses">
+          <div className="carte">
+            <p role="status">{t('liste.disparue')}</p>
+          </div>
+        </div>
+      );
+    }
     return (
       <section className="page-groupe-pile">
         <EnteteGroupe
@@ -321,86 +355,105 @@ export function Liste({ groupId, listeId }: { groupId: string; listeId: string }
     );
   };
 
-  return (
-    <section className="page-groupe-pile liste-courses">
-      <EnteteGroupe
-        ongletActif="listes"
-        titre={liste?.title}
-        lienRetour={{ href: retourListes, libelle: t('liste.retour') }}
-        meta={
-          liste === null ? undefined : (
-            <>
-              <span className="pilule">
-                {t('liste.progression', { faits: String(coches.length), total: String(articles.length) })}
-              </span>
-              {flux === 'reconnexion' && <span className="pilule pilule-statut-maybe">{t('liste.reconnexion')}</span>}
-            </>
-          )
-        }
-        actions={
-          liste === null ? undefined : (
-            <div className="barre-compacte">
-              {coches.length > 0 && (
-                <button
-                  type="button"
-                  className="bouton-compact"
-                  disabled={ecriture.enCours}
-                  onClick={() => {
-                    void ecriture
-                      .lancer(async () => {
-                        for (const a of coches) {
-                          await retirer(a);
-                        }
-                      })
-                      .catch((err: unknown) => setErreur(messageDe(err)));
-                  }}
-                >
-                  {t('liste.vider_coches')}
-                </button>
-              )}
-              <button type="button" className="bouton-compact" aria-pressed={reordonner} onClick={() => setReordonner(!reordonner)}>
-                {t('liste.reordonner')}
-              </button>
-              {renommage === null ? (
-                <button type="button" className="bouton-compact" onClick={() => setRenommage(liste.title)}>
-                  {t('liste.renommer')}
-                </button>
-              ) : (
-                // Entrée valide, Échap abandonne : pas de confirmation pour une action réversible.
-                <form onSubmit={validerRenommage}>
-                  <input
-                    ref={champRenommage}
-                    type="text"
-                    value={renommage}
-                    maxLength={120}
-                    autoComplete="off"
-                    enterKeyHint="done"
-                    aria-label={t('liste.renommer_invite')}
-                    onChange={(e) => setRenommage(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Escape') setRenommage(null);
-                    }}
-                  />
-                </form>
-              )}
-              <button
-                type="button"
-                className="bouton-compact bouton-danger-discret"
-                disabled={ecriture.enCours}
-                onClick={() => setSuppressionOuverte(true)}
-              >
-                {t('liste.supprimer')}
-              </button>
-            </div>
-          )
-        }
-      />
+  const metaListe =
+    liste === null ? undefined : (
+      <>
+        <span className="pilule">
+          {t('liste.progression', { faits: String(coches.length), total: String(articles.length) })}
+        </span>
+        {flux === 'reconnexion' && <span className="pilule pilule-statut-maybe">{t('liste.reconnexion')}</span>}
+      </>
+    );
+
+  const actionsListe =
+    liste === null ? undefined : (
+      <div className="barre-compacte">
+        {coches.length > 0 && (
+          <button
+            type="button"
+            className="bouton-compact"
+            disabled={ecriture.enCours}
+            onClick={() => {
+              void ecriture
+                .lancer(async () => {
+                  for (const a of coches) {
+                    await retirer(a);
+                  }
+                })
+                .catch((err: unknown) => setErreur(messageDe(err)));
+            }}
+          >
+            {t('liste.vider_coches')}
+          </button>
+        )}
+        <button type="button" className="bouton-compact" aria-pressed={reordonner} onClick={() => setReordonner(!reordonner)}>
+          {t('liste.reordonner')}
+        </button>
+        {renommage === null ? (
+          <button type="button" className="bouton-compact" onClick={() => setRenommage(liste.title)}>
+            {t('liste.renommer')}
+          </button>
+        ) : (
+          // Entrée valide, Échap abandonne : pas de confirmation pour une action réversible.
+          <form onSubmit={validerRenommage}>
+            <input
+              ref={champRenommage}
+              type="text"
+              value={renommage}
+              maxLength={120}
+              autoComplete="off"
+              enterKeyHint="done"
+              aria-label={t('liste.renommer_invite')}
+              onChange={(e) => setRenommage(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') setRenommage(null);
+              }}
+            />
+          </form>
+        )}
+        <button
+          type="button"
+          className="bouton-compact bouton-danger-discret"
+          disabled={ecriture.enCours}
+          onClick={() => setSuppressionOuverte(true)}
+        >
+          {t('liste.supprimer')}
+        </button>
+      </div>
+    );
+
+  const corps = (
+    <>
+      {!embarque && (
+        <EnteteGroupe
+          ongletActif="listes"
+          titre={liste?.title}
+          lienRetour={{ href: retourListes, libelle: t('liste.retour') }}
+          meta={metaListe}
+          actions={actionsListe}
+        />
+      )}
 
       <Erreur message={premiereErreur(erreur, erreurGroupe)} />
 
       <ChargementPage etat={lecture.etat} erreur={lecture.erreur} onReessayer={lecture.recharger}>
         {liste !== null && (
           <>
+            {embarque && (
+              <div className="carte">
+                <div className="carte-entete">
+                  <div>
+                    <h3>{liste.title}</h3>
+                    <div className="groupe-meta">{metaListe}</div>
+                  </div>
+                  <a className="lien-entete-widget" href={lienListe(groupId, listeId)}>
+                    {t('apercu.ouvrir_complet')}
+                  </a>
+                </div>
+                {actionsListe}
+              </div>
+            )}
+
             <form className="carte barre-ajout-article" onSubmit={ajouter}>
               <input
                 ref={champSaisie}
@@ -490,6 +543,17 @@ export function Liste({ groupId, listeId }: { groupId: string; listeId: string }
         onConfirmer={confirmerSuppression}
         onAnnuler={() => setSuppressionOuverte(false)}
       />
-    </section>
+    </>
   );
+
+  return embarque ? (
+    <div className="page-groupe-pile liste-courses">{corps}</div>
+  ) : (
+    <section className="page-groupe-pile liste-courses">{corps}</section>
+  );
+}
+
+/** Page dédiée d'une liste de courses ou de tâches (`#/groupe/:g/liste/:id`). */
+export function Liste({ groupId, listeId }: { groupId: string; listeId: string }) {
+  return <ContenuListe groupId={groupId} listeId={listeId} />;
 }

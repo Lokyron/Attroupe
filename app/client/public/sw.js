@@ -1,6 +1,6 @@
 /* global self, caches */
 
-const CACHE_NOM = 'attroupe-coquille-v2';
+const CACHE_NOM = 'attroupe-coquille-v3';
 const COQUILLE = [
   '/',
   '/index.html',

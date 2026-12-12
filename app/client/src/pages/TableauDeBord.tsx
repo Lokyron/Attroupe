@@ -5,8 +5,9 @@ import type { Moi } from '../api/groupes';
 import { ApercuEvenementDialog, type ApercuCible } from '../components/ApercuEvenementDialog';
 import { ChargementPage, SqueletteCarte } from '../components/ChargementPage';
 import { Erreur } from '../components/Erreur';
-import { IconeCamera } from '../components/Icones';
+import { IconeBalance, IconeCamera } from '../components/Icones';
 import { useFenetreCalendrier, useNavigationCalendrier } from '../hooks/useFenetreCalendrier';
+import { useModeInterface } from '../hooks/useModeInterface';
 import { useTableauDeBord } from '../hooks/useTableauDeBord';
 import { t } from '../i18n';
 import { etatActionsCreation } from '../lib/actions-creation';
@@ -32,16 +33,16 @@ import {
   type FiltreCalendrier,
   type VueCalendrier,
 } from './tableau/selecteurs';
-import { formaterDateEvenement } from './tableau/formats';
+import { formaterDateEvenement, formaterMontant } from './tableau/formats';
 
 /**
- * Tableau de bord d'accueil de l'utilisateur connecté, pensé pour le téléphone. Ordre de lecture (= ordre du DOM) :
- * le prochain événement, ce qui attend une action (absent s'il n'y en a pas), sa semaine, son solde net par groupe,
- * puis le reste replié. Les créations (événement, dépense, liste, groupe) vivent dans la feuille « Créer » du bandeau du bas.
- * Deux lectures séparées : `useTableauDeBord` (prochain, à faire, soldes, photos, groupes) ne dépend pas du calendrier ;
- * `useFenetreCalendrier` ne nourrit que « Sa semaine ».
+ * Tableau de bord d'accueil de l'utilisateur connecté, adapté dynamiquement au mode Téléphone ou PC.
+ * - Téléphone : en-tête compact avec pilule de solde, prochain événement, carrousel « À faire », groupes, semaine, solde, photos repliées.
+ * - PC : ruban 4 KPIs en haut, grille haut (prochain + à faire), semaine pleine largeur, Bento bas (soldes + groupes), puis photos.
  */
 export function TableauDeBord({ moi }: { moi: Moi }) {
+  const modeInterface = useModeInterface();
+  const estTelephone = modeInterface === 'telephone';
   const jourActuel = aujourdhui();
   const [filtreCalendrier, setFiltreCalendrier] = useState<FiltreCalendrier>('tous');
   const [vueCalendrier, setVueCalendrier] = useState<VueCalendrier>('semaine');
@@ -147,6 +148,85 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
     [donneesFenetre, filtreCalendrier],
   );
 
+  const premierGroupeId = donnees?.groupes[0]?.group_id ?? null;
+  const groupeSoldeId = soldes[0]?.group_id ?? premierGroupeId;
+  const premiereDevise = resumeSoldes.devises[0];
+  const libellePiluleSolde =
+    resumeSoldes.sens === 'positif' && premiereDevise !== undefined
+      ? `${t('tableau.solde_on_vous_doit')} ${formaterMontant(Math.abs(resumeSoldes.total), premiereDevise[0])}`
+      : resumeSoldes.sens === 'negatif' && premiereDevise !== undefined
+        ? `${t('tableau.solde_vous_devez')} ${formaterMontant(Math.abs(resumeSoldes.total), premiereDevise[0])}`
+        : resumeSoldes.sens === 'multi'
+          ? `${t('tableau.solde_titre')} · ${resumeSoldes.devises.map(([dev, val]) => formaterMontant(val, dev, true)).join(' · ')}`
+          : t('tableau.solde_equilibre');
+  const classePiluleSolde =
+    resumeSoldes.sens === 'positif'
+      ? 'solde-positif'
+      : resumeSoldes.sens === 'negatif'
+        ? 'solde-negatif'
+        : '';
+
+  const carteProchain = donnees !== null && (
+    <CarteProchain
+      prochain={prochain}
+      jourActuel={jourActuel}
+      couleurParGroupe={couleurParGroupe}
+      lienCreation={lienCreation}
+      aucunGroupe={donnees.groupes.length === 0}
+      envoiEnCours={prochain !== null && prochain.sorte === 'groupe' && envoiRsvpId === prochain.id}
+      excuseOuverte={prochain !== null && prochain.sorte === 'groupe' && excuseOuverteId === prochain.id}
+      excuseEnregistree={prochain !== null && prochain.sorte === 'groupe' && excuseEnregistreeId === prochain.id}
+      onRepondre={(groupId, id, statut) => void repondreDirectement(groupId, id, statut)}
+      onEnregistrerExcuse={(groupId, id, raison) => void enregistrerExcuse(groupId, id, raison)}
+      onFermerExcuse={() => setExcuseOuverteId(null)}
+      onOuvrir={prochain !== null ? () => ouvrirElement(prochain) : undefined}
+    />
+  );
+
+  const blocAFaire = (
+    <BlocAFaire
+      actions={aFaire}
+      envoiRsvpId={envoiRsvpId}
+      onRepondre={(groupId, id, statut) => void repondreDirectement(groupId, id, statut)}
+      onOuvrir={ouvrirElement}
+    />
+  );
+
+  const widgetAgenda = (
+    <WidgetAgenda
+      elements={elementsAgenda}
+      lecture={fenetre}
+      groupes={moi.groupes}
+      couleurParGroupe={couleurParGroupe}
+      jourActuel={jourActuel}
+      ancre={navigation.ancre}
+      vue={vueCalendrier}
+      onVue={changerVue}
+      filtre={filtreCalendrier}
+      onFiltre={setFiltreCalendrier}
+      jourSelectionne={jourSelectionne}
+      onJour={setJourSelectionne}
+      onPrecedent={navigation.precedent}
+      onAujourdhui={navigation.aujourdhui}
+      onSuivant={navigation.suivant}
+      onRsvpChange={() => void Promise.all([tableau.rafraichir(), fenetre.recharger()])}
+    />
+  );
+
+  const sectionGroupes = donnees !== null && donnees.groupes.length > 0 && (
+    <section className="carte" aria-labelledby="groupes-tableau-titre">
+      <div className="carte-entete">
+        <h2 id="groupes-tableau-titre" className="bloc-titre">
+          <span>{t('tableau.groupes_titre')}</span>
+        </h2>
+        <a href="#/nouveau" className="bouton bouton-secondaire">
+          {t('nav.nouveau_groupe')}
+        </a>
+      </div>
+      <WidgetGroupes groupes={donnees.groupes} />
+    </section>
+  );
+
   return (
     <div className="tableau-de-bord">
       <ChargementPage
@@ -165,7 +245,30 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
         {donnees !== null && (
           <>
             <header className="tableau-accueil-entete">
-              <h2 className="page-titre-visible">{t('tableau.bonjour', { nom: moi.display_name })}</h2>
+              <div className="page-entete-ligne">
+                <h2 className="page-titre-visible">{t('tableau.bonjour', { nom: moi.display_name })}</h2>
+                {estTelephone && groupeSoldeId !== null && (
+                  <a
+                    href={soldes.length > 1 ? '#solde-titre' : `#/groupe/${encodeURIComponent(groupeSoldeId)}/depenses`}
+                    className={`tableau-pilule-solde${classePiluleSolde !== '' ? ` ${classePiluleSolde}` : ''}`}
+                    onClick={
+                      soldes.length > 1
+                        ? (e) => {
+                            e.preventDefault();
+                            const reduit = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                            const cible = document.getElementById('solde-titre');
+                            (cible?.closest('section') ?? cible)?.scrollIntoView({ behavior: reduit ? 'auto' : 'smooth' });
+                          }
+                        : undefined
+                    }
+                  >
+                    <span className="tableau-pilule-solde-icone" aria-hidden="true">
+                      <IconeBalance className="icone-mini" />
+                    </span>
+                    <span className="tableau-pilule-solde-montant">{libellePiluleSolde}</span>
+                  </a>
+                )}
+              </div>
               <p className="discret">
                 {aFaire.total > 0
                   ? t('tableau.sous_titre_actions', { n: String(aFaire.total) })
@@ -173,78 +276,68 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
               </p>
             </header>
 
-            <div className="tableau-haut">
-              <CarteProchain
-                prochain={prochain}
-                jourActuel={jourActuel}
-                couleurParGroupe={couleurParGroupe}
-                lienCreation={lienCreation}
-                aucunGroupe={donnees.groupes.length === 0}
-                envoiEnCours={prochain !== null && prochain.sorte === 'groupe' && envoiRsvpId === prochain.id}
-                excuseOuverte={prochain !== null && prochain.sorte === 'groupe' && excuseOuverteId === prochain.id}
-                excuseEnregistree={prochain !== null && prochain.sorte === 'groupe' && excuseEnregistreeId === prochain.id}
-                onRepondre={(groupId, id, statut) => void repondreDirectement(groupId, id, statut)}
-                onEnregistrerExcuse={(groupId, id, raison) => void enregistrerExcuse(groupId, id, raison)}
-                onFermerExcuse={() => setExcuseOuverteId(null)}
-                onOuvrir={prochain !== null ? () => ouvrirElement(prochain) : undefined}
-              />
-              <BlocAFaire
-                actions={aFaire}
-                envoiRsvpId={envoiRsvpId}
-                onRepondre={(groupId, id, statut) => void repondreDirectement(groupId, id, statut)}
-                onOuvrir={ouvrirElement}
-              />
-            </div>
-
-            <BlocStatistiques
-              statistiques={donnees.statistiques}
-              resumeSoldes={resumeSoldes}
-              premierGroupeId={donnees.groupes[0]?.group_id ?? null}
-            />
-
-            <WidgetAgenda
-              elements={elementsAgenda}
-              lecture={fenetre}
-              groupes={moi.groupes}
-              couleurParGroupe={couleurParGroupe}
-              jourActuel={jourActuel}
-              ancre={navigation.ancre}
-              vue={vueCalendrier}
-              onVue={changerVue}
-              filtre={filtreCalendrier}
-              onFiltre={setFiltreCalendrier}
-              jourSelectionne={jourSelectionne}
-              onJour={setJourSelectionne}
-              onPrecedent={navigation.precedent}
-              onAujourdhui={navigation.aujourdhui}
-              onSuivant={navigation.suivant}
-              onRsvpChange={() => void Promise.all([tableau.rafraichir(), fenetre.recharger()])}
-            />
-
-            <div className="tableau-bento-bas">
-              <BlocSolde soldes={soldes} />
-
-              {donnees.groupes.length > 0 && (
-                <section className="carte" aria-labelledby="groupes-tableau-titre">
-                  <div className="carte-entete">
-                    <h2 id="groupes-tableau-titre" className="bloc-titre">
-                      <span>{t('tableau.groupes_titre')}</span>
-                    </h2>
-                    <a href="#/nouveau" className="bouton bouton-secondaire">
-                      {t('nav.nouveau_groupe')}
-                    </a>
+            {estTelephone ? (
+              <>
+                {carteProchain}
+                {blocAFaire}
+                {sectionGroupes}
+                {widgetAgenda}
+                <BlocSolde soldes={soldes} />
+                {photos.length > 0 && (
+                  <div className="tableau-replie">
+                    <Pli titre={t('tableau.photos_titre')} icone={<IconeCamera className="widget-titre-icone icone-rose" />}>
+                      <WidgetPhotos
+                        photos={photos}
+                        groupePhotosId={groupePhotos?.group_id ?? null}
+                        couleurParGroupe={couleurParGroupe}
+                      />
+                    </Pli>
                   </div>
-                  <WidgetGroupes groupes={donnees.groupes} />
-                </section>
-              )}
-            </div>
+                )}
+              </>
+            ) : (
+              <>
+                <BlocStatistiques
+                  statistiques={donnees.statistiques}
+                  resumeSoldes={resumeSoldes}
+                  premierGroupeId={premierGroupeId}
+                />
 
-            {photos.length > 0 && (
-              <div className="tableau-replie">
-                <Pli titre={t('tableau.photos_titre')} icone={<IconeCamera className="widget-titre-icone icone-rose" />}>
-                  <WidgetPhotos photos={photos} groupePhotosId={groupePhotos?.group_id ?? null} couleurParGroupe={couleurParGroupe} />
-                </Pli>
-              </div>
+                <div className="tableau-haut">
+                  {carteProchain}
+                  {blocAFaire}
+                </div>
+
+                {widgetAgenda}
+
+                {soldes.length > 0 && donnees.groupes.length > 0 ? (
+                  <div className="tableau-bento-bas">
+                    <BlocSolde soldes={soldes} />
+                    {sectionGroupes}
+                  </div>
+                ) : (
+                  <>
+                    <BlocSolde soldes={soldes} />
+                    {sectionGroupes}
+                  </>
+                )}
+
+                {photos.length > 0 && (
+                  <section className="carte" aria-labelledby="photos-tableau-titre">
+                    <div className="carte-entete">
+                      <h2 id="photos-tableau-titre" className="bloc-titre">
+                        <IconeCamera className="widget-titre-icone icone-rose" />
+                        <span>{t('tableau.photos_titre')}</span>
+                      </h2>
+                    </div>
+                    <WidgetPhotos
+                      photos={photos}
+                      groupePhotosId={groupePhotos?.group_id ?? null}
+                      couleurParGroupe={couleurParGroupe}
+                    />
+                  </section>
+                )}
+              </>
             )}
           </>
         )}

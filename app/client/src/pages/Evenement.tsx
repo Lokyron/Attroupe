@@ -27,6 +27,7 @@ import { TachesEvenement } from '../components/TachesEvenement';
 import { TexteAvecLiens } from '../components/TexteAvecLiens';
 import { useFragment } from '../hooks/useFragment';
 import { useLecture } from '../hooks/useLecture';
+import { useModeInterface } from '../hooks/useModeInterface';
 import { useSoumission } from '../hooks/useSoumission';
 import { SectionDepenses } from './Depenses';
 import { creerAlbum } from '../api/immich';
@@ -113,8 +114,10 @@ export function Evenement({ groupId, evenementId }: { groupId: string; evenement
   return <CorpsEvenement groupId={groupId} initial={donnees} />;
 }
 
-/** Contenu d'un événement : 2 colonnes sur desktop (détails, RSVP d'un côté ; discussion et organisateurs de l'autre). */
+/** Contenu d'un événement : 2 colonnes sur PC (détails, RSVP d'un côté ; discussion et organisateurs de l'autre), pile verticale dédiée sous RSVP sur téléphone. */
 function CorpsEvenement({ groupId, initial }: { groupId: string; initial: DonneesEvenement }) {
+  const modeInterface = useModeInterface();
+  const estTelephone = modeInterface === 'telephone';
   const { groupe } = useGroupe();
   const [evenement, setEvenement] = useState<DetailEvenement>(initial.evenement);
   const [presences, setPresences] = useState<Presences>(initial.presences);
@@ -229,6 +232,258 @@ function CorpsEvenement({ groupId, initial }: { groupId: string; initial: Donnee
     );
   }
 
+  const carteDetails = (evenement.location_name !== null ||
+    evenement.location_address !== null ||
+    evenement.arrival_note !== null ||
+    evenement.capacity !== null ||
+    evenement.source_date_poll_id !== null ||
+    evenement.description !== null) && (
+    <div className="carte">
+      <div className="carte-entete">
+        <h3 className="widget-titre">
+          <IconeLieu className="widget-titre-icone icone-indigo" />
+          <span>{t('evenement.details_titre')}</span>
+        </h3>
+        {evenement.source_date_poll_id !== null && (
+          <a
+            className="lien-entete-widget"
+            href={`#/groupe/${encodeURIComponent(groupId)}/sondage/${encodeURIComponent(evenement.source_date_poll_id)}`}
+          >
+            {t('evenement.sondage_origine')}
+          </a>
+        )}
+      </div>
+      <div className="evenement-details-liste">
+        {evenement.location_name !== null && <p>{t('evenement.lieu', { lieu: evenement.location_name })}</p>}
+        {evenement.location_address !== null && (
+          <p className="discret">
+            <a href={lienCarte(evenement.location_address)} target="_blank" rel="noopener noreferrer">
+              {evenement.location_address}
+              <span className="sr-only"> {t('evenement.adresse_carte')} {t('commun.nouvel_onglet')}</span>
+            </a>
+          </p>
+        )}
+        {evenement.arrival_note !== null && <p>{t('evenement.arrivee', { note: evenement.arrival_note })}</p>}
+        {evenement.capacity !== null && <p>{t(cleAccord('evenement.capacite', evenement.capacity), { n: String(evenement.capacity) })}</p>}
+        {evenement.description !== null && (
+          <p className="description">
+            <TexteAvecLiens texte={evenement.description} />
+          </p>
+        )}
+        {groupe?.fonctionnalites.photos === true && albumLie !== undefined && (
+          <p className="liste-compacte-haut">
+            {albumLie !== null ? (
+              <a className="bouton bouton-compact" href={lienAlbum(groupId, albumLie.id)}>
+                {t('evenement.voir_album')}
+              </a>
+            ) : (
+              <button
+                type="button"
+                className="bouton-compact"
+                disabled={action.enCours}
+                onClick={() =>
+                  action
+                    .lancer(() =>
+                      creerAlbum(groupId, evenement.title, evenement.id).then((cree) => {
+                        window.location.hash = lienAlbum(groupId, cree.id);
+                      }),
+                    )
+                    .catch((err: unknown) => setErreur(messageDe(err)))
+                }
+              >
+                {t('evenement.creer_album')}
+              </button>
+            )}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+
+  const cartePresences = (
+    <div className="carte">
+      <div className="carte-entete">
+        <h3>{t('presence.titre')}</h3>
+        {presences !== null && (
+          <span className="pilule pilule-role-admin">
+            {t(cleAccord('presence.n_attendus', presences.compteurs.attendus), { n: String(presences.compteurs.attendus) })}
+          </span>
+        )}
+      </div>
+      {annule ? (
+        <p className="discret">{t('presence.evenement_annule')}</p>
+      ) : (
+        <div className="formulaire">
+          <div className="votes-segmentes" role="group" aria-label={t('presence.titre')}>
+            {REPONSES.map((r) => (
+              <button
+                key={r}
+                type="button"
+                className={`vote-btn vote-btn-${r}`}
+                aria-pressed={choix === r}
+                disabled={reponse.enCours}
+                onClick={() => enregistrerReponse(reponse, r, invites, commentaire)}
+              >
+                {estTelephone && r === 'no' ? t('presence.no_court') : t(`presence.${r}` as const)}
+              </button>
+            ))}
+          </div>
+          <p role="status" className="discret">
+            {reponse.enCours
+              ? t('commun.enregistrement')
+              : reponseEnregistree && choix !== null
+                ? `${t('presence.titre')} : ${t(`presence.${choix}` as const)}`
+                : ''}
+          </p>
+          {choix === 'no' ? (
+            <BoiteExcuseAbsence
+              key={evenement.ma_presence?.comment ?? ''}
+              valeurInitiale={commentaire}
+              enCours={reponse.enCours}
+              enregistree={reponseEnregistree}
+              onEnregistrer={(raison) => {
+                setCommentaire(raison);
+                enregistrerReponse(reponse, 'no', '0', raison);
+              }}
+            />
+          ) : (
+            <details>
+              <summary>{`${t('presence.invites')} · ${t('presence.commentaire')}`}</summary>
+              <div className="grille-champs-2">
+                <label>
+                  {t('presence.invites')}
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={20}
+                    value={invites}
+                    aria-describedby="aide-invites"
+                    onChange={(e) => setInvites(e.target.value)}
+                  />
+                  <small id="aide-invites" className="texte-doux">
+                    {t('presence.invites_max')}
+                  </small>
+                </label>
+                <label>
+                  {t('presence.commentaire')}
+                  <input type="text" value={commentaire} maxLength={500} onChange={(e) => setCommentaire(e.target.value)} />
+                </label>
+              </div>
+              <button
+                type="button"
+                className="bouton-primaire"
+                disabled={choix === null || reponse.enCours}
+                onClick={() => choix !== null && enregistrerReponse(reponse, choix, invites, commentaire)}
+              >
+                {reponse.enCours ? t('commun.enregistrement') : t('presence.enregistrer')}
+              </button>
+            </details>
+          )}
+        </div>
+      )}
+
+      {presences !== null && (
+        <div className="bloc-presences-liste">
+          <div className="creneau-compteurs">
+            <span className="pilule pilule-statut-yes">{t('presence.n_yes', { n: String(presences.compteurs.yes) })}</span>
+            <span className="pilule pilule-statut-maybe">{t('presence.n_maybe', { n: String(presences.compteurs.maybe) })}</span>
+            <span className="pilule pilule-statut-no">{t('presence.n_no', { n: String(presences.compteurs.no) })}</span>
+          </div>
+          {presences.reponses.length > 0 && (
+            <ul className="liste-elements">
+              {presences.reponses.map((r) => (
+                <li key={r.membership_id} className="ligne ligne-compacte">
+                  <div className="ligne-presence-details">
+                    <span>
+                      {t('presence.ligne', { nom: r.display_name, reponse: t(`presence.${r.status}` as const) })}
+                      {r.guests_count > 0 && ` ${t(cleAccord('presence.plus_invites', r.guests_count), { n: String(r.guests_count) })}`}
+                      {r.status !== 'no' && r.comment !== null && ` — ${r.comment}`}
+                    </span>
+                    {r.status === 'no' && r.comment !== null && (
+                      <p className="presence-excuse-texte">
+                        {t('presence.excuse_citation', { raison: r.comment })}
+                      </p>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          {presences.sans_reponse.length > 0 && (
+            <p className="discret ligne-meta">
+              {`${t('presence.sans_reponse', { n: String(presences.compteurs.sans_reponse) })} : ${presences.sans_reponse.map((m) => m.display_name).join(', ')}`}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
+  const carteDiscussion = evenement.thread_id !== null && (
+    <div className="carte">
+      <div className="carte-entete">
+        <h3 className="widget-titre">
+          <IconeMessage className="widget-titre-icone icone-indigo" />
+          <span>{t('evenement.discussion')}</span>
+        </h3>
+      </div>
+      <FilDiscussion key={`${groupId}/${evenement.thread_id}`} groupId={groupId} filId={evenement.thread_id} />
+    </div>
+  );
+
+  const carteOrganisateurs = (
+    <div className="carte">
+      <div className="carte-entete">
+        <h3>{t('organisateurs.titre')}</h3>
+      </div>
+      <p className="discret">{t('organisateurs.auteur', { nom: evenement.auteur.display_name })}</p>
+      {evenement.organisateurs.length === 0 ? (
+        <p className="discret">{t('organisateurs.aucun')}</p>
+      ) : (
+        <ul className="liste-elements">
+          {evenement.organisateurs.map((o) => (
+            <li key={o.membership_id} className="ligne ligne-compacte">
+              <span>{o.display_name}</span>
+              {evenement.peut_modifier && (
+                <button
+                  type="button"
+                  className="bouton-compact bouton-danger-discret"
+                  onClick={() => setARetirer({ id: o.membership_id, nom: o.display_name })}
+                >
+                  {t('organisateurs.retirer')}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {evenement.peut_modifier && candidats.length > 0 && (
+        <div className="barre liste-compacte-haut">
+          <select aria-label={t('organisateurs.choisir')} value={aAjouter} onChange={(e) => setAAjouter(e.target.value)}>
+            <option value="">{t('organisateurs.choisir')}</option>
+            {candidats.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.display_name}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            disabled={aAjouter === '' || action.enCours}
+            onClick={() => {
+              action
+                .lancer(() => agir(() => ajouterOrganisateur(groupId, evenement.id, aAjouter)).then(() => setAAjouter('')))
+                .catch((err: unknown) => setErreur(messageDe(err)));
+            }}
+          >
+            {t('organisateurs.ajouter')}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <section className="page-groupe-pile">
       <EnteteGroupe
@@ -288,7 +543,7 @@ function CorpsEvenement({ groupId, initial }: { groupId: string; initial: Donnee
           className={`onglet-sous-page${ongletEvenement === 'infos' ? ' actif' : ''}`}
           onClick={() => setOngletEvenement('infos')}
         >
-          {t('evenement.onglet_infos')}
+          {estTelephone ? t('evenement.onglet_infos_court') : t('evenement.onglet_infos')}
         </button>
         <button
           type="button"
@@ -297,7 +552,7 @@ function CorpsEvenement({ groupId, initial }: { groupId: string; initial: Donnee
           className={`onglet-sous-page${ongletEvenement === 'taches' ? ' actif' : ''}`}
           onClick={() => setOngletEvenement('taches')}
         >
-          {t('evenement.onglet_taches')}
+          {estTelephone ? t('evenement.onglet_taches_court') : t('evenement.onglet_taches')}
         </button>
         <button
           type="button"
@@ -310,260 +565,27 @@ function CorpsEvenement({ groupId, initial }: { groupId: string; initial: Donnee
         </button>
       </nav>
 
-      {ongletEvenement === 'infos' && (
-        <div className="grille-bento-groupe">
-          <div className="bento-colonne-gauche">
-          {(evenement.location_name !== null ||
-            evenement.location_address !== null ||
-            evenement.arrival_note !== null ||
-            evenement.capacity !== null ||
-            evenement.source_date_poll_id !== null ||
-            evenement.description !== null) && (
-            <div className="carte">
-              <div className="carte-entete">
-                <h3 className="widget-titre">
-                  <IconeLieu className="widget-titre-icone icone-indigo" />
-                  <span>{t('evenement.details_titre')}</span>
-                </h3>
-                {evenement.source_date_poll_id !== null && (
-                  <a
-                    className="lien-entete-widget"
-                    href={`#/groupe/${encodeURIComponent(groupId)}/sondage/${encodeURIComponent(evenement.source_date_poll_id)}`}
-                  >
-                    {t('evenement.sondage_origine')}
-                  </a>
-                )}
-              </div>
-              <div className="evenement-details-liste">
-                {evenement.location_name !== null && <p>{t('evenement.lieu', { lieu: evenement.location_name })}</p>}
-                {evenement.location_address !== null && (
-                  <p className="discret">
-                    <a href={lienCarte(evenement.location_address)} target="_blank" rel="noopener noreferrer">
-                      {evenement.location_address}
-                      <span className="sr-only"> {t('evenement.adresse_carte')} {t('commun.nouvel_onglet')}</span>
-                    </a>
-                  </p>
-                )}
-                {evenement.arrival_note !== null && <p>{t('evenement.arrivee', { note: evenement.arrival_note })}</p>}
-                {evenement.capacity !== null && <p>{t(cleAccord('evenement.capacite', evenement.capacity), { n: String(evenement.capacity) })}</p>}
-                {evenement.description !== null && (
-                  <p className="description">
-                    <TexteAvecLiens texte={evenement.description} />
-                  </p>
-                )}
-                {groupe?.fonctionnalites.photos === true && albumLie !== undefined && (
-                  <p className="liste-compacte-haut">
-                    {albumLie !== null ? (
-                      <a className="bouton bouton-compact" href={lienAlbum(groupId, albumLie.id)}>
-                        {t('evenement.voir_album')}
-                      </a>
-                    ) : (
-                      <button
-                        type="button"
-                        className="bouton-compact"
-                        disabled={action.enCours}
-                        onClick={() =>
-                          action
-                            .lancer(() =>
-                              creerAlbum(groupId, evenement.title, evenement.id).then((cree) => {
-                                window.location.hash = lienAlbum(groupId, cree.id);
-                              }),
-                            )
-                            .catch((err: unknown) => setErreur(messageDe(err)))
-                        }
-                      >
-                        {t('evenement.creer_album')}
-                      </button>
-                    )}
-                  </p>
-                )}
-              </div>
+      {ongletEvenement === 'infos' &&
+        (estTelephone ? (
+          <>
+            {carteDetails}
+            {cartePresences}
+            {carteDiscussion}
+            {carteOrganisateurs}
+          </>
+        ) : (
+          <div className="grille-bento-groupe">
+            <div className="bento-colonne-gauche">
+              {carteDetails}
+              {cartePresences}
             </div>
-          )}
 
-          <div className="carte">
-            <div className="carte-entete">
-              <h3>{t('presence.titre')}</h3>
-              {presences !== null && (
-                <span className="pilule pilule-role-admin">
-                  {t(cleAccord('presence.n_attendus', presences.compteurs.attendus), { n: String(presences.compteurs.attendus) })}
-                </span>
-              )}
-            </div>
-            {annule ? (
-              <p className="discret">{t('presence.evenement_annule')}</p>
-            ) : (
-              <div className="formulaire">
-                <div className="votes-segmentes" role="group" aria-label={t('presence.titre')}>
-                  {REPONSES.map((r) => (
-                    <button
-                      key={r}
-                      type="button"
-                      className={`vote-btn vote-btn-${r}`}
-                      aria-pressed={choix === r}
-                      disabled={reponse.enCours}
-                      onClick={() => enregistrerReponse(reponse, r, invites, commentaire)}
-                    >
-                      {t(`presence.${r}` as const)}
-                    </button>
-                  ))}
-                </div>
-                <p role="status" className="discret">
-                  {reponse.enCours
-                    ? t('commun.enregistrement')
-                    : reponseEnregistree && choix !== null
-                      ? `${t('presence.titre')} : ${t(`presence.${choix}` as const)}`
-                      : ''}
-                </p>
-                {choix === 'no' ? (
-                  <BoiteExcuseAbsence
-                    key={evenement.ma_presence?.comment ?? ''}
-                    valeurInitiale={commentaire}
-                    enCours={reponse.enCours}
-                    enregistree={reponseEnregistree}
-                    onEnregistrer={(raison) => {
-                      setCommentaire(raison);
-                      enregistrerReponse(reponse, 'no', '0', raison);
-                    }}
-                  />
-                ) : (
-                  <details>
-                    <summary>{`${t('presence.invites')} · ${t('presence.commentaire')}`}</summary>
-                    <div className="grille-champs-2">
-                      <label>
-                        {t('presence.invites')}
-                        <input
-                          type="number"
-                          inputMode="numeric"
-                          min={0}
-                          max={20}
-                          value={invites}
-                          aria-describedby="aide-invites"
-                          onChange={(e) => setInvites(e.target.value)}
-                        />
-                        <small id="aide-invites" className="texte-doux">
-                          {t('presence.invites_max')}
-                        </small>
-                      </label>
-                      <label>
-                        {t('presence.commentaire')}
-                        <input type="text" value={commentaire} maxLength={500} onChange={(e) => setCommentaire(e.target.value)} />
-                      </label>
-                    </div>
-                    <button
-                      type="button"
-                      className="bouton-primaire"
-                      disabled={choix === null || reponse.enCours}
-                      onClick={() => choix !== null && enregistrerReponse(reponse, choix, invites, commentaire)}
-                    >
-                      {reponse.enCours ? t('commun.enregistrement') : t('presence.enregistrer')}
-                    </button>
-                  </details>
-                )}
-              </div>
-            )}
-
-            {presences !== null && (
-              <div className="bloc-presences-liste">
-                <div className="creneau-compteurs">
-                  <span className="pilule pilule-statut-yes">{t('presence.n_yes', { n: String(presences.compteurs.yes) })}</span>
-                  <span className="pilule pilule-statut-maybe">{t('presence.n_maybe', { n: String(presences.compteurs.maybe) })}</span>
-                  <span className="pilule pilule-statut-no">{t('presence.n_no', { n: String(presences.compteurs.no) })}</span>
-                </div>
-                {presences.reponses.length > 0 && (
-                  <ul className="liste-elements">
-                    {presences.reponses.map((r) => (
-                      <li key={r.membership_id} className="ligne ligne-compacte">
-                        <div className="ligne-presence-details">
-                          <span>
-                            {t('presence.ligne', { nom: r.display_name, reponse: t(`presence.${r.status}` as const) })}
-                            {r.guests_count > 0 && ` ${t(cleAccord('presence.plus_invites', r.guests_count), { n: String(r.guests_count) })}`}
-                            {r.status !== 'no' && r.comment !== null && ` — ${r.comment}`}
-                          </span>
-                          {r.status === 'no' && r.comment !== null && (
-                            <p className="presence-excuse-texte">
-                              {t('presence.excuse_citation', { raison: r.comment })}
-                            </p>
-                          )}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {presences.sans_reponse.length > 0 && (
-                  <p className="discret ligne-meta">
-                    {`${t('presence.sans_reponse', { n: String(presences.compteurs.sans_reponse) })} : ${presences.sans_reponse.map((m) => m.display_name).join(', ')}`}
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
-          </div>
-
-          <div className="bento-colonne-droite">
-            {evenement.thread_id !== null && (
-              <div className="carte">
-                <div className="carte-entete">
-                  <h3 className="widget-titre">
-                    <IconeMessage className="widget-titre-icone icone-indigo" />
-                    <span>{t('evenement.discussion')}</span>
-                  </h3>
-                </div>
-                <FilDiscussion key={`${groupId}/${evenement.thread_id}`} groupId={groupId} filId={evenement.thread_id} />
-              </div>
-            )}
-            <div className="carte">
-              <div className="carte-entete">
-                <h3>{t('organisateurs.titre')}</h3>
-              </div>
-              <p className="discret">{t('organisateurs.auteur', { nom: evenement.auteur.display_name })}</p>
-              {evenement.organisateurs.length === 0 ? (
-                <p className="discret">{t('organisateurs.aucun')}</p>
-              ) : (
-                <ul className="liste-elements">
-                  {evenement.organisateurs.map((o) => (
-                    <li key={o.membership_id} className="ligne ligne-compacte">
-                      <span>{o.display_name}</span>
-                      {evenement.peut_modifier && (
-                        <button
-                          type="button"
-                          className="bouton-compact bouton-danger-discret"
-                          onClick={() => setARetirer({ id: o.membership_id, nom: o.display_name })}
-                        >
-                          {t('organisateurs.retirer')}
-                        </button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {evenement.peut_modifier && candidats.length > 0 && (
-                <div className="barre liste-compacte-haut">
-                  <select aria-label={t('organisateurs.choisir')} value={aAjouter} onChange={(e) => setAAjouter(e.target.value)}>
-                    <option value="">{t('organisateurs.choisir')}</option>
-                    {candidats.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.display_name}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    disabled={aAjouter === '' || action.enCours}
-                    onClick={() => {
-                      action
-                        .lancer(() => agir(() => ajouterOrganisateur(groupId, evenement.id, aAjouter)).then(() => setAAjouter('')))
-                        .catch((err: unknown) => setErreur(messageDe(err)));
-                    }}
-                  >
-                    {t('organisateurs.ajouter')}
-                  </button>
-                </div>
-              )}
+            <div className="bento-colonne-droite">
+              {carteDiscussion}
+              {carteOrganisateurs}
             </div>
           </div>
-        </div>
-      )}
+        ))}
 
       {ongletEvenement === 'taches' && (
         <div className="carte">

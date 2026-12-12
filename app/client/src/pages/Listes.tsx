@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { creerListe, listerListes, type ResumeListe, type TypeListe } from '../api/listes';
+import { creerListe, listerListes, type DetailListe, type ResumeListe, type TypeListe } from '../api/listes';
 import { useRechargement } from '../api/rechargement';
 import { useGroupe, useTempsReelGroupe } from '../components/FournisseurGroupe';
 import { BarreAjout } from '../components/BarreAjout';
@@ -11,9 +11,11 @@ import { GrilleCartes } from '../components/GrilleCartes';
 import { IconeListe } from '../components/Icones';
 import { premiereErreur } from '../hooks/etatsLecture';
 import { useLecture } from '../hooks/useLecture';
+import { useModeInterface } from '../hooks/useModeInterface';
 import { useSoumission } from '../hooks/useSoumission';
 import { t } from '../i18n';
 import { lienListe } from '../lib/liens';
+import { ContenuListe } from './Liste';
 
 function extraireTypeListe(l: ResumeListe): { readonly cleType: string; readonly titrePropre: string } {
   if (l.event_id !== null) {
@@ -28,8 +30,20 @@ function extraireTypeListe(l: ResumeListe): { readonly cleType: string; readonly
   return { cleType: t('listes.type_courses'), titrePropre: l.title };
 }
 
-/** Les listes de courses du groupe, avec leur avancement. Elles se mettent à jour d'elles-mêmes (flux temps réel). */
+function versResumeListe(detail: DetailListe): ResumeListe {
+  return {
+    id: detail.id,
+    title: detail.title,
+    kind: detail.kind,
+    event_id: detail.event_id,
+    articles_total: detail.articles.length,
+    articles_faits: detail.articles.filter((a) => a.is_done).length,
+  };
+}
+
+/** Les listes de courses du groupe, avec leur avancement. Sur PC : Maître-Détail ; sur téléphone : cartes tactiles. */
 export function Listes({ groupId }: { groupId: string }) {
+  const mode = useModeInterface();
   // Lecture initiale (trois états) ; `listes` en est la copie locale, rafraîchie par le temps réel sans repasser par le squelette.
   const lecture = useLecture(() => listerListes(groupId), [groupId]);
   const [source, setSource] = useState(lecture.donnees);
@@ -38,6 +52,7 @@ export function Listes({ groupId }: { groupId: string }) {
     setSource(lecture.donnees);
     setListes(lecture.donnees);
   }
+  const [listeSelectionneeId, setListeSelectionneeId] = useState<string | null>(null);
   const { erreur: erreurGroupe } = useGroupe();
   const { enCours, lancer } = useSoumission();
   const champTitre = useRef<HTMLInputElement>(null);
@@ -63,10 +78,42 @@ export function Listes({ groupId }: { groupId: string }) {
     if (net === '') return;
     lancer(() =>
       creerListe(groupId, net, null, typeListe).then((l) => {
+        if (mode === 'pc') {
+          const resume = versResumeListe(l);
+          setTitre('');
+          setListes((courantes) => (courantes === null ? [resume] : [resume, ...courantes.filter((x) => x.id !== resume.id)]));
+          setListeSelectionneeId(l.id);
+          return;
+        }
         window.location.hash = lienListe(groupId, l.id);
       }),
     ).catch((err: unknown) => setErreur(messageDe(err)));
   };
+
+  const surListeSupprimee = (listeId: string): void => {
+    setListes((courantes) => (courantes === null ? null : courantes.filter((x) => x.id !== listeId)));
+    setListeSelectionneeId((actuel) => (actuel === listeId ? null : actuel));
+  };
+
+  const surListeChangee = (detail: DetailListe): void => {
+    const resume = versResumeListe(detail);
+    setListes((courantes) => {
+      if (courantes === null) return null;
+      const existant = courantes.find((x) => x.id === resume.id);
+      if (
+        existant !== undefined &&
+        existant.title === resume.title &&
+        existant.articles_total === resume.articles_total &&
+        existant.articles_faits === resume.articles_faits
+      ) {
+        return courantes;
+      }
+      return courantes.map((x) => (x.id === resume.id ? resume : x));
+    });
+  };
+
+  const listeListes = listes ?? [];
+  const listeSelectionnee = listeListes.find((l) => l.id === listeSelectionneeId) ?? listeListes[0] ?? null;
 
   return (
     <section className="page-groupe-pile">
@@ -100,7 +147,7 @@ export function Listes({ groupId }: { groupId: string }) {
       </BarreAjout>
 
       <ChargementPage etat={lecture.etat} erreur={lecture.erreur} onReessayer={lecture.recharger}>
-        {listes !== null && listes.length === 0 ? (
+        {listes !== null && (listes.length === 0 || listeSelectionnee === null) ? (
           <div className="carte">
             <div className="etat-vide">
               <p>{t('listes.aucune')}</p>
@@ -109,9 +156,58 @@ export function Listes({ groupId }: { groupId: string }) {
               </button>
             </div>
           </div>
+        ) : mode === 'pc' && listeSelectionnee !== null ? (
+          <div className="maitre-detail">
+            <div className="maitre-detail-liste">
+              <div className="carte">
+                <ul className="liste-elements">
+                  {listeListes.map((l) => {
+                    const { cleType, titrePropre } = extraireTypeListe(l);
+                    const actif = l.id === listeSelectionnee.id;
+                    return (
+                      <li key={l.id}>
+                        <button
+                          type="button"
+                          className={`ligne-interactive${actif ? ' actif' : ''}`}
+                          aria-current={actif ? 'true' : undefined}
+                          onClick={() => setListeSelectionneeId(l.id)}
+                        >
+                          <div className="ligne-membre-info">
+                            <span className="kpi-icone-badge module-icone-badge kpi-badge-emeraude" aria-hidden="true">
+                              <IconeListe className="icone" />
+                            </span>
+                            <div className="ligne-principale">
+                              <span className="ligne-titre">{titrePropre}</span>
+                              <span className="ligne-meta">
+                                {t('listes.compteur_court', {
+                                  faits: String(l.articles_faits),
+                                  total: String(l.articles_total),
+                                })}
+                              </span>
+                            </div>
+                          </div>
+                          <span className="pilule">{cleType}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            </div>
+            <div className="maitre-detail-panneau">
+              <ContenuListe
+                key={`${groupId}/${listeSelectionnee.id}`}
+                groupId={groupId}
+                listeId={listeSelectionnee.id}
+                embarque
+                onSupprimee={surListeSupprimee}
+                onListeChangee={surListeChangee}
+              />
+            </div>
+          </div>
         ) : (
           <GrilleCartes
-            elements={listes ?? []}
+            elements={listeListes}
             cle={(l) => l.id}
             rendu={(l) => {
               const { cleType, titrePropre } = extraireTypeListe(l);

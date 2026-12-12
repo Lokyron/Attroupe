@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ChampsPeriode } from '../components/ChampsPeriode';
 import { instantDepuisHeureLocale } from '../agenda/dates';
 import { libelleDateHoraire } from '../agenda/format';
@@ -27,6 +27,7 @@ import { premiereErreur } from '../hooks/etatsLecture';
 import { useLecture } from '../hooks/useLecture';
 import { useSoumission } from '../hooks/useSoumission';
 import { t, type CleTexte } from '../i18n';
+import { lienEvenement, lienSondage } from '../lib/liens';
 
 const VOTES: readonly ValeurVote[] = ['yes', 'maybe', 'no'];
 
@@ -48,8 +49,20 @@ const CLE_VOTE: Readonly<Record<ValeurVote, CleTexte>> = {
   no: 'sondage.vote_no',
 };
 
+export interface PropsContenuSondage {
+  readonly groupId: string;
+  readonly sondageId: string;
+  readonly embarque?: boolean | undefined;
+  readonly onSondageChange?: ((sondage: DetailSondage) => void) | undefined;
+}
+
 /** Détail d'un sondage (dates ou choix libres) : jauge visuelle des votes, boutons segmentés tactiles et conversion en événement. */
-export function Sondage({ groupId, sondageId }: { groupId: string; sondageId: string }) {
+export function ContenuSondage({
+  groupId,
+  sondageId,
+  embarque = false,
+  onSondageChange,
+}: PropsContenuSondage) {
   // Lecture initiale (trois états) ; `sondage` en est la copie locale, rafraîchie par le temps réel sans repasser par le squelette.
   const lecture = useLecture(() => lireSondage(groupId, sondageId), [groupId, sondageId]);
   const [source, setSource] = useState(lecture.donnees);
@@ -90,6 +103,12 @@ export function Sondage({ groupId, sondageId }: { groupId: string; sondageId: st
       if (e.ressource === 'sondage' && (e.id === sondageId || e.parent_id === sondageId)) planifier();
     },
   });
+
+  const surSondageChange = useRef(onSondageChange);
+  surSondageChange.current = onSondageChange;
+  useEffect(() => {
+    if (sondage !== null) surSondageChange.current?.(sondage);
+  }, [sondage]);
 
   /** Lance une écriture qui renvoie le sondage à jour, sous la garde `garde` (une seule en vol à la fois). */
   const agir = (garde: ReturnType<typeof useSoumission>, fabrique: () => Promise<DetailSondage>): void => {
@@ -164,6 +183,15 @@ export function Sondage({ groupId, sondageId }: { groupId: string; sondageId: st
 
   const retour = `#/groupe/${encodeURIComponent(groupId)}/sondages`;
   if (sondage === null) {
+    if (embarque) {
+      return (
+        <div className="page-groupe-pile">
+          <ChargementPage etat={lecture.etat} erreur={lecture.erreur} onReessayer={lecture.recharger}>
+            {null}
+          </ChargementPage>
+        </div>
+      );
+    }
     return (
       <section className="page-groupe-pile">
         <EnteteGroupe ongletActif="sondages" lienRetour={{ href: retour, libelle: t('sondage.retour') }} />
@@ -195,99 +223,131 @@ export function Sondage({ groupId, sondageId }: { groupId: string; sondageId: st
           ? 'pilule pilule-statut-no'
           : 'pilule';
 
-  return (
-    <section className="page-groupe-pile">
-      <EnteteGroupe
-        ongletActif="sondages"
-        titre={sondage.title}
-        lienRetour={{ href: retour, libelle: t('sondage.retour') }}
-        meta={
-          <>
-            <span className="pilule">{t(CLE_TYPE[sondage.kind])}</span>
-            <span className={statutPilule}>{t(CLE_STATUT[sondage.status])}</span>
-            <span className="pilule">{t('sondage.auteur', { nom: sondage.auteur.display_name })}</span>
-            {sondage.closes_at !== null && (
-              <span className="pilule">
-                {t('sondage.cloture_le', {
-                  date: libelleDateHoraire({ all_day: false, starts_at: sondage.closes_at, ends_at: null, time_zone: fuseau }),
-                })}
-              </span>
-            )}
-          </>
-        }
-        actions={
-          sondage.resulting_event_id !== null ? (
-            <a
-              className="bouton bouton-primaire"
-              href={`#/groupe/${encodeURIComponent(groupId)}/evenement/${encodeURIComponent(sondage.resulting_event_id)}`}
-            >
-              {t('sondage.voir_evenement')}
-            </a>
-          ) : undefined
-        }
-      />
+  const metaSondage = (
+    <>
+      <span className="pilule">{t(CLE_TYPE[sondage.kind])}</span>
+      <span className={statutPilule}>{t(CLE_STATUT[sondage.status])}</span>
+      <span className="pilule">{t('sondage.auteur', { nom: sondage.auteur.display_name })}</span>
+      {sondage.closes_at !== null && (
+        <span className="pilule">
+          {t('sondage.cloture_le', {
+            date: libelleDateHoraire({ all_day: false, starts_at: sondage.closes_at, ends_at: null, time_zone: fuseau }),
+          })}
+        </span>
+      )}
+    </>
+  );
+
+  const blocGestion = sondage.peut_gerer && annulable && (
+    <>
+      <div className="barre">
+        {convertible && sondage.options.length > 0 && (
+          <button
+            type="button"
+            className="bouton-primaire"
+            disabled={!aDesVoix || action.enCours}
+            onClick={() => setConversion({ optionId: null })}
+          >
+            {t('confirm.sondage.convertir.action')}
+          </button>
+        )}
+        {sondage.status === 'open' && ouvert && (
+          <button
+            type="button"
+            disabled={action.enCours}
+            onClick={() => agir(action, () => modifierSondage(groupId, sondage.id, { status: 'closed' }))}
+          >
+            {t('sondage.cloturer')}
+          </button>
+        )}
+        {sondage.status === 'closed' && (
+          <button
+            type="button"
+            disabled={action.enCours}
+            onClick={() => agir(action, () => modifierSondage(groupId, sondage.id, { status: 'open' }))}
+          >
+            {t('sondage.rouvrir')}
+          </button>
+        )}
+        <button type="button" className="bouton-danger-discret" disabled={action.enCours} onClick={() => setAnnulation(true)}>
+          {t('sondage.annuler')}
+        </button>
+      </div>
+      {ouvert && (
+        <label className="ligne-case">
+          <input
+            type="checkbox"
+            checked={sondage.allow_member_options}
+            disabled={action.enCours}
+            onChange={(e) =>
+              agir(action, () => modifierSondage(groupId, sondage.id, { allow_member_options: e.target.checked }))
+            }
+          />
+          <span>{t('sondage.autoriser_options')}</span>
+        </label>
+      )}
+    </>
+  );
+
+  const corps = (
+    <>
+      {!embarque && (
+        <EnteteGroupe
+          ongletActif="sondages"
+          titre={sondage.title}
+          lienRetour={{ href: retour, libelle: t('sondage.retour') }}
+          meta={metaSondage}
+          actions={
+            sondage.resulting_event_id !== null ? (
+              <a
+                className="bouton bouton-primaire"
+                href={lienEvenement(groupId, sondage.resulting_event_id)}
+              >
+                {t('sondage.voir_evenement')}
+              </a>
+            ) : undefined
+          }
+        />
+      )}
 
       <Erreur message={premiereErreur(erreur, erreurGroupe)} />
 
-      {(sondage.description !== null || delaiDepasse || (sondage.peut_gerer && annulable)) && (
+      {embarque ? (
         <div className="carte">
+          <div className="carte-entete">
+            <h3>{sondage.title}</h3>
+            <div className="barre-compacte">
+              {sondage.resulting_event_id !== null && (
+                <a className="bouton bouton-primaire" href={lienEvenement(groupId, sondage.resulting_event_id)}>
+                  {t('sondage.voir_evenement')}
+                </a>
+              )}
+              <a className="lien-entete-widget" href={lienSondage(groupId, sondage.id)}>
+                {t('apercu.ouvrir_complet')}
+              </a>
+            </div>
+          </div>
+          <div className="groupe-meta">{metaSondage}</div>
           {sondage.description !== null && <p className="description">{sondage.description}</p>}
           {delaiDepasse && (
             <p className="discret" role="status">
               {t('erreur.sondage.ferme')}
             </p>
           )}
-          {sondage.peut_gerer && annulable && (
-            <>
-              <div className="barre">
-                {convertible && sondage.options.length > 0 && (
-                  <button
-                    type="button"
-                    className="bouton-primaire"
-                    disabled={!aDesVoix || action.enCours}
-                    onClick={() => setConversion({ optionId: null })}
-                  >
-                    {t('confirm.sondage.convertir.action')}
-                  </button>
-                )}
-                {sondage.status === 'open' && ouvert && (
-                  <button
-                    type="button"
-                    disabled={action.enCours}
-                    onClick={() => agir(action, () => modifierSondage(groupId, sondage.id, { status: 'closed' }))}
-                  >
-                    {t('sondage.cloturer')}
-                  </button>
-                )}
-                {sondage.status === 'closed' && (
-                  <button
-                    type="button"
-                    disabled={action.enCours}
-                    onClick={() => agir(action, () => modifierSondage(groupId, sondage.id, { status: 'open' }))}
-                  >
-                    {t('sondage.rouvrir')}
-                  </button>
-                )}
-                <button type="button" className="bouton-danger-discret" disabled={action.enCours} onClick={() => setAnnulation(true)}>
-                  {t('sondage.annuler')}
-                </button>
-              </div>
-              {ouvert && (
-                <label className="ligne-case">
-                  <input
-                    type="checkbox"
-                    checked={sondage.allow_member_options}
-                    disabled={action.enCours}
-                    onChange={(e) =>
-                      agir(action, () => modifierSondage(groupId, sondage.id, { allow_member_options: e.target.checked }))
-                    }
-                  />
-                  <span>{t('sondage.autoriser_options')}</span>
-                </label>
-              )}
-            </>
-          )}
+          {blocGestion}
         </div>
+      ) : (
+        (sondage.description !== null || delaiDepasse || (sondage.peut_gerer && annulable)) && (
+          <div className="carte">
+            {sondage.description !== null && <p className="description">{sondage.description}</p>}
+            {delaiDepasse && (
+              <p className="discret" role="status">
+                {t('erreur.sondage.ferme')}
+              </p>
+            )}
+            {blocGestion}
+          </div>
+        )
       )}
 
       <div className="liste-creneaux-sondage">
@@ -495,6 +555,17 @@ export function Sondage({ groupId, sondageId }: { groupId: string; sondageId: st
         onConfirmer={confirmerAnnulation}
         onAnnuler={() => setAnnulation(false)}
       />
-    </section>
+    </>
   );
+
+  return embarque ? (
+    <div className="page-groupe-pile">{corps}</div>
+  ) : (
+    <section className="page-groupe-pile">{corps}</section>
+  );
+}
+
+/** Page dédiée d'un sondage (`#/groupe/:g/sondage/:id`). */
+export function Sondage({ groupId, sondageId }: { groupId: string; sondageId: string }) {
+  return <ContenuSondage groupId={groupId} sondageId={sondageId} />;
 }
