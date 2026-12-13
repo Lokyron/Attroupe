@@ -719,7 +719,7 @@
 
 .d-col-stack {
   display: grid;
-  gap: var(--espace-4);
+  gap: var(--espace-5);
   align-content: start;
 }
 
@@ -1708,7 +1708,7 @@
 .d-notif-layout {
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr);
-  gap: var(--espace-5);
+  gap: var(--espace-6);
   align-items: start;
 }
 
@@ -1720,6 +1720,12 @@
   list-style: none;
   margin: 0;
   padding: 0;
+  gap: var(--espace-3);
+}
+
+.badge[class*='couleur-'] {
+  background: var(--c-clair, var(--primaire-clair));
+  color: var(--c-texte, var(--primaire-texte));
 }
 
 .d-notif-row {

@@ -1849,6 +1849,17 @@ a.m-agenda-item:active,
   list-style: none;
   margin: 0;
   padding: 0;
+  gap: var(--espace-3);
+}
+
+.m-badge[class*='couleur-'] {
+  background: var(--c-clair, var(--primaire-clair));
+  color: var(--c-texte, var(--primaire-texte));
+}
+
+.m-header-subtitle[class*='couleur-'] {
+  background: transparent;
+  color: var(--c-texte, var(--primaire-texte));
 }
 
 .m-notif-carte {

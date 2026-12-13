@@ -2099,12 +2099,12 @@ ul:not([class]) li {
   height: 1.15rem;
 }
 
-.couleur-indigo,
-.couleur-cyan,
-.couleur-violet,
-.couleur-emeraude,
-.couleur-ambre,
-.couleur-rose {
+.ruban-jour-point.couleur-indigo,
+.ruban-jour-point.couleur-cyan,
+.ruban-jour-point.couleur-violet,
+.ruban-jour-point.couleur-emeraude,
+.ruban-jour-point.couleur-ambre,
+.ruban-jour-point.couleur-rose {
   background: var(--c);
 }
 
