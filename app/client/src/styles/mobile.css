@@ -595,6 +595,11 @@
   color: var(--accent-agenda-texte);
 }
 
+.m-badge--cyan {
+  background: var(--accent-cyan-clair);
+  color: var(--accent-cyan-texte);
+}
+
 .m-dot {
   width: 0.55rem;
   height: 0.55rem;
@@ -704,7 +709,7 @@
 .m-seg-btn {
   flex: 1 1 0;
   min-width: 0;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0.35rem 0.45rem;
   border: none;
   border-radius: calc(var(--rayon-m) - 3px);
@@ -1120,15 +1125,30 @@
   background: var(--verre-fond);
   border: 1px solid var(--verre-bordure);
   box-shadow: var(--ombre);
-  cursor: pointer;
+  text-decoration: none;
   text-align: left;
   width: 100%;
   font: inherit;
   color: var(--texte);
-  transition: transform var(--duree-rapide) ease;
+  transition: transform var(--duree-rapide) ease, border-color var(--duree) ease, background-color var(--duree) ease;
 }
 
-.m-agenda-item:active {
+button.m-agenda-item,
+a.m-agenda-item,
+.m-agenda-item.m-carte-tap {
+  cursor: pointer;
+}
+
+button.m-agenda-item:hover,
+a.m-agenda-item:hover,
+.m-agenda-item.m-carte-tap:hover {
+  border-color: var(--primaire-bord-survol);
+  background: var(--verre-survol);
+}
+
+button.m-agenda-item:active,
+a.m-agenda-item:active,
+.m-agenda-item.m-carte-tap:active {
   transform: scale(0.985);
 }
 
@@ -1136,6 +1156,7 @@
   width: 4px;
   border-radius: var(--rayon-pilule);
   flex-shrink: 0;
+  background: var(--c, var(--primaire));
 }
 
 .m-agenda-time {
@@ -1218,6 +1239,11 @@
   width: 5px;
   height: 5px;
   border-radius: 50%;
+  background: var(--c, var(--primaire));
+}
+
+.m-week-day.m-is-selected .m-week-dot {
+  background: var(--texte-inverse);
 }
 
 /* ---------- 7. Groupes & Hub Groupe ---------- */
@@ -1819,6 +1845,12 @@
 }
 
 /* ---------- 14. Notifications ---------- */
+.m-notif-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
 .m-notif-carte {
   display: flex;
   align-items: flex-start;
@@ -1830,12 +1862,24 @@
   background: var(--verre-carte);
   color: var(--texte);
   text-align: left;
+  text-decoration: none;
   font: inherit;
-  cursor: pointer;
-  transition: transform var(--duree-rapide) ease, background-color var(--duree) ease;
+  transition: transform var(--duree-rapide) ease, background-color var(--duree) ease, border-color var(--duree) ease;
 }
 
-.m-notif-carte:active {
+button.m-notif-carte,
+a.m-notif-carte {
+  cursor: pointer;
+}
+
+button.m-notif-carte:hover,
+a.m-notif-carte:hover {
+  border-color: var(--primaire-bord-survol);
+  background: var(--verre-survol);
+}
+
+button.m-notif-carte:active,
+a.m-notif-carte:active {
   transform: scale(0.985);
 }
 
@@ -1861,6 +1905,39 @@
   background: var(--primaire-trait);
   flex-shrink: 0;
   margin-top: 0.35rem;
+}
+
+.m-notif-quote {
+  margin: 0;
+  padding-left: var(--espace-2);
+  border-left: 2px solid var(--primaire-trait);
+}
+
+.m-notif-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espace-2);
+  margin-top: var(--espace-1);
+}
+
+.m-notif-push-compact .carte-push {
+  padding: var(--espace-3);
+  gap: var(--espace-2);
+}
+
+.m-notif-push-compact .carte-push .carte-entete {
+  margin-bottom: 0;
+}
+
+.m-notif-push-compact .carte-push h3 {
+  font-size: var(--taille-s);
+  margin: 0;
+}
+
+.m-notif-push-compact .carte-push p {
+  font-size: var(--taille-xs);
+  margin: 0;
 }
 
 /* ---------- 15. Connaissances (Mini graphe + liste) ---------- */
@@ -1950,16 +2027,24 @@
   color: var(--texte);
   font: inherit;
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
-  transition: transform var(--duree-rapide) ease, border-color var(--duree) ease;
+  transition: transform var(--duree-rapide) ease, border-color var(--duree) ease, background-color var(--duree) ease;
 }
 
-.m-create-tile:hover {
+.m-create-tile:hover:not(:disabled):not([aria-disabled='true']) {
   border-color: var(--primaire-bord-survol);
+  background: var(--verre-survol);
 }
 
-.m-create-tile:active {
+.m-create-tile:active:not(:disabled):not([aria-disabled='true']) {
   transform: scale(0.97);
+}
+
+.m-create-tile:disabled,
+.m-create-tile[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .m-menu-item {
@@ -1978,7 +2063,14 @@
   font-size: var(--taille-s);
   font-weight: 600;
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
+  transition: transform var(--duree-rapide) ease, border-color var(--duree) ease, background-color var(--duree) ease;
+}
+
+.m-menu-item:hover {
+  border-color: var(--primaire-bord-survol);
+  background: var(--verre-survol);
 }
 
 .m-menu-item:active {
@@ -2079,6 +2171,21 @@
   color: var(--primaire-texte);
 }
 
+:root[data-theme="sombre"] .m-notif-carte.m-is-unread {
+  background: color-mix(in srgb, var(--primaire-degrade) 14%, var(--verre-carte));
+  border-color: var(--primaire-trait);
+}
+
+:root[data-theme="sombre"] .m-create-tile:hover:not(:disabled):not([aria-disabled='true']),
+:root[data-theme="sombre"] .m-carte-tap:hover,
+:root[data-theme="sombre"] .m-menu-item:hover,
+:root[data-theme="sombre"] button.m-agenda-item:hover,
+:root[data-theme="sombre"] a.m-agenda-item:hover,
+:root[data-theme="sombre"] button.m-notif-carte:hover,
+:root[data-theme="sombre"] a.m-notif-carte:hover {
+  border-color: var(--primaire-trait);
+}
+
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="clair"]) .m-header,
   :root:not([data-theme="clair"]) .m-tabbar {
@@ -2098,6 +2205,21 @@
   :root:not([data-theme="clair"]) .m-seg-btn.m-is-active {
     background: var(--surface-douce);
     color: var(--primaire-texte);
+  }
+
+  :root:not([data-theme="clair"]) .m-notif-carte.m-is-unread {
+    background: color-mix(in srgb, var(--primaire-degrade) 14%, var(--verre-carte));
+    border-color: var(--primaire-trait);
+  }
+
+  :root:not([data-theme="clair"]) .m-create-tile:hover:not(:disabled):not([aria-disabled='true']),
+  :root:not([data-theme="clair"]) .m-carte-tap:hover,
+  :root:not([data-theme="clair"]) .m-menu-item:hover,
+  :root:not([data-theme="clair"]) button.m-agenda-item:hover,
+  :root:not([data-theme="clair"]) a.m-agenda-item:hover,
+  :root:not([data-theme="clair"]) button.m-notif-carte:hover,
+  :root:not([data-theme="clair"]) a.m-notif-carte:hover {
+    border-color: var(--primaire-trait);
   }
 }
 

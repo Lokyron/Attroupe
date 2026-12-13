@@ -1,4 +1,24 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { ajouterJours, aujourdhui } from '../agenda/dates';
+import {
+  listerDepenses,
+  lireSoldes,
+  listerRemboursements,
+  type Depense,
+  type Remboursement,
+  type ResultatSoldes,
+} from '../api/depenses';
+import {
+  lireEvenement,
+  lirePresences,
+  listerEvenements,
+  repondre,
+  type DetailEvenement,
+  type Evenement,
+  type Presences,
+  type ReponsePresence,
+} from '../api/evenements';
+import { listerFils, type Fil } from '../api/fils';
 import {
   changerRole,
   inviter,
@@ -13,6 +33,7 @@ import {
   revoquerInvitation,
   revoquerQrInvitation,
   supprimerGroupe,
+  type GroupeResume,
   type InvitationEmise,
   type Membre,
   type QrInvitation,
@@ -20,27 +41,39 @@ import {
 import {
   configurerImmich,
   lireConfigImmich,
+  listerAlbums,
   supprimerConfigImmich,
   testerConfigImmich,
+  type Album,
   type EtatImmich,
+  type StatutImmich,
 } from '../api/immich';
+import { listerListes, type ResumeListe } from '../api/listes';
+import { useRechargement } from '../api/rechargement';
+import { listerSondages, type ResumeSondage, type StatutSondage } from '../api/sondages';
 import { ChargementPage, SqueletteCarte } from '../components/ChargementPage';
 import { ChampFuseau } from '../components/ChampFuseau';
 import { DialogueConfirmation } from '../components/DialogueConfirmation';
 import { EncartCorbeilleGroupe } from '../components/EncartCorbeilleGroupe';
 import { EncartJournalGroupe } from '../components/EncartJournalGroupe';
 import { Erreur, messageDe } from '../components/Erreur';
-import { useGroupe } from '../components/FournisseurGroupe';
+import { useGroupe, useTempsReelGroupe } from '../components/FournisseurGroupe';
 import {
+  IconeBalance,
   IconeCalendrier,
   IconeCamera,
+  IconeCoche,
   IconeCopier,
   IconeEnveloppe,
   IconeGroupes,
+  IconeHorloge,
+  IconeLieu,
   IconeListe,
   IconeMessage,
   IconeParametres,
   IconePlus,
+  IconePoubelle,
+  IconeQrCode,
   IconeRecu,
   IconeSondage,
 } from '../components/Icones';
@@ -51,7 +84,42 @@ import { useSoumission } from '../hooks/useSoumission';
 import { t, type CleTexte } from '../i18n';
 import { ADRESSES_MAX, adressesDeSaisie, premiereAdresseInvalide } from '../lib/adresses-saisies';
 import { initialesDe } from '../lib/initiales';
+import { lienEvenement, lienListe, lienSondage } from '../lib/liens';
+import { exposantIntl, formaterMontantExposant } from '../lib/montants';
+import { cleAccord } from '../lib/pluriel';
 import { QrCodeSvg } from '../lib/qr-svg';
+import { cleStatutCompact, formaterDateEvenement } from './tableau/formats';
+import { COULEURS_GROUPES, type StatutPresence } from './tableau/selecteurs';
+
+type SousOngletGestion = 'general' | 'membres' | 'corbeille' | 'journal';
+
+const STATUTS_IMMICH: Readonly<Record<StatutImmich, CleTexte>> = {
+  ok: 'immich.statut_ok',
+  unauthorized: 'immich.statut_unauthorized',
+  unreachable: 'immich.statut_unreachable',
+  untested: 'immich.statut_untested',
+};
+
+const STATUTS_SONDAGE: Readonly<Record<StatutSondage, CleTexte>> = {
+  open: 'sondages.statut_open',
+  closed: 'sondages.statut_closed',
+  converted: 'sondages.statut_converted',
+  cancelled: 'sondages.statut_cancelled',
+};
+
+function badgePresenceMobile(statut: StatutPresence): string {
+  if (statut === 'yes') return 'm-badge m-badge--positif';
+  if (statut === 'maybe') return 'm-badge m-badge--photos';
+  if (statut === 'no') return 'm-badge m-badge--negatif';
+  return 'm-badge m-badge--agenda';
+}
+
+function badgePresencePc(statut: StatutPresence): string {
+  if (statut === 'yes') return 'badge badge-positif';
+  if (statut === 'maybe') return 'badge badge-photos';
+  if (statut === 'no') return 'badge badge-negatif';
+  return 'badge badge-agenda';
+}
 
 function IconeChevronDroit({ className = 'icone' }: { className?: string }) {
   return (
@@ -66,42 +134,111 @@ function cibleInvitation(i: InvitationEmise): string {
   return i.email ?? i.username ?? '';
 }
 
+/** Événement à venir enrichi de sa présence personnelle et du décompte d'attendus. */
+interface ApercuEvenement {
+  readonly evenement: Evenement;
+  readonly detail: DetailEvenement | null;
+  readonly presences: Presences | null;
+}
+
 /** Tout ce que la page affiche. `immich` est `null` hors admin, ou quand sa lecture a échoué (`erreurImmich`). */
 interface DonneesGroupe {
   readonly membres: Membre[];
   readonly invitations: InvitationEmise[];
   readonly immich: EtatImmich | null;
   readonly erreurImmich: string | null;
+  readonly evenements: ApercuEvenement[];
+  readonly listes: ResumeListe[];
+  readonly sondages: ResumeSondage[];
+  readonly depenses: Depense[];
+  readonly remboursements: Remboursement[];
+  readonly soldes: ResultatSoldes | null;
+  readonly fils: Fil[];
+  readonly albums: Album[];
 }
 
-/** Lit les membres, puis (admin seulement) invitations et configuration Immich en parallèle. Le groupe vient du contexte. */
-async function lireTout(groupId: string, estAdmin: boolean): Promise<DonneesGroupe> {
-  if (!estAdmin) {
-    return { membres: await listerMembres(groupId), invitations: [], immich: null, erreurImmich: null };
-  }
-  const [membres, invitations, immich] = await Promise.allSettled([
+/** Lit les membres, l'aperçu du groupe et (admin seulement) invitations et configuration Immich en parallèle. */
+async function lireTout(groupId: string, estAdmin: boolean, photosActives: boolean): Promise<DonneesGroupe> {
+  const debutFenetre = aujourdhui();
+  const finFenetre = ajouterJours(debutFenetre, 180);
+
+  const [
+    membresRes,
+    invitationsRes,
+    immichRes,
+    evenementsRes,
+    listesRes,
+    sondagesRes,
+    depensesRes,
+    remboursementsRes,
+    soldesRes,
+    filsRes,
+    albumsRes,
+  ] = await Promise.allSettled([
     listerMembres(groupId),
-    listerInvitationsEmises(groupId),
-    lireConfigImmich(groupId),
+    estAdmin ? listerInvitationsEmises(groupId) : Promise.resolve<InvitationEmise[]>([]),
+    estAdmin ? lireConfigImmich(groupId) : Promise.resolve<EtatImmich | null>(null),
+    listerEvenements(groupId, { du: debutFenetre, au: finFenetre }),
+    listerListes(groupId),
+    listerSondages(groupId),
+    listerDepenses(groupId),
+    listerRemboursements(groupId),
+    lireSoldes(groupId),
+    listerFils(groupId),
+    photosActives ? listerAlbums(groupId) : Promise.resolve<Album[]>([]),
   ]);
-  // Membres et invitations sont indispensables à la page ; Immich échoue dans sa seule carte.
-  if (membres.status === 'rejected') throw membres.reason;
-  if (invitations.status === 'rejected') throw invitations.reason;
+
+  // Membres et invitations sont indispensables à la page ; les autres modules dégradent gracieusement.
+  if (membresRes.status === 'rejected') throw membresRes.reason;
+  if (estAdmin && invitationsRes.status === 'rejected') throw invitationsRes.reason;
+
+  const evBruts =
+    evenementsRes.status === 'fulfilled'
+      ? evenementsRes.value
+          .filter((ev) => ev.status !== 'cancelled')
+          .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
+          .slice(0, 5)
+      : [];
+
+  const detailsParEv = await Promise.all(
+    evBruts.map(async (ev): Promise<ApercuEvenement> => {
+      const [detailRes, presencesRes] = await Promise.allSettled([
+        lireEvenement(groupId, ev.id),
+        lirePresences(groupId, ev.id),
+      ]);
+      return {
+        evenement: ev,
+        detail: detailRes.status === 'fulfilled' ? detailRes.value : null,
+        presences: presencesRes.status === 'fulfilled' ? presencesRes.value : null,
+      };
+    }),
+  );
+
   return {
-    membres: membres.value,
-    invitations: invitations.value,
-    immich: immich.status === 'fulfilled' ? immich.value : null,
-    erreurImmich: immich.status === 'rejected' ? messageDe(immich.reason) : null,
+    membres: membresRes.value,
+    invitations: invitationsRes.status === 'fulfilled' ? invitationsRes.value : [],
+    immich: immichRes.status === 'fulfilled' ? immichRes.value : null,
+    erreurImmich: immichRes.status === 'rejected' ? messageDe(immichRes.reason) : null,
+    evenements: detailsParEv,
+    listes: listesRes.status === 'fulfilled' ? listesRes.value : [],
+    sondages: sondagesRes.status === 'fulfilled' ? sondagesRes.value : [],
+    depenses: depensesRes.status === 'fulfilled' ? depensesRes.value : [],
+    remboursements: remboursementsRes.status === 'fulfilled' ? remboursementsRes.value : [],
+    soldes: soldesRes.status === 'fulfilled' ? soldesRes.value : null,
+    fils: filsRes.status === 'fulfilled' ? filsRes.value : [],
+    albums: albumsRes.status === 'fulfilled' ? albumsRes.value : [],
   };
 }
 
 /** Un groupe : hub tactile 2 colonnes sur téléphone, vue Bento 2 colonnes sur PC, membres, invitations (admin), Immich (admin) et paramètres. */
 export function Groupe({
   groupId,
+  groupes = [],
   serviceEmail,
   onQuitte,
 }: {
   groupId: string;
+  groupes?: readonly GroupeResume[];
   serviceEmail?: 'actif' | 'non_configure';
   onQuitte: () => void;
 }) {
@@ -111,12 +248,16 @@ export function Groupe({
   // `null` = rôle encore inconnu. Les lectures d'admin ne partent qu'une fois le rôle connu ; la
   // fusion des états garde UN seul squelette pendant cette seconde phase.
   const role = groupe?.mon_role ?? null;
+  const photosActives = groupe?.fonctionnalites.photos ?? false;
   const {
     donnees,
     etat: etatPage,
     erreur: erreurPage,
     recharger,
-  } = useLecture(() => (role === null ? Promise.resolve(null) : lireTout(groupId, role === 'admin')), [groupId, role]);
+  } = useLecture(
+    () => (role === null ? Promise.resolve(null) : lireTout(groupId, role === 'admin', photosActives)),
+    [groupId, role, photosActives],
+  );
   const etat = fusionnerEtats(etatGroupe, etatPage);
   const erreurLecture = premiereErreur(erreurGroupe, erreurPage);
   // Relecture silencieuse après une action : la page reste affichée, sans repasser par le squelette.
@@ -124,6 +265,8 @@ export function Groupe({
   const [erreur, setErreur] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [modeGestion, setModeGestion] = useState(false);
+  const [sousOngletGestion, setSousOngletGestion] = useState<SousOngletGestion>('general');
+  const [envoiRsvpId, setEnvoiRsvpId] = useState<string | null>(null);
   const [mode, setMode] = useState<'email' | 'username' | 'qr'>('email');
   const [qrInvitation, setQrInvitation] = useState<QrInvitation | null>(null);
   const [qrChargement, setQrChargement] = useState(false);
@@ -159,12 +302,55 @@ export function Groupe({
     // Le groupe aussi : un branchement Immich change `fonctionnalites.photos`, donc l'onglet Photos de l'en-tête.
     rafraichirGroupe();
     setJournalRevision((n) => n + 1);
-    setFraiches(await lireTout(groupId, role === 'admin'));
+    setFraiches(await lireTout(groupId, role === 'admin', photosActives));
   };
+  const { planifier } = useRechargement(
+    () => lireTout(groupId, role === 'admin', photosActives),
+    (valeur) => setFraiches(valeur),
+    (err: unknown) => setErreur(messageDe(err)),
+  );
+  useTempsReelGroupe({
+    onEvenement: () => {
+      if (role !== null) planifier();
+    },
+    onOuvert: () => {
+      if (role !== null && donnees !== null) planifier();
+    },
+  });
   const relire = (): void => {
     setFraiches(null);
     rechargerGroupe();
     recharger();
+  };
+
+  const repondreEvenement = (
+    evId: string,
+    statut: ReponsePresence,
+    actuelle: DetailEvenement['ma_presence'] | null,
+  ): void => {
+    setErreur(null);
+    setInfo(null);
+    setEnvoiRsvpId(evId);
+    void repondre(groupId, evId, {
+      status: statut,
+      guests_count: statut === 'no' ? 0 : (actuelle?.guests_count ?? 0),
+      comment: actuelle?.comment ?? null,
+    })
+      .then((detailMaj) => {
+        setFraiches((courant) => {
+          const baseEtat = courant ?? donnees;
+          if (baseEtat === null) return null;
+          return {
+            ...baseEtat,
+            evenements: baseEtat.evenements.map((item) =>
+              item.evenement.id === evId ? { ...item, detail: detailMaj } : item,
+            ),
+          };
+        });
+        planifier();
+      })
+      .catch((err: unknown) => setErreur(messageDe(err)))
+      .finally(() => setEnvoiRsvpId((actuel) => (actuel === evId ? null : actuel)));
   };
 
   const agir = (
@@ -318,7 +504,20 @@ export function Groupe({
       </section>
     );
   }
-  const { membres, invitations, immich, erreurImmich } = courantes;
+  const {
+    membres,
+    invitations,
+    immich,
+    erreurImmich,
+    evenements,
+    listes,
+    sondages,
+    depenses,
+    remboursements,
+    soldes,
+    fils,
+    albums,
+  } = courantes;
   const changerLeRole = (m: Membre): void =>
     agir(membre, async () => {
       await changerRole(groupId, m.id, m.role === 'admin' ? 'member' : 'admin');
@@ -333,6 +532,53 @@ export function Groupe({
     n: String(nbActifs),
   });
 
+  const sondagesTries = [...sondages].sort((a, b) => {
+    if (a.status === 'open' && b.status !== 'open') return -1;
+    if (a.status !== 'open' && b.status === 'open') return 1;
+    return b.updated_at.localeCompare(a.updated_at);
+  });
+  const sondagesOuverts = sondages.filter((s) => s.status === 'open');
+  const remboursementsEnAttente = remboursements.filter((r) => r.confirmed_by_membership_id === null);
+  const totalPhotosAlbums = albums.reduce((acc, a) => acc + a.asset_count, 0);
+
+  // Dépenses converties dans la devise par défaut du groupe (ADR-0004 : jamais d'addition inter-devises implicite).
+  const deviseGroupe = groupe.default_currency_code;
+  const depensesDansDeviseGroupe = depenses.filter((d) => d.target_currency_code === deviseGroupe);
+  const totalDepensesMineur = depensesDansDeviseGroupe.reduce((acc, d) => acc + d.amount_target_minor, 0);
+  const totalDepensesFormate = formaterMontantExposant(
+    totalDepensesMineur,
+    deviseGroupe,
+    exposantIntl(deviseGroupe),
+  );
+
+  const mesSoldesParDevise = (soldes?.ardoises ?? [])
+    .map((ardoise) => ({
+      devise: ardoise.currency_code,
+      net: ardoise.soldes.find((s) => s.membership_id === groupe.mon_appartenance_id)?.net_minor ?? 0,
+    }))
+    .filter((s) => s.net !== 0);
+
+  const soldePrincipal =
+    mesSoldesParDevise.find((s) => s.devise === deviseGroupe) ??
+    mesSoldesParDevise[0] ?? { devise: deviseGroupe, net: 0 };
+
+  const soldePrincipalFormate =
+    soldePrincipal.net === 0
+      ? t('tableau.solde_equilibre')
+      : formaterMontantExposant(
+          soldePrincipal.net,
+          soldePrincipal.devise,
+          exposantIntl(soldePrincipal.devise),
+          true,
+        );
+
+  const badgeSoldeMobileClasse =
+    soldePrincipal.net > 0
+      ? 'm-badge m-badge--positif'
+      : soldePrincipal.net < 0
+        ? 'm-badge m-badge--negatif'
+        : 'm-badge';
+
   const modulesMobile: ReadonlyArray<{
     readonly href: string;
     readonly titre: string;
@@ -340,6 +586,8 @@ export function Groupe({
     readonly icone: ReactNode;
     readonly fondIcone: string;
     readonly couleurIcone: string;
+    readonly badgeTexte: string | null;
+    readonly badgeClasse: string;
     readonly visible: boolean;
   }> = [
     {
@@ -349,6 +597,8 @@ export function Groupe({
       icone: <IconeCalendrier className="icone" />,
       fondIcone: 'var(--accent-agenda-clair)',
       couleurIcone: 'var(--accent-agenda-texte)',
+      badgeTexte: evenements.length > 0 ? String(evenements.length) : null,
+      badgeClasse: 'm-badge m-badge--agenda',
       visible: true,
     },
     {
@@ -358,6 +608,8 @@ export function Groupe({
       icone: <IconeListe className="icone" />,
       fondIcone: 'var(--primaire-clair)',
       couleurIcone: 'var(--primaire-texte)',
+      badgeTexte: listes.length > 0 ? String(listes.length) : null,
+      badgeClasse: 'm-badge m-badge--primary',
       visible: true,
     },
     {
@@ -367,6 +619,8 @@ export function Groupe({
       icone: <IconeSondage className="icone" />,
       fondIcone: 'var(--accent-perso-clair)',
       couleurIcone: 'var(--accent-perso-texte)',
+      badgeTexte: sondagesOuverts.length > 0 ? String(sondagesOuverts.length) : null,
+      badgeClasse: 'm-badge m-badge--perso',
       visible: true,
     },
     {
@@ -376,6 +630,8 @@ export function Groupe({
       icone: <IconeRecu className="icone" />,
       fondIcone: 'var(--accent-positif-clair)',
       couleurIcone: 'var(--accent-positif-texte)',
+      badgeTexte: soldePrincipalFormate,
+      badgeClasse: badgeSoldeMobileClasse,
       visible: true,
     },
     {
@@ -385,6 +641,8 @@ export function Groupe({
       icone: <IconeMessage className="icone" />,
       fondIcone: 'var(--accent-cyan-clair)',
       couleurIcone: 'var(--accent-cyan-texte)',
+      badgeTexte: fils.length > 0 ? String(fils.length) : null,
+      badgeClasse: 'm-badge m-badge--cyan',
       visible: true,
     },
     {
@@ -394,6 +652,8 @@ export function Groupe({
       icone: <IconeCamera className="icone" />,
       fondIcone: 'var(--accent-photos-clair)',
       couleurIcone: 'var(--accent-photos-texte)',
+      badgeTexte: totalPhotosAlbums > 0 ? String(totalPhotosAlbums) : albums.length > 0 ? String(albums.length) : null,
+      badgeClasse: 'm-badge m-badge--photos',
       visible: groupe.fonctionnalites.photos,
     },
   ];
@@ -411,6 +671,7 @@ export function Groupe({
             >
               {m.icone}
             </span>
+            {m.badgeTexte !== null && <span className={m.badgeClasse}>{m.badgeTexte}</span>}
           </div>
           <div>
             <div className="fw-700">{m.titre}</div>
@@ -421,7 +682,10 @@ export function Groupe({
       <button
         type="button"
         className="m-hub-tile m-hub-tile--wide"
-        onClick={() => setModeGestion(true)}
+        onClick={() => {
+          setModeGestion(true);
+          setSousOngletGestion('general');
+        }}
       >
         <span className="m-row">
           <span
@@ -446,31 +710,6 @@ export function Groupe({
   const classeCarte = estTelephone ? 'm-carte' : 'd-carte';
   const classeEnteteCarte = estTelephone ? 'm-section-head' : 'd-carte-head';
   const classeTitreCarte = estTelephone ? 'm-section-title' : 'd-carte-title';
-
-  const carteResume = (
-    <div className={classeCarte}>
-      <div className={classeEnteteCarte}>
-        <h3 className={classeTitreCarte}>
-          <IconeParametres className="icone-sm" />
-          <span>{t('groupe.parametres_titre')}</span>
-        </h3>
-      </div>
-      <p className={estTelephone ? 'text-xs m-muted' : 'discret'}>{t(admin ? 'groupe.mon_role_admin' : 'groupe.mon_role_member')}</p>
-      <div className="groupe-meta">
-        <span className={estTelephone ? 'm-badge' : 'badge'}>{t('groupe.devise', { devise: groupe.default_currency_code })}</span>
-        <span className={estTelephone ? 'm-badge' : 'badge'}>{t('groupe.fuseau', { fuseau: groupe.time_zone })}</span>
-      </div>
-      <div className="liste-compacte-haut barre-compacte">
-        <button
-          type="button"
-          className={estTelephone ? 'm-btn m-btn--compact' : 'btn btn-secondary btn-sm'}
-          onClick={() => setModeGestion(true)}
-        >
-          {t('groupe.onglet_gerer')}
-        </button>
-      </div>
-    </div>
-  );
 
   const carteMembres = (
     <div className={classeCarte}>
@@ -725,11 +964,6 @@ export function Groupe({
           )}
         </>
       )}
-      {info !== null && (
-        <p role="status" className="info">
-          {info}
-        </p>
-      )}
       {invitationsEnAttente.length === 0 ? (
         <p className="discret invitations-attente-vide">{t('invitations_emises.aucune_en_attente')}</p>
       ) : (
@@ -797,7 +1031,7 @@ export function Groupe({
                 : `badge${immich.status === 'ok' ? ' badge-positif' : ' badge-photos'}`
             }
           >
-            {t(`immich.statut_${immich.status}` as CleTexte)}
+            {t(STATUTS_IMMICH[immich.status])}
           </span>
         )}
       </div>
@@ -806,7 +1040,7 @@ export function Groupe({
           <p className="discret ligne-meta">
             {t('immich.etat', {
               url: immich.base_url,
-              statut: t(`immich.statut_${immich.status}` as CleTexte),
+              statut: t(STATUTS_IMMICH[immich.status]),
             })}
           </p>
           <div className="barre">
@@ -999,29 +1233,151 @@ export function Groupe({
     readonly href: string;
     readonly libelle: string;
     readonly icone: ReactNode;
+    readonly badge: number | null;
     readonly visible: boolean;
   }> = [
-    { id: 'apercu', href: base, libelle: t('groupe_nav.apercu'), icone: <IconeGroupes className="icone-sm" />, visible: true },
-    { id: 'agenda', href: `${base}/agenda`, libelle: t('groupe_nav.agenda'), icone: <IconeCalendrier className="icone-sm" />, visible: true },
-    { id: 'listes', href: `${base}/listes`, libelle: t('groupe_nav.listes'), icone: <IconeListe className="icone-sm" />, visible: true },
-    { id: 'sondages', href: `${base}/sondages`, libelle: t('groupe_nav.sondages'), icone: <IconeSondage className="icone-sm" />, visible: true },
-    { id: 'depenses', href: `${base}/depenses`, libelle: t('groupe_nav.depenses'), icone: <IconeRecu className="icone-sm" />, visible: true },
-    { id: 'fils', href: `${base}/fils`, libelle: t('groupe_nav.fils'), icone: <IconeMessage className="icone-sm" />, visible: true },
+    { id: 'apercu', href: base, libelle: t('groupe_nav.apercu'), icone: <IconeGroupes className="icone-sm" />, badge: null, visible: true },
+    {
+      id: 'agenda',
+      href: `${base}/agenda`,
+      libelle: t('groupe_nav.agenda'),
+      icone: <IconeCalendrier className="icone-sm" />,
+      badge: evenements.length > 0 ? evenements.length : null,
+      visible: true,
+    },
+    {
+      id: 'listes',
+      href: `${base}/listes`,
+      libelle: t('groupe_nav.listes'),
+      icone: <IconeListe className="icone-sm" />,
+      badge: listes.length > 0 ? listes.length : null,
+      visible: true,
+    },
+    {
+      id: 'sondages',
+      href: `${base}/sondages`,
+      libelle: t('groupe_nav.sondages'),
+      icone: <IconeSondage className="icone-sm" />,
+      badge: sondagesOuverts.length > 0 ? sondagesOuverts.length : null,
+      visible: true,
+    },
+    {
+      id: 'depenses',
+      href: `${base}/depenses`,
+      libelle: t('groupe_nav.depenses'),
+      icone: <IconeRecu className="icone-sm" />,
+      badge: remboursementsEnAttente.length > 0 ? remboursementsEnAttente.length : null,
+      visible: true,
+    },
+    {
+      id: 'fils',
+      href: `${base}/fils`,
+      libelle: t('groupe_nav.fils'),
+      icone: <IconeMessage className="icone-sm" />,
+      badge: fils.length > 0 ? fils.length : null,
+      visible: true,
+    },
     {
       id: 'photos',
       href: `${base}/albums`,
       libelle: t('groupe_nav.photos'),
       icone: <IconeCamera className="icone-sm" />,
+      badge: albums.length > 0 ? albums.length : null,
       visible: groupe.fonctionnalites.photos,
     },
   ];
 
   const actifsMembres = membres.filter((m) => m.status === 'active');
 
+  const sousOngletsGestion: ReadonlyArray<{
+    readonly id: SousOngletGestion;
+    readonly libelle: string;
+    readonly icone: ReactNode;
+    readonly badge: number | null;
+    readonly visible: boolean;
+  }> = [
+    {
+      id: 'general',
+      libelle: t('groupe.parametres_titre'),
+      icone: <IconeParametres className="icone-sm" />,
+      badge: null,
+      visible: true,
+    },
+    {
+      id: 'membres',
+      libelle: t('membres.titre'),
+      icone: <IconeGroupes className="icone-sm" />,
+      badge: admin && invitationsEnAttente.length > 0 ? invitationsEnAttente.length : null,
+      visible: true,
+    },
+    {
+      id: 'corbeille',
+      libelle: t('corbeille.titre'),
+      icone: <IconePoubelle className="icone-sm" />,
+      badge: null,
+      visible: true,
+    },
+    {
+      id: 'journal',
+      libelle: t('journal.titre'),
+      icone: <IconeHorloge className="icone-sm" />,
+      badge: null,
+      visible: admin,
+    },
+  ];
+
+  const panneauGestion = (() => {
+    if (sousOngletGestion === 'membres') {
+      return (
+        <>
+          {carteInvitations}
+          {carteMembres}
+        </>
+      );
+    }
+    if (sousOngletGestion === 'corbeille') {
+      return encartCorbeille;
+    }
+    if (sousOngletGestion === 'journal' && admin) {
+      return encartJournal;
+    }
+    return (
+      <>
+        {carteParametres}
+        {carteImmich}
+      </>
+    );
+  })();
+
   return (
     <section className={estTelephone ? 'm-stack' : 'd-col-stack'}>
       {estTelephone ? (
         <>
+          {groupes.length > 1 && (
+            <nav className="m-pills-scroll" aria-label={t('nav.selecteur')}>
+              {groupes.map((g, index) => {
+                const actif = g.group_id === groupId;
+                const couleur = COULEURS_GROUPES[index % COULEURS_GROUPES.length] ?? 'indigo';
+                return (
+                  <a
+                    key={g.group_id}
+                    href={`#/groupe/${encodeURIComponent(g.group_id)}`}
+                    className={`m-pill couleur-${couleur}${actif ? ' m-is-active' : ''}`}
+                    style={{ textDecoration: 'none' }}
+                    aria-current={actif ? 'page' : undefined}
+                  >
+                    <span
+                      className="m-dot"
+                      style={{ background: actif ? 'var(--texte-inverse)' : 'var(--c, var(--primaire))' }}
+                      aria-hidden="true"
+                    />
+                    <span>{g.name}</span>
+                  </a>
+                );
+              })}
+            </nav>
+          )}
+
           <div
             className="m-group-hero"
             style={{ background: 'linear-gradient(135deg, var(--primaire) 0%, var(--teinte-ombre) 125%)' }}
@@ -1033,10 +1389,19 @@ export function Groupe({
                   b: libelleMembres,
                 })}
               </span>
-              <a href={`${base}/evenement-nouveau`} className="m-group-hero-btn" style={{ textDecoration: 'none' }}>
-                <IconePlus className="icone-sm" />
-                <span>{t('groupe.action_evenement')}</span>
-              </a>
+              {admin && (
+                <button
+                  type="button"
+                  className="m-group-hero-btn"
+                  onClick={() => {
+                    setModeGestion(true);
+                    setSousOngletGestion('membres');
+                  }}
+                >
+                  <IconeEnveloppe className="icone-sm" />
+                  <span>{t('invitations_emises.inviter')}</span>
+                </button>
+              )}
             </div>
             <div>
               <h2 style={{ color: 'var(--texte-sur-photo)', fontSize: 'var(--taille-xl)' }}>{groupe.name}</h2>
@@ -1065,10 +1430,10 @@ export function Groupe({
                   ),
                 )}
               </div>
-              <button type="button" className="m-group-hero-btn" onClick={() => setModeGestion(!modeGestion)}>
-                <IconeParametres className="icone-sm" />
-                <span>{t(modeGestion ? 'groupe.onglet_apercu' : 'groupe.onglet_gerer')}</span>
-              </button>
+              <a href={`${base}/evenement-nouveau`} className="m-group-hero-btn" style={{ textDecoration: 'none' }}>
+                <IconePlus className="icone-sm" />
+                <span>{t('groupe.action_evenement')}</span>
+              </a>
             </div>
           </div>
 
@@ -1094,20 +1459,91 @@ export function Groupe({
           </div>
 
           <Erreur message={premiereErreur(erreur, erreurGroupe)} />
+          {info !== null && (
+            <p role="status" className="info">
+              {info}
+            </p>
+          )}
 
           {modeGestion ? (
             <div className="m-stack">
-              {carteInvitations}
-              {carteImmich}
-              {carteParametres}
-              {carteMembres}
-              {encartCorbeille}
-              {encartJournal}
+              <div className="m-pills-scroll" role="tablist" aria-label={t('groupe.parametres_titre')}>
+                {sousOngletsGestion
+                  .filter((o) => o.visible)
+                  .map((o) => {
+                    const actif = sousOngletGestion === o.id;
+                    return (
+                      <button
+                        key={o.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={actif}
+                        className={`m-pill${actif ? ' m-is-active' : ''}`}
+                        onClick={() => setSousOngletGestion(o.id)}
+                      >
+                        {o.icone}
+                        <span>{o.libelle}</span>
+                        {o.badge !== null && <span className="m-badge m-badge--primary">{o.badge}</span>}
+                      </button>
+                    );
+                  })}
+              </div>
+              <div className="m-stack">{panneauGestion}</div>
             </div>
           ) : (
             <div className="m-stack">
               {grilleTuilesMobile}
-              {carteResume}
+
+              <div className="m-carte">
+                <div className="m-section-head">
+                  <h3 className="m-section-title">
+                    <IconeCalendrier className="icone-sm" />
+                    <span>{t('agenda.a_venir')}</span>
+                  </h3>
+                  <a href={`${base}/agenda`} className="m-link-action" style={{ textDecoration: 'none' }}>
+                    {t('tableau.voir_tout')}
+                  </a>
+                </div>
+                {evenements.length === 0 ? (
+                  <div className="m-empty">
+                    <p className="text-xs m-muted">{t('agenda.aucun')}</p>
+                    <a href={`${base}/evenement-nouveau`} className="m-btn m-btn--primary m-btn--compact" style={{ textDecoration: 'none' }}>
+                      {t('groupe.action_evenement')}
+                    </a>
+                  </div>
+                ) : (
+                  <div className="m-stack">
+                    {evenements.slice(0, 4).map(({ evenement: ev, detail, presences }) => {
+                      const statut: StatutPresence = detail?.ma_presence?.status ?? null;
+                      const nbAttendus = presences?.compteurs.attendus ?? 0;
+                      const infoDate = formaterDateEvenement(ev.starts_at, ev.all_day, ev.time_zone);
+                      const infoLieuOuAttendus =
+                        ev.location_name !== null
+                          ? ev.location_name
+                          : t(cleAccord('tableau.prochain_presents', nbAttendus), { n: String(nbAttendus) });
+                      return (
+                        <a
+                          key={ev.id}
+                          href={lienEvenement(groupId, ev.id)}
+                          className="m-carte-soft m-carte-tap"
+                          style={{ textDecoration: 'none', display: 'grid', gap: '0.3rem' }}
+                        >
+                          <div className="m-row-between">
+                            <span className="fw-700 text-s" style={{ color: 'var(--texte)' }}>
+                              {ev.title}
+                            </span>
+                            <span className={badgePresenceMobile(statut)}>{t(cleStatutCompact(statut))}</span>
+                          </div>
+                          <span className="text-xs m-muted">
+                            {t('commun.paire_puce', { a: infoDate, b: infoLieuOuAttendus })}
+                          </span>
+                        </a>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
               {carteMembres}
             </div>
           )}
@@ -1134,6 +1570,7 @@ export function Groupe({
                   >
                     {o.icone}
                     <span>{o.libelle}</span>
+                    {o.badge !== null && <span className="d-group-tab-badge">{o.badge}</span>}
                   </a>
                 );
               })}
@@ -1181,6 +1618,19 @@ export function Groupe({
                     {t('groupe.onglet_gerer')}
                   </button>
                 </div>
+                {admin && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => {
+                      setModeGestion(true);
+                      setSousOngletGestion('membres');
+                    }}
+                  >
+                    <IconeEnveloppe className="icone-sm" />
+                    <span>{t('invitations_emises.inviter')}</span>
+                  </button>
+                )}
                 <a href={`${base}/evenement-nouveau`} className="btn btn-primary btn-sm" style={{ textDecoration: 'none' }}>
                   <IconePlus className="icone-sm" />
                   <span>{t('agenda.nouvel_evenement')}</span>
@@ -1190,21 +1640,329 @@ export function Groupe({
           </header>
 
           <Erreur message={premiereErreur(erreur, erreurGroupe)} />
+          {info !== null && (
+            <p role="status" className="info">
+              {info}
+            </p>
+          )}
 
-          <div className="d-two-col">
-            <div className="d-col-stack">
-              {carteMembres}
-              {modeGestion && encartCorbeille}
-              {modeGestion && encartJournal}
+          {modeGestion ? (
+            <div className="d-settings-layout">
+              <aside className="d-subnav-carte" aria-label={t('groupe.parametres_titre')}>
+                {sousOngletsGestion
+                  .filter((o) => o.visible)
+                  .map((o) => {
+                    const actif = sousOngletGestion === o.id;
+                    return (
+                      <button
+                        key={o.id}
+                        type="button"
+                        aria-pressed={actif}
+                        className={`d-subnav-btn${actif ? ' is-active' : ''}`}
+                        onClick={() => setSousOngletGestion(o.id)}
+                      >
+                        <span className="flex gap-2" style={{ alignItems: 'center' }}>
+                          {o.icone}
+                          <span>{o.libelle}</span>
+                        </span>
+                        {o.badge !== null && <span className="badge badge-primary">{o.badge}</span>}
+                      </button>
+                    );
+                  })}
+              </aside>
+              <div className="d-col-stack">{panneauGestion}</div>
             </div>
+          ) : (
+            <div className="d-two-col">
+              <div className="d-col-stack">
+                <div className="d-carte">
+                  <div className="d-carte-head">
+                    <h3 className="d-carte-title">
+                      <IconeCalendrier className="icone-sm" />
+                      <span>{t('agenda.a_venir')}</span>
+                      <span className="badge">{evenements.length}</span>
+                    </h3>
+                    <a href={`${base}/agenda`} className="btn btn-ghost btn-xs" style={{ textDecoration: 'none' }}>
+                      {t('tableau.voir_tout')}
+                    </a>
+                  </div>
+                  {evenements.length === 0 ? (
+                    <p className="discret">{t('agenda.aucun')}</p>
+                  ) : (
+                    <div className="d-col-stack">
+                      {evenements.map(({ evenement: ev, detail, presences }) => {
+                        const statut: StatutPresence = detail?.ma_presence?.status ?? null;
+                        const nbAttendus = presences?.compteurs.attendus ?? 0;
+                        const enCours = envoiRsvpId === ev.id;
+                        return (
+                          <div key={ev.id} className="d-event-row">
+                            <div className="d-event-row-head">
+                              <div style={{ minWidth: 0 }}>
+                                <div className="text-xs m-muted">
+                                  {t('commun.paire_puce', {
+                                    a: formaterDateEvenement(ev.starts_at, ev.all_day, ev.time_zone),
+                                    b: t(cleAccord('tableau.prochain_presents', nbAttendus), { n: String(nbAttendus) }),
+                                  })}
+                                </div>
+                                <div className="fw-700" style={{ marginTop: '0.15rem' }}>
+                                  {ev.title}
+                                </div>
+                                {ev.location_name !== null && (
+                                  <div className="text-xs m-muted flex gap-1" style={{ alignItems: 'center', marginTop: '0.15rem' }}>
+                                    <IconeLieu className="icone-xs" />
+                                    <span>{ev.location_name}</span>
+                                  </div>
+                                )}
+                              </div>
+                              <span className={badgePresencePc(statut)}>{t(cleStatutCompact(statut))}</span>
+                            </div>
+                            <div className="flex gap-2" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
+                              <button
+                                type="button"
+                                className={`btn btn-xs${statut === 'yes' ? ' btn-primary' : ' btn-secondary'}`}
+                                disabled={enCours}
+                                onClick={() => repondreEvenement(ev.id, 'yes', detail?.ma_presence ?? null)}
+                              >
+                                <IconeCoche className="icone-xs" />
+                                <span>{t('presence.yes')}</span>
+                              </button>
+                              <button
+                                type="button"
+                                className={`btn btn-xs${statut === 'maybe' ? ' btn-primary' : ' btn-secondary'}`}
+                                disabled={enCours}
+                                onClick={() => repondreEvenement(ev.id, 'maybe', detail?.ma_presence ?? null)}
+                              >
+                                <span>{t('presence.maybe')}</span>
+                              </button>
+                              <a
+                                href={lienEvenement(groupId, ev.id)}
+                                className="btn btn-ghost btn-xs"
+                                style={{ marginLeft: 'auto', textDecoration: 'none' }}
+                              >
+                                {t('tableau.ouvrir')}
+                              </a>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
 
-            <div className="d-col-stack">
-              {!modeGestion && carteResume}
-              {modeGestion && carteInvitations}
-              {modeGestion && carteImmich}
-              {modeGestion && carteParametres}
+                <div className="d-carte">
+                  <div className="d-carte-head">
+                    <h3 className="d-carte-title">
+                      <IconeListe className="icone-sm" />
+                      <span>
+                        {t('commun.paire_puce', {
+                          a: t('groupe_nav.listes'),
+                          b: t('groupe_nav.sondages'),
+                        })}
+                      </span>
+                    </h3>
+                    <div className="flex gap-2">
+                      <a href={`${base}/listes`} className="btn btn-ghost btn-xs" style={{ textDecoration: 'none' }}>
+                        {t('groupe_nav.listes')}
+                      </a>
+                      <a href={`${base}/sondages`} className="btn btn-ghost btn-xs" style={{ textDecoration: 'none' }}>
+                        {t('groupe_nav.sondages')}
+                      </a>
+                    </div>
+                  </div>
+                  <div className="d-col-stack">
+                    {listes.length === 0 ? (
+                      <p className="discret">{t('listes.aucune')}</p>
+                    ) : (
+                      listes.slice(0, 3).map((l) => {
+                        const pct = l.articles_total > 0 ? Math.round((l.articles_faits / l.articles_total) * 100) : 0;
+                        return (
+                          <a
+                            key={l.id}
+                            href={lienListe(groupId, l.id)}
+                            className="d-todo-row"
+                            style={{ textDecoration: 'none', color: 'inherit', display: 'grid', gap: '0.4rem' }}
+                          >
+                            <div className="m-row-between">
+                              <span className="d-todo-title">{l.title}</span>
+                              <span className="badge badge-primary">
+                                {`${l.articles_faits}/${l.articles_total}`}
+                              </span>
+                            </div>
+                            <div className="progress-track" aria-hidden="true">
+                              <div className="progress-fill" style={{ width: `${pct}%` }} />
+                            </div>
+                          </a>
+                        );
+                      })
+                    )}
+
+                    {sondagesTries.length === 0 ? (
+                      <p className="discret">{t('sondages.aucun')}</p>
+                    ) : (
+                      sondagesTries.slice(0, 3).map((s) => (
+                        <a
+                          key={s.id}
+                          href={lienSondage(groupId, s.id)}
+                          className="d-todo-row"
+                          style={{ textDecoration: 'none', color: 'inherit' }}
+                        >
+                          <div className="d-todo-left">
+                            <IconeSondage className="icone-sm" style={{ color: 'var(--accent-perso-texte)' }} />
+                            <div className="d-todo-text">
+                              <span className="d-todo-title">{s.title}</span>
+                              <span className="text-xs m-muted">
+                                {t('commun.paire_puce', {
+                                  a: t(
+                                    cleAccord(
+                                      s.kind === 'date' ? 'sondages.nb_creneaux' : 'sondages.nb_options',
+                                      s.options_count,
+                                    ),
+                                    { n: String(s.options_count) },
+                                  ),
+                                  b: t('sondage.auteur', { nom: s.auteur.display_name }),
+                                })}
+                              </span>
+                            </div>
+                          </div>
+                          <span className={`badge${s.status === 'open' ? ' badge-perso' : ''}`}>
+                            {t(STATUTS_SONDAGE[s.status])}
+                          </span>
+                        </a>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="d-col-stack">
+                <div className="d-carte">
+                  <div className="d-carte-head">
+                    <h3 className="d-carte-title">
+                      <IconeBalance className="icone-sm" />
+                      <span>{t('groupe.depenses')}</span>
+                    </h3>
+                    <a href={`${base}/depenses`} className="btn btn-ghost btn-xs" style={{ textDecoration: 'none' }}>
+                      {t('tableau.ouvrir')}
+                    </a>
+                  </div>
+                  <div className="d-two-col-equal">
+                    <div className="d-todo-row" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '0.25rem' }}>
+                      <span className="text-xs m-muted">{t('depenses.liste_titre')}</span>
+                      <strong style={{ fontSize: '1.15rem' }}>{totalDepensesFormate}</strong>
+                    </div>
+                    <div className="d-todo-row" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '0.25rem' }}>
+                      <span className="text-xs m-muted">{t('tableau.solde_titre')}</span>
+                      <strong
+                        style={{
+                          fontSize: '1.15rem',
+                          color:
+                            soldePrincipal.net > 0
+                              ? 'var(--accent-positif-texte)'
+                              : soldePrincipal.net < 0
+                                ? 'var(--accent-negatif-texte)'
+                                : 'var(--texte)',
+                        }}
+                      >
+                        {soldePrincipalFormate}
+                      </strong>
+                      {soldePrincipal.net !== 0 && (
+                        <span className="text-xs m-muted">
+                          {t(soldePrincipal.net > 0 ? 'tableau.solde_on_vous_doit' : 'tableau.solde_vous_devez')}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  {mesSoldesParDevise.length > 1 && (
+                    <div className="flex gap-2" style={{ flexWrap: 'wrap', marginTop: '0.5rem' }}>
+                      {mesSoldesParDevise
+                        .filter((s) => s.devise !== soldePrincipal.devise)
+                        .map((s) => (
+                          <span key={s.devise} className={`badge${s.net > 0 ? ' badge-positif' : ' badge-negatif'}`}>
+                            {formaterMontantExposant(s.net, s.devise, exposantIntl(s.devise), true)}
+                          </span>
+                        ))}
+                    </div>
+                  )}
+                  <p className="text-xs m-muted" style={{ marginTop: '0.5rem' }}>
+                    {t('depenses.aucun_flux_bancaire')}
+                  </p>
+                </div>
+
+                <div className="d-carte">
+                  <div className="d-carte-head">
+                    <h3 className="d-carte-title">
+                      <IconeQrCode className="icone-sm" />
+                      <span>{t('groupe.invitation_resume')}</span>
+                    </h3>
+                  </div>
+                  <div className="flex gap-2" style={{ flexWrap: 'wrap' }}>
+                    {admin && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => {
+                          setModeGestion(true);
+                          setSousOngletGestion('membres');
+                          ouvrirOngletQr();
+                        }}
+                      >
+                        <IconeQrCode className="icone-sm" />
+                        <span>{t('invitations_emises.mode_qr')}</span>
+                      </button>
+                    )}
+                    <a href="#/compte" className="btn btn-secondary btn-sm" style={{ textDecoration: 'none' }}>
+                      <IconeCalendrier className="icone-sm" />
+                      <span>{t('flux.titre')}</span>
+                    </a>
+                  </div>
+                </div>
+
+                <div className="d-carte">
+                  <div className="d-carte-head">
+                    <h3 className="d-carte-title">
+                      <IconeGroupes className="icone-sm" />
+                      <span>{t('membres.titre')}</span>
+                      <span className="badge badge-primary">{libelleMembres}</span>
+                    </h3>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-xs"
+                      onClick={() => {
+                        setModeGestion(true);
+                        setSousOngletGestion('membres');
+                      }}
+                    >
+                      {t('groupe.onglet_gerer')}
+                    </button>
+                  </div>
+                  <ul className="liste-elements">
+                    {actifsMembres.slice(0, 5).map((m) => (
+                      <li key={m.id} className="ligne ligne-membre">
+                        <div className="ligne-membre-info">
+                          {m.avatar_url !== null ? (
+                            <img
+                              src={m.avatar_url}
+                              alt={t('avatar.alt', { nom: m.display_name })}
+                              className="avatar avatar-sm"
+                              style={{ objectFit: 'cover' }}
+                            />
+                          ) : (
+                            <span className="avatar avatar-sm" aria-hidden="true">
+                              {initialesDe(m.display_name)}
+                            </span>
+                          )}
+                          <span className="ligne-titre">{m.display_name}</span>
+                        </div>
+                        <span className={`badge${m.role === 'admin' ? ' badge-primary' : ''}`}>
+                          {t(m.role === 'admin' ? 'groupe.role_admin_court' : 'groupe.role_member_court')}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
             </div>
-          </div>
+          )}
         </>
       )}
 

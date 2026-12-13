@@ -15,17 +15,11 @@ import {
   IconeGroupes,
   IconeLieu,
 } from '../components/Icones';
-import { useFenetreCalendrier, useNavigationCalendrier } from '../hooks/useFenetreCalendrier';
 import { useModeInterface } from '../hooks/useModeInterface';
 import { useTableauDeBord } from '../hooks/useTableauDeBord';
 import { t } from '../i18n';
 import { etatActionsCreation } from '../lib/actions-creation';
 import { cleAccord } from '../lib/pluriel';
-import { BlocSolde } from './tableau/BlocSolde';
-import { Pli } from './tableau/Pli';
-import { WidgetAgenda } from './tableau/WidgetAgenda';
-import { WidgetGroupes } from './tableau/WidgetGroupes';
-import { WidgetPhotos } from './tableau/WidgetPhotos';
 import {
   actionsAttendues,
   couleursParGroupe,
@@ -37,15 +31,29 @@ import {
   resumerSoldes,
   soldesParGroupe,
   type ElementCalendrier,
-  type FiltreCalendrier,
-  type VueCalendrier,
 } from './tableau/selecteurs';
-import { cleStatutCompact, formaterDateEnClair, formaterDateEvenement, formaterMontant } from './tableau/formats';
+import {
+  cleStatutCompact,
+  formaterDateEnClair,
+  formaterDateEvenement,
+  formaterMontant,
+  partiesSoldeAffichees,
+} from './tableau/formats';
 
 function IconeChevronDroit({ className = 'icone' }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
       <path d="m9 18 6-6-6-6" />
+    </svg>
+  );
+}
+
+function IconeInfo({ className = 'icone' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 16v-4" />
+      <path d="M12 8h.01" />
     </svg>
   );
 }
@@ -57,29 +65,19 @@ function initialesAmi(nom: string): string {
 
 /**
  * Tableau de bord d'accueil de l'utilisateur connecté, adapté dynamiquement au mode Téléphone ou PC.
- * - Téléphone : en-tête compact avec pilule de solde, prochain événement, carrousel « À faire », groupes, semaine, solde, photos repliées.
- * - PC : ruban 4 KPIs en haut, grille haut (prochain + à faire), semaine pleine largeur, Bento bas (soldes + groupes), puis photos.
+ * - Téléphone : en-tête avec indicateur d'actions, pilule « Mon solde », prochain événement, carrousel « À faire & répondre », accès rapide « Mes groupes ».
+ * - PC : ruban 4 KPIs en haut, puis grille Bento 3 colonnes (événements, à faire & répondre + soldes + amis, groupes + photos).
  */
 export function TableauDeBord({ moi }: { moi: Moi }) {
   const modeInterface = useModeInterface();
   const estTelephone = modeInterface === 'telephone';
   const jourActuel = aujourdhui();
-  const [filtreCalendrier, setFiltreCalendrier] = useState<FiltreCalendrier>('tous');
-  const [vueCalendrier, setVueCalendrier] = useState<VueCalendrier>('semaine');
-  const [jourSelectionne, setJourSelectionne] = useState<string | null>(null);
   const [envoiRsvpId, setEnvoiRsvpId] = useState<string | null>(null);
   const [excuseOuverteId, setExcuseOuverteId] = useState<string | null>(null);
   const [excuseEnregistreeId, setExcuseEnregistreeId] = useState<string | null>(null);
   const [apercu, setApercu] = useState<ApercuCible | null>(null);
-  const navigation = useNavigationCalendrier(vueCalendrier);
   const tableau = useTableauDeBord();
-  const fenetre = useFenetreCalendrier(vueCalendrier, navigation.ancre);
   const donnees = tableau.donnees;
-
-  const changerVue = (vue: VueCalendrier): void => {
-    setVueCalendrier(vue);
-    setJourSelectionne(vue === 'liste' ? jourActuel : null);
-  };
 
   const repondreDirectement = async (groupId: string, eventId: string, status: ReponsePresence): Promise<void> => {
     if (envoiRsvpId !== null) return;
@@ -88,7 +86,7 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
     try {
       await repondre(groupId, eventId, { status, guests_count: 0, comment: null });
       setExcuseOuverteId(status === 'no' ? eventId : null);
-      await Promise.all([tableau.rafraichir(), fenetre.recharger()]);
+      await tableau.rafraichir();
     } finally {
       setEnvoiRsvpId(null);
     }
@@ -104,7 +102,7 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
         comment: raison === '' ? null : raison,
       });
       setExcuseEnregistreeId(eventId);
-      await Promise.all([tableau.rafraichir(), fenetre.recharger()]);
+      await tableau.rafraichir();
     } finally {
       setEnvoiRsvpId(null);
     }
@@ -160,26 +158,28 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
   const resumeSoldes = useMemo(() => resumerSoldes(donnees?.soldes ?? []), [donnees]);
   const groupePhotos = groupeDesPhotos(donnees?.groupes ?? [], []);
   const photos = donnees?.photos ?? [];
-
-  // La seule dérivation qui suit la navigation : la grille / le ruban de la semaine.
-  // Référence stable entre deux rendus : `WidgetAgenda` en dérive son regroupement par jour.
-  const donneesFenetre = fenetre.donnees;
-  const elementsAgenda = useMemo(
-    () => (donneesFenetre === null ? [] : elementsCalendrier(donneesFenetre, filtreCalendrier)),
-    [donneesFenetre, filtreCalendrier],
-  );
+  const nbEvenementsParGroupe = useMemo(() => {
+    const compte = new Map<string, number>();
+    if (donnees === null) return compte;
+    for (const ev of donnees.evenements) {
+      compte.set(ev.group_id, (compte.get(ev.group_id) ?? 0) + 1);
+    }
+    return compte;
+  }, [donnees]);
 
   const premierGroupeId = donnees?.groupes[0]?.group_id ?? null;
-  const groupeSoldeId = soldes[0]?.group_id ?? premierGroupeId;
+  const groupeSoldeId =
+    donnees?.soldes.find((s) => s.net_minor !== 0)?.group_id ?? soldes[0]?.group_id ?? premierGroupeId;
   const premiereDevise = resumeSoldes.devises[0];
-  const libellePiluleSolde =
-    resumeSoldes.sens === 'positif' && premiereDevise !== undefined
-      ? `${t('tableau.solde_on_vous_doit')} ${formaterMontant(Math.abs(resumeSoldes.total), premiereDevise[0])}`
-      : resumeSoldes.sens === 'negatif' && premiereDevise !== undefined
-        ? `${t('tableau.solde_vous_devez')} ${formaterMontant(Math.abs(resumeSoldes.total), premiereDevise[0])}`
-        : resumeSoldes.sens === 'multi'
-          ? `${t('tableau.solde_titre')} · ${resumeSoldes.devises.map(([dev, val]) => formaterMontant(val, dev, true)).join(' · ')}`
-          : t('tableau.solde_equilibre');
+  const deviseUnique = resumeSoldes.sens !== 'multi' ? (premiereDevise?.[0] ?? 'EUR') : null;
+  const totalOnVousDoit =
+    deviseUnique === null || donnees === null
+      ? 0
+      : donnees.soldes.reduce((acc, s) => (s.net_minor > 0 ? acc + s.net_minor : acc), 0);
+  const totalVousDevez =
+    deviseUnique === null || donnees === null
+      ? 0
+      : donnees.soldes.reduce((acc, s) => (s.net_minor < 0 ? acc + Math.abs(s.net_minor) : acc), 0);
 
   const libelleBalanceKpi =
     resumeSoldes.sens === 'aucun' || premiereDevise === undefined
@@ -197,33 +197,24 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
           ? t('tableau.stats_a_equilibrer')
           : t('tableau.stats_comptes_equilibre');
 
+  const sousPiluleSolde =
+    deviseUnique !== null && donnees !== null && donnees.soldes.length > 0
+      ? `On te doit ${formaterMontant(totalOnVousDoit, deviseUnique)} · Tu dois ${formaterMontant(totalVousDevez, deviseUnique)}`
+      : resumeSoldes.sens === 'multi'
+        ? sousBalanceKpi
+        : t('tableau.depenses_titre');
+
+  const libelleActionsEnAttente =
+    aFaire.total > 0
+      ? `${aFaire.total} action(s) ou réponse(s) en attente`
+      : 'Tout est à jour';
+
   const ouvrirApercuAuClic = (e: MouseEvent<HTMLAnchorElement>, el: ElementCalendrier): void => {
     if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
       e.preventDefault();
       ouvrirElement(el);
     }
   };
-
-  const widgetAgenda = (
-    <WidgetAgenda
-      elements={elementsAgenda}
-      lecture={fenetre}
-      groupes={moi.groupes}
-      couleurParGroupe={couleurParGroupe}
-      jourActuel={jourActuel}
-      ancre={navigation.ancre}
-      vue={vueCalendrier}
-      onVue={changerVue}
-      filtre={filtreCalendrier}
-      onFiltre={setFiltreCalendrier}
-      jourSelectionne={jourSelectionne}
-      onJour={setJourSelectionne}
-      onPrecedent={navigation.precedent}
-      onAujourdhui={navigation.aujourdhui}
-      onSuivant={navigation.suivant}
-      onRsvpChange={() => void Promise.all([tableau.rafraichir(), fenetre.recharger()])}
-    />
-  );
 
   const couleurProchain =
     prochain === null
@@ -251,56 +242,40 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
           <>
             <header className="m-hero-greeting">
               <h2 className="m-hero-title">{t('tableau.bonjour', { nom: moi.display_name })}</h2>
-              <p className="m-hero-sub">
-                {aFaire.total > 0
-                  ? t('tableau.sous_titre_actions', { n: String(aFaire.total) })
-                  : t('tableau.sous_titre_ajour')}
-              </p>
+              <p className="m-hero-sub">{libelleActionsEnAttente}</p>
             </header>
 
-            {groupeSoldeId !== null && (
-              <a
-                href={soldes.length > 1 ? '#solde-titre' : `#/groupe/${encodeURIComponent(groupeSoldeId)}/depenses`}
-                className="m-balance-pill"
-                style={{ textDecoration: 'none' }}
-                onClick={
-                  soldes.length > 1
-                    ? (e) => {
-                        e.preventDefault();
-                        const reduit = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-                        const cible = document.getElementById('solde-titre');
-                        (cible?.closest('section') ?? cible)?.scrollIntoView({ behavior: reduit ? 'auto' : 'smooth' });
-                      }
-                    : undefined
-                }
-              >
-                <span className="m-row">
-                  <span className="m-balance-pill-icon" aria-hidden="true">
-                    <IconeBalance className="icone-sm" />
-                  </span>
-                  <span>
-                    <span className="fw-700" style={{ display: 'block', fontSize: 'var(--taille-s)' }}>
-                      {t('tableau.solde_titre')}
-                    </span>
-                    <span className="text-xxs m-muted">{t('tableau.depenses_titre')}</span>
-                  </span>
+            <a
+              href={groupeSoldeId !== null ? `#/groupe/${encodeURIComponent(groupeSoldeId)}/depenses` : '#/groupes'}
+              className="m-balance-pill"
+              style={{ textDecoration: 'none' }}
+            >
+              <span className="m-row">
+                <span className="m-balance-pill-icon" aria-hidden="true">
+                  <IconeBalance className="icone-sm" />
                 </span>
-                <span className="m-balance-pill-figures">
-                  <span
-                    className={`m-balance-net${
-                      resumeSoldes.sens === 'positif'
-                        ? ' m-balance-net--pos'
-                        : resumeSoldes.sens === 'negatif'
-                          ? ' m-balance-net--neg'
-                          : ''
-                    }`}
-                  >
-                    {libellePiluleSolde}
+                <span>
+                  <span className="fw-700" style={{ display: 'block', fontSize: 'var(--taille-s)' }}>
+                    {t('tableau.solde_titre')}
                   </span>
-                  <IconeChevronDroit className="icone-sm" />
+                  <span className="text-xxs m-muted">{sousPiluleSolde}</span>
                 </span>
-              </a>
-            )}
+              </span>
+              <span className="m-balance-pill-figures">
+                <span
+                  className={`m-balance-net${
+                    resumeSoldes.sens === 'positif'
+                      ? ' m-balance-net--pos'
+                      : resumeSoldes.sens === 'negatif'
+                        ? ' m-balance-net--neg'
+                        : ''
+                  }`}
+                >
+                  {libelleBalanceKpi}
+                </span>
+                <IconeChevronDroit className="icone-sm" />
+              </span>
+            </a>
 
             <div className="m-stack-sm">
               <div className="m-section-head">
@@ -511,26 +486,27 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
               ) : (
                 <div className="m-banner m-banner--positif">
                   <IconeCoche />
-                  <span>{t('tableau.sous_titre_ajour')}</span>
+                  <span>{t('tableau.a_faire_vide')}</span>
                 </div>
               )}
             </div>
 
-            {donnees.groupes.length > 0 && (
-              <div className="m-stack-sm">
-                <div className="m-section-head">
-                  <h2 className="m-section-title">
-                    <IconeGroupes />
-                    <span>{t('tableau.groupes_titre')}</span>
-                  </h2>
-                  <a href="#/groupes" className="m-link-action" style={{ textDecoration: 'none' }}>
-                    <span>{t('tableau.voir_tout')}</span>
-                    <IconeChevronDroit className="icone-sm" />
-                  </a>
-                </div>
+            <div className="m-stack-sm">
+              <div className="m-section-head">
+                <h2 className="m-section-title">
+                  <IconeGroupes />
+                  <span>{t('tableau.groupes_titre')}</span>
+                </h2>
+                <a href="#/groupes" className="m-link-action" style={{ textDecoration: 'none' }}>
+                  <span>{t('tableau.voir_tout')}</span>
+                  <IconeChevronDroit className="icone-sm" />
+                </a>
+              </div>
+              {donnees.groupes.length > 0 ? (
                 <div className="m-quick-groups">
                   {donnees.groupes.map((g) => {
                     const couleur = couleurParGroupe.get(g.group_id) ?? 'indigo';
+                    const nbEvts = nbEvenementsParGroupe.get(g.group_id) ?? 0;
                     return (
                       <a
                         key={g.group_id}
@@ -545,28 +521,24 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
                           {g.name}
                         </span>
                         <span className="text-xxs m-muted">
-                          {t(g.role === 'admin' ? 'tableau.role_admin' : 'tableau.role_member')}
+                          {t('commun.paire_puce', {
+                            a: t(g.role === 'admin' ? 'tableau.role_admin' : 'tableau.role_member'),
+                            b: `${nbEvts} évts`,
+                          })}
                         </span>
                       </a>
                     );
                   })}
                 </div>
-              </div>
-            )}
-
-            {widgetAgenda}
-            <BlocSolde soldes={soldes} />
-            {photos.length > 0 && (
-              <div className="tableau-replie">
-                <Pli titre={t('tableau.photos_titre')} icone={<IconeCamera className="widget-titre-icone icone-rose" />}>
-                  <WidgetPhotos
-                    photos={photos}
-                    groupePhotosId={groupePhotos?.group_id ?? null}
-                    couleurParGroupe={couleurParGroupe}
-                  />
-                </Pli>
-              </div>
-            )}
+              ) : (
+                <div className="m-empty">
+                  <p>{t('tableau.groupes_vide')}</p>
+                  <a href="#/nouveau" className="m-btn m-btn--primary" style={{ textDecoration: 'none' }}>
+                    {t('tableau.action_groupe')}
+                  </a>
+                </div>
+              )}
+            </div>
           </>
         )}
 
@@ -610,11 +582,7 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
                 <div className="d-kpi-meta">
                   <span className="d-kpi-label">{t('tableau.a_faire_titre')}</span>
                   <span className="d-kpi-val">{aFaire.total}</span>
-                  <span className="d-kpi-sub">
-                    {aFaire.total > 0
-                      ? t('tableau.sous_titre_actions', { n: String(aFaire.total) })
-                      : t('tableau.sous_titre_ajour')}
-                  </span>
+                  <span className="d-kpi-sub">{libelleActionsEnAttente}</span>
                 </div>
                 <span className="d-kpi-icon" aria-hidden="true">
                   <IconeCoche />
@@ -622,7 +590,7 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
               </a>
 
               <a
-                href={premierGroupeId !== null ? `#/groupe/${encodeURIComponent(premierGroupeId)}/depenses` : '#/nouveau'}
+                href={groupeSoldeId !== null ? `#/groupe/${encodeURIComponent(groupeSoldeId)}/depenses` : '#/nouveau'}
                 className={`d-kpi-tile ${
                   resumeSoldes.sens === 'positif'
                     ? 'tint-positif'
@@ -785,6 +753,10 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
                       <IconeCalendrier />
                       <span>{t('tableau.autres_evenements')}</span>
                     </h2>
+                    <a href="#/agenda" className="link-btn" style={{ textDecoration: 'none' }}>
+                      <span>{t('tableau.agenda_tout_voir')}</span>
+                      <IconeChevronDroit className="icone-sm" />
+                    </a>
                   </div>
                   {autresEvenements.length > 0 ? (
                     <div className="stack-sm">
@@ -872,7 +844,10 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
                   </div>
                   <div className="stack-sm">
                     {aFaire.total === 0 ? (
-                      <div className="empty-state">{t('tableau.sous_titre_ajour')}</div>
+                      <div className="banner banner-positive">
+                        <IconeCoche className="icone-sm" />
+                        <span>{t('tableau.a_faire_vide')}</span>
+                      </div>
                     ) : (
                       <>
                         {aFaire.invitations > 0 && (
@@ -928,6 +903,61 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
                       </>
                     )}
                   </div>
+                </section>
+
+                <section className="d-carte" aria-labelledby="solde-titre">
+                  <div className="d-carte-head">
+                    <h2 id="solde-titre" className="d-carte-title">
+                      <IconeBalance />
+                      <span>{t('tableau.solde_titre')}</span>
+                    </h2>
+                    {groupeSoldeId !== null && (
+                      <a
+                        href={`#/groupe/${encodeURIComponent(groupeSoldeId)}/depenses`}
+                        className="link-btn"
+                        style={{ textDecoration: 'none' }}
+                      >
+                        <span>{t('tableau.voir_depenses')}</span>
+                      </a>
+                    )}
+                  </div>
+                  <div className="banner banner-info">
+                    <IconeInfo className="icone-sm" />
+                    <span>{t('depenses.aucun_flux_bancaire')}</span>
+                  </div>
+                  {soldes.length > 0 ? (
+                    <div className="stack-sm">
+                      {soldes.map((s) => (
+                        <a
+                          key={s.group_id}
+                          href={`#/groupe/${encodeURIComponent(s.group_id)}/depenses`}
+                          className="d-todo-row"
+                          style={{ textDecoration: 'none', color: 'inherit' }}
+                        >
+                          <span className="d-todo-text">
+                            <span className="d-todo-title">{s.group_name}</span>
+                            {partiesSoldeAffichees(s).map((p) => (
+                              <span
+                                key={p.devise}
+                                className={`text-xxs fw-600 ${
+                                  p.sens === 'positif'
+                                    ? 'd-balance-val is-pos'
+                                    : p.sens === 'negatif'
+                                      ? 'd-balance-val is-neg'
+                                      : 'text-muted'
+                                }`}
+                              >
+                                {`${p.etiquette} ${p.montant}`}
+                              </span>
+                            ))}
+                          </span>
+                          <IconeChevronDroit className="icone-sm" />
+                        </a>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted">{t('tableau.stats_comptes_equilibre')}</p>
+                  )}
                 </section>
 
                 <section className="d-carte" aria-labelledby="amis-stats-titre">
@@ -1061,67 +1091,13 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
                 )}
               </div>
             </div>
-
-            {widgetAgenda}
-
-            {soldes.length > 0 && donnees.groupes.length > 0 ? (
-              <div className="d-two-col">
-                <BlocSolde soldes={soldes} />
-                <section className="d-carte" aria-labelledby="groupes-tableau-titre">
-                  <div className="d-carte-head">
-                    <h2 id="groupes-tableau-titre" className="d-carte-title">
-                      <IconeGroupes />
-                      <span>{t('tableau.groupes_titre')}</span>
-                    </h2>
-                    <a href="#/nouveau" className="btn btn-secondary btn-sm" style={{ textDecoration: 'none' }}>
-                      {t('nav.nouveau_groupe')}
-                    </a>
-                  </div>
-                  <WidgetGroupes groupes={donnees.groupes} />
-                </section>
-              </div>
-            ) : (
-              <>
-                <BlocSolde soldes={soldes} />
-                {donnees.groupes.length > 0 && (
-                  <section className="d-carte" aria-labelledby="groupes-tableau-titre">
-                    <div className="d-carte-head">
-                      <h2 id="groupes-tableau-titre" className="d-carte-title">
-                        <IconeGroupes />
-                        <span>{t('tableau.groupes_titre')}</span>
-                      </h2>
-                      <a href="#/nouveau" className="btn btn-secondary btn-sm" style={{ textDecoration: 'none' }}>
-                        {t('nav.nouveau_groupe')}
-                      </a>
-                    </div>
-                    <WidgetGroupes groupes={donnees.groupes} />
-                  </section>
-                )}
-              </>
-            )}
-
-            {photos.length > 0 && (
-              <section className="d-carte" aria-labelledby="photos-tableau-titre">
-                <div className="d-carte-head">
-                  <h2 id="photos-tableau-titre" className="d-carte-title">
-                    <IconeCamera />
-                    <span>{t('tableau.photos_titre')}</span>
-                  </h2>
-                </div>
-                <WidgetPhotos
-                  photos={photos}
-                  groupePhotosId={groupePhotos?.group_id ?? null}
-                  couleurParGroupe={couleurParGroupe}
-                />
-              </section>
-            )}
           </>
         )}
       </ChargementPage>
       <ApercuEvenementDialog
         cible={apercu}
         onFermer={() => setApercu(null)}
-        onRsvpChange={() => void Promise.all([tableau.rafraichir(), fenetre.recharger()])}
+        onRsvpChange={() => void tableau.rafraichir()}
       />
     </div>
   );

@@ -1005,6 +1005,10 @@
   align-items: start;
 }
 
+.d-agenda-layout > * {
+  min-width: 0;
+}
+
 .d-cal-toolbar {
   display: flex;
   align-items: center;
@@ -1189,6 +1193,23 @@
   border-radius: var(--rayon-m);
   background: var(--verre-carte);
   border: 1px solid var(--bordure);
+}
+
+.carte-soft {
+  padding: var(--espace-3);
+  border-radius: var(--rayon-m);
+  background: var(--verre-carte);
+  border: 1px solid var(--bordure);
+}
+
+.badge-agenda {
+  background: var(--accent-agenda-clair);
+  color: var(--accent-agenda-texte);
+}
+
+.badge-cyan {
+  background: var(--accent-cyan-clair);
+  color: var(--accent-cyan-texte);
 }
 
 /* ===== 7. Espace Événement 2 colonnes côte à côte ===== */
@@ -1684,6 +1705,23 @@
   min-width: 0;
 }
 
+.d-notif-layout {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: var(--espace-5);
+  align-items: start;
+}
+
+.d-notif-layout > * {
+  min-width: 0;
+}
+
+.d-notif-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
 .d-notif-row {
   width: 100%;
   display: flex;
@@ -1695,10 +1733,15 @@
   border: 1px solid var(--bordure);
   background: var(--verre-carte);
   text-align: left;
-  cursor: pointer;
+  text-decoration: none;
   font: inherit;
   color: var(--texte);
   transition: background-color var(--duree) ease, border-color var(--duree) ease;
+}
+
+button.d-notif-row,
+a.d-notif-row {
+  cursor: pointer;
 }
 
 .d-notif-row:hover {
@@ -1709,6 +1752,35 @@
 .d-notif-row.is-unread {
   border-color: var(--primaire-trait);
   background: color-mix(in srgb, var(--primaire) 8%, var(--verre-fond));
+}
+
+.d-notif-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--rayon-m);
+  flex-shrink: 0;
+}
+
+.d-notif-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espace-2);
+  margin-top: var(--espace-2);
+}
+
+.d-notif-time {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.d-notif-quote {
+  margin: var(--espace-1) 0 0;
+  padding-left: var(--espace-2);
+  border-left: 2px solid var(--primaire-trait);
 }
 
 .d-group-cartes-grid {
@@ -1738,6 +1810,24 @@
   background: var(--surface-douce);
 }
 
+:root[data-theme="sombre"] .d-notif-row.is-unread {
+  background: color-mix(in srgb, var(--primaire-degrade) 14%, var(--verre-carte));
+  border-color: var(--primaire-trait);
+}
+
+:root[data-theme="sombre"] .d-notif-row:hover {
+  border-color: var(--primaire-trait);
+}
+
+:root[data-theme="sombre"] .d-week-col.is-today {
+  background-color: color-mix(in srgb, var(--primaire-degrade) 7%, transparent);
+}
+
+:root[data-theme="sombre"] .seg-btn.is-active {
+  background: var(--surface-douce);
+  color: var(--primaire-texte);
+}
+
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="clair"]) .d-table-wrap {
     background: var(--surface);
@@ -1757,6 +1847,24 @@
 
   :root:not([data-theme="clair"]) .d-group-sublink.is-active {
     background: var(--surface-douce);
+  }
+
+  :root:not([data-theme="clair"]) .d-notif-row.is-unread {
+    background: color-mix(in srgb, var(--primaire-degrade) 14%, var(--verre-carte));
+    border-color: var(--primaire-trait);
+  }
+
+  :root:not([data-theme="clair"]) .d-notif-row:hover {
+    border-color: var(--primaire-trait);
+  }
+
+  :root:not([data-theme="clair"]) .d-week-col.is-today {
+    background-color: color-mix(in srgb, var(--primaire-degrade) 7%, transparent);
+  }
+
+  :root:not([data-theme="clair"]) .seg-btn.is-active {
+    background: var(--surface-douce);
+    color: var(--primaire-texte);
   }
 }
 
@@ -1894,6 +2002,17 @@
   }
 }
 
+.dialogue-corps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-3);
+}
+
+.dialogue-corps > h3 {
+  margin: 0;
+  font-size: var(--taille-l);
+}
+
 /* ===== 14. Responsive Desktop intermédiaire ===== */
 @media (max-width: 1320px) {
   .d-bento-grid {
@@ -1918,6 +2037,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .d-agenda-layout,
+  .d-notif-layout,
   .d-event-layout,
   .d-expenses-layout,
   .d-two-col,

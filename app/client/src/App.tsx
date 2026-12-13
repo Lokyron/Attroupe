@@ -4,6 +4,7 @@ import { deconnecter, lireMoi, type Moi } from './api/groupes';
 import { lireVersion, type InfoVersion } from './api/version';
 import {
   IconeCalendrier,
+  IconeCamera,
   IconeCloche,
   IconeConnaissances,
   IconeDeconnexion,
@@ -41,6 +42,7 @@ import { Connexion } from './pages/Connexion';
 import { Landing } from './pages/Landing';
 import { MentionsLegales } from './pages/MentionsLegales';
 import { Agenda } from './pages/Agenda';
+import { AgendaGlobal } from './pages/AgendaGlobal';
 import { Albums } from './pages/Albums';
 import { Depenses } from './pages/Depenses';
 import { Evenement, NouvelEvenement } from './pages/Evenement';
@@ -68,6 +70,7 @@ import { enregistrerPreferenceTheme, lirePreferenceTheme, resoudreThemeEffectif 
 
 type Route =
   | { type: 'accueil' }
+  | { type: 'agenda-global' }
   | { type: 'groupes' }
   | { type: 'nouveau' }
   | { type: 'invitations' }
@@ -109,7 +112,8 @@ function lireRoute(): Route {
   if (premier === 'notifications') return { type: 'notifications' };
   if (premier === 'connaissances') return { type: 'connaissances' };
   if (premier === 'compte') return { type: 'compte' };
-  if (premier === 'agenda' && second !== undefined && second !== '') {
+  if (premier === 'agenda') {
+    if (second === undefined || second === '') return { type: 'agenda-global' };
     const creneauId = decoderSegment(second);
     // Un segment qui n'a pas la forme d'un identifiant (`#/agenda/sources`) n'est pas un créneau : « introuvable » plutôt qu'une erreur générique.
     return creneauId === null || !aFormeDIdentifiant(creneauId) ? { type: 'introuvable' } : { type: 'agenda-perso', creneauId };
@@ -147,6 +151,8 @@ function titreDeRoute(route: Route): string {
   switch (route.type) {
     case 'accueil':
       return t('nav.tableau_de_bord');
+    case 'agenda-global':
+      return t('agenda.titre');
     case 'groupes':
       return t('nav.mes_groupes');
     case 'nouveau':
@@ -203,9 +209,9 @@ function aller(hash: string): void {
 function estPageRacineMobile(route: Route): boolean {
   return (
     route.type === 'accueil' ||
+    route.type === 'agenda-global' ||
     route.type === 'groupes' ||
     route.type === 'notifications' ||
-    route.type === 'compte' ||
     route.type === 'connexion' ||
     route.type === 'inscription'
   );
@@ -236,7 +242,7 @@ function lienRetourMobile(route: Route): string {
     case 'evenement-nouveau':
       return `#/groupe/${encodeURIComponent(route.id)}/agenda`;
     case 'agenda-perso':
-      return '#/compte';
+      return '#/agenda';
     default:
       return '#/';
   }
@@ -600,6 +606,7 @@ export function App() {
         (route.type === 'accueil' || route.type === 'connexion' || route.type === 'inscription') && (
           <TableauDeBord moi={moi} />
         )}
+      {!invitationOuverte && route.type === 'agenda-global' && <AgendaGlobal moi={moi} />}
       {!invitationOuverte &&
         route.type === 'groupes' &&
         (estTelephone ? (
@@ -678,10 +685,16 @@ export function App() {
                   {t(cleAccord('groupes.sous_titre', moi.groupes.length), { n: String(moi.groupes.length) })}
                 </p>
               </div>
-              <a href="#/nouveau" className="btn btn-primary btn-sm">
-                <IconePlus className="icone-sm" />
-                <span>{t('nav.nouveau_groupe')}</span>
-              </a>
+              <div className="flex gap-2">
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setScannerOuvert(true)}>
+                  <IconeQrCode className="icone-sm" />
+                  <span>{t('groupes.rejoindre')}</span>
+                </button>
+                <a href="#/nouveau" className="btn btn-primary btn-sm" style={{ textDecoration: 'none' }}>
+                  <IconePlus className="icone-sm" />
+                  <span>{t('nav.creer')}</span>
+                </a>
+              </div>
             </div>
             {moi.groupes.length === 0 ? (
               <div className="empty-state">
@@ -772,6 +785,7 @@ export function App() {
             <Groupe
               key={route.id}
               groupId={route.id}
+              groupes={moi.groupes}
               serviceEmail={moi.service_email}
               onQuitte={() => {
                 recharger();
@@ -819,7 +833,9 @@ export function App() {
     const sousTitreEntete =
       route.type === 'groupe'
         ? t(groupeActifObj?.role === 'admin' ? 'groupe.role_admin_court' : 'groupe.role_member_court')
-        : groupeActifObj?.name;
+        : route.type === 'compte'
+          ? moi.display_name
+          : groupeActifObj?.name;
 
     return (
       <div className="m-app" data-interface-mode={modeInterface}>
@@ -932,14 +948,14 @@ export function App() {
             <span>{t('nav.accueil')}</span>
           </a>
           <a
-            href="#/groupes"
-            className={`m-tab${route.type === 'groupes' || groupeCourant !== '' ? ' m-is-active' : ''}`}
-            aria-current={route.type === 'groupes' ? 'page' : undefined}
+            href="#/agenda"
+            className={`m-tab${route.type === 'agenda-global' || route.type === 'agenda-perso' ? ' m-is-active' : ''}`}
+            aria-current={route.type === 'agenda-global' ? 'page' : undefined}
           >
             <span className="m-tab-icon-wrap" aria-hidden="true">
-              <IconeGroupes />
+              <IconeCalendrier />
             </span>
-            <span>{t('nav.groupes_mobile')}</span>
+            <span>{t('agenda.titre')}</span>
           </a>
           <button
             type="button"
@@ -955,6 +971,16 @@ export function App() {
             <span>{t('nav.creer_mobile')}</span>
           </button>
           <a
+            href="#/groupes"
+            className={`m-tab${route.type === 'groupes' || route.type === 'nouveau' || groupeCourant !== '' ? ' m-is-active' : ''}`}
+            aria-current={route.type === 'groupes' ? 'page' : undefined}
+          >
+            <span className="m-tab-icon-wrap" aria-hidden="true">
+              <IconeGroupes />
+            </span>
+            <span>{t('nav.groupes_mobile')}</span>
+          </a>
+          <a
             href="#/notifications"
             className={`m-tab${enNotifications ? ' m-is-active' : ''}`}
             aria-current={enNotifications ? 'page' : undefined}
@@ -965,17 +991,7 @@ export function App() {
                 <span className="m-tab-badge">{badgeNotifications > 99 ? '99+' : badgeNotifications}</span>
               )}
             </span>
-            <span>{t('nav.notifs_mobile')}</span>
-          </a>
-          <a
-            href="#/compte"
-            className={`m-tab${route.type === 'compte' ? ' m-is-active' : ''}`}
-            aria-current={route.type === 'compte' ? 'page' : undefined}
-          >
-            <span className="m-tab-icon-wrap" aria-hidden="true">
-              <IconeUtilisateur />
-            </span>
-            <span>{t('nav.compte_mobile')}</span>
+            <span>{t('nav.notifs_court')}</span>
           </a>
         </nav>
 
@@ -1147,14 +1163,25 @@ export function App() {
             >
               <span className="d-nav-item-main">
                 <IconeTableauDeBord />
-                <span>{t('nav.accueil')}</span>
+                <span>{t('nav.tableau_de_bord')}</span>
+              </span>
+            </a>
+            <a
+              href="#/agenda"
+              className={`d-nav-item${route.type === 'agenda-global' || route.type === 'agenda-perso' ? ' is-active' : ''}`}
+              style={{ textDecoration: 'none' }}
+              aria-current={route.type === 'agenda-global' ? 'page' : undefined}
+            >
+              <span className="d-nav-item-main">
+                <IconeCalendrier />
+                <span>{t('agenda.titre')}</span>
               </span>
             </a>
             <a
               href="#/notifications"
-              className={`d-nav-item${enNotifications ? ' is-active' : ''}`}
+              className={`d-nav-item${route.type === 'notifications' ? ' is-active' : ''}`}
               style={{ textDecoration: 'none' }}
-              aria-current={enNotifications ? 'page' : undefined}
+              aria-current={route.type === 'notifications' ? 'page' : undefined}
             >
               <span className="d-nav-item-main">
                 <IconeCloche />
@@ -1185,29 +1212,18 @@ export function App() {
                 <span>{t('nav.connaissances')}</span>
               </span>
             </a>
-            <a
-              href="#/compte"
-              className={`d-nav-item${route.type === 'compte' ? ' is-active' : ''}`}
-              style={{ textDecoration: 'none' }}
-              aria-current={route.type === 'compte' ? 'page' : undefined}
-            >
-              <span className="d-nav-item-main">
-                <IconeUtilisateur />
-                <span>{t('nav.compte')}</span>
-              </span>
-            </a>
           </nav>
 
           <nav className="d-nav-section" aria-label={t('nav.mes_groupes')}>
             <div className="d-nav-heading">
               <span>{t('nav.mes_groupes')}</span>
               <a
-                href="#/nouveau"
+                href="#/groupes"
                 className="d-nav-heading-btn"
-                aria-label={t('nav.nouveau_groupe')}
-                title={t('nav.nouveau_groupe')}
+                aria-label={t('nav.mes_groupes')}
+                title={t('nav.mes_groupes')}
               >
-                <IconePlus className="icone-sm" />
+                <IconeChevronDroit className="icone-sm" />
               </a>
             </div>
             {moi.groupes.map((g, index) => {
@@ -1256,6 +1272,13 @@ export function App() {
                   libelle: t('groupe_nav.fils'),
                   icone: <IconeMessage className="icone-sm" />,
                   courant: route.type === 'fils' || route.type === 'fil',
+                },
+                {
+                  id: 'albums',
+                  href: `${baseGroupe}/albums`,
+                  libelle: t('groupe_nav.photos'),
+                  icone: <IconeCamera className="icone-sm" />,
+                  courant: route.type === 'albums',
                 },
               ];
               return (

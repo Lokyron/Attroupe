@@ -1,29 +1,53 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { t, type CleTexte } from '../i18n';
-import { etatActionsCreation, type ActionCreation } from '../lib/actions-creation';
+import { t } from '../i18n';
+import { etatActionsCreation } from '../lib/actions-creation';
 import { premierVisible } from '../lib/retour-focus';
-import { IconeCalendrierPlus, IconeGroupes, IconeListe, IconeRecu } from './Icones';
+import {
+  IconeCalendrierPlus,
+  IconeGroupes,
+  IconeListe,
+  IconeMessage,
+  IconeRecu,
+  IconeSondage,
+  IconeUtilisateur,
+} from './Icones';
 
-const LIBELLES: Readonly<Record<ActionCreation, CleTexte>> = {
-  evenement: 'creation.evenement',
-  depense: 'creation.depense',
-  liste: 'creation.liste',
-};
+function IconeFermer({ className = 'icone' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+      <path d="M18 6 6 18M6 6l12 12" />
+    </svg>
+  );
+}
 
-const ICONES: Readonly<Record<ActionCreation, ReactNode>> = {
-  evenement: <IconeCalendrierPlus className="feuille-creation-icone" />,
-  depense: <IconeRecu className="feuille-creation-icone" />,
-  liste: <IconeListe className="feuille-creation-icone" />,
-};
+function IconeChevronDroit({ className = 'icone' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+      <path d="m9 18 6-6-6-6" />
+    </svg>
+  );
+}
+
+interface TuileCreation {
+  readonly cle: string;
+  readonly libelle: string;
+  readonly lien: string | null;
+  readonly ariaLabel?: string | undefined;
+  readonly fond: string;
+  readonly couleur: string;
+  readonly icone: ReactNode;
+}
 
 /**
- * Feuille de choix du bouton « Créer » (bandeau du bas sur téléphone, barre latérale sur grand écran) : un panneau qui monte du bas, avec les quatre créations.
+ * Feuille de choix du bouton « Créer » (bandeau du bas sur téléphone, barre latérale sur grand écran) :
+ * tiroir avec grille tactile 2×3 reprenant la maquette (Événement, Dépense, Liste, Sondage, Fil de discussion,
+ * Créneau perso) ainsi que « Nouveau groupe » en pied de panneau.
  * Bâtie sur `<dialog>` + `showModal()` comme `DialogueConfirmation` : piège à focus, Échap et `aria-modal` sont natifs.
  * Le focus arrive sur le premier élément actif et revient au déclencheur à la fermeture (voir `boutonsOuvrants`). Le clic sur le fond ferme.
  *
- * Trois des quatre créations exigent un groupe : la cible est celle de `groupeCible` (via `etatActionsCreation`, même règle que
- * les raccourcis du tableau de bord). Un seul groupe : il est visé d'office. Plusieurs : la feuille laisse choisir, préselectionné
- * sur le groupe de la page courante. Aucun : seule « Nouveau groupe » est active, les autres disent pourquoi.
+ * Cinq des six créations de la grille exigent un groupe : la cible est déterminée par `etatActionsCreation` (même règle
+ * que les raccourcis du tableau de bord). Un seul groupe : il est visé d'office. Plusieurs : la feuille laisse choisir,
+ * préselectionné sur le groupe de la page courante. Aucun : seuls « Créneau perso » et « Nouveau groupe » restent actifs.
  */
 export function FeuilleCreation({
   ouvert,
@@ -54,7 +78,11 @@ export function FeuilleCreation({
     if (ouvert && !el.open) {
       setChoix(groupes.some((g) => g.group_id === groupeInitial) ? groupeInitial : (groupes[0]?.group_id ?? ''));
       el.showModal();
-      el.querySelector<HTMLElement>('select, a[href], button:not([aria-disabled="true"])')?.focus();
+      const premierActif =
+        el.querySelector<HTMLElement>('select') ??
+        el.querySelector<HTMLElement>('a[href]') ??
+        el.querySelector<HTMLElement>('button:not([aria-disabled="true"])');
+      premierActif?.focus();
     } else if (!ouvert && el.open) {
       el.close();
       const cible = premierVisible(
@@ -75,11 +103,82 @@ export function FeuilleCreation({
   }, []);
 
   const etats = etatActionsCreation(groupes, choix);
-  // Ordre d'affichage : événement, groupe, dépense, liste.
   const [evenement, depense, liste] = etats;
-  const ordre = [evenement, 'groupe' as const, depense, liste].filter((e) => e !== undefined);
+  const cibleGroupe = evenement?.groupe ?? null;
   const raison = etats[0]?.raison ?? null;
   const aide = raison === 'aucun_groupe' ? t('creation.aucun_groupe') : raison === 'choisir_groupe' ? t('creation.choisir_groupe') : null;
+  const baseGroupe = cibleGroupe !== null ? `#/groupe/${encodeURIComponent(cibleGroupe.group_id)}` : null;
+
+  const tuiles: readonly TuileCreation[] = [
+    {
+      cle: 'evenement',
+      libelle: 'Événement',
+      lien: evenement?.lien ?? null,
+      ariaLabel:
+        evenement?.groupe != null
+          ? t('creation.entree_groupe', { libelle: 'Événement', groupe: evenement.groupe.name })
+          : undefined,
+      fond: 'var(--accent-agenda-clair)',
+      couleur: 'var(--accent-agenda-texte)',
+      icone: <IconeCalendrierPlus />,
+    },
+    {
+      cle: 'depense',
+      libelle: 'Dépense',
+      lien: depense?.lien ?? null,
+      ariaLabel:
+        depense?.groupe != null
+          ? t('creation.entree_groupe', { libelle: 'Dépense', groupe: depense.groupe.name })
+          : undefined,
+      fond: 'var(--accent-positif-clair)',
+      couleur: 'var(--accent-positif-texte)',
+      icone: <IconeRecu />,
+    },
+    {
+      cle: 'liste',
+      libelle: 'Liste',
+      lien: liste?.lien ?? null,
+      ariaLabel:
+        liste?.groupe != null
+          ? t('creation.entree_groupe', { libelle: 'Liste', groupe: liste.groupe.name })
+          : undefined,
+      fond: 'var(--primaire-clair)',
+      couleur: 'var(--primaire-texte)',
+      icone: <IconeListe />,
+    },
+    {
+      cle: 'sondage',
+      libelle: 'Sondage',
+      lien: baseGroupe !== null ? `${baseGroupe}/sondages` : null,
+      ariaLabel:
+        cibleGroupe !== null
+          ? t('creation.entree_groupe', { libelle: 'Sondage', groupe: cibleGroupe.name })
+          : undefined,
+      fond: 'var(--accent-cyan-clair)',
+      couleur: 'var(--accent-cyan-texte)',
+      icone: <IconeSondage />,
+    },
+    {
+      cle: 'fil',
+      libelle: 'Fil de discussion',
+      lien: baseGroupe !== null ? `${baseGroupe}/fils` : null,
+      ariaLabel:
+        cibleGroupe !== null
+          ? t('creation.entree_groupe', { libelle: 'Fil de discussion', groupe: cibleGroupe.name })
+          : undefined,
+      fond: 'var(--accent-photos-clair)',
+      couleur: 'var(--accent-photos-texte)',
+      icone: <IconeMessage />,
+    },
+    {
+      cle: 'creneau-perso',
+      libelle: 'Créneau perso',
+      lien: '#/agenda?creer=1',
+      fond: 'var(--accent-perso-clair)',
+      couleur: 'var(--accent-perso-texte)',
+      icone: <IconeUtilisateur />,
+    },
+  ];
 
   return (
     <dialog
@@ -101,7 +200,22 @@ export function FeuilleCreation({
       }}
     >
       <div className="feuille-creation-corps">
-        <h2 id={idTitre}>{t('creation.titre')}</h2>
+        <div className="m-sheet-handle" aria-hidden="true" />
+        <div className="m-row-between">
+          <h2 id={idTitre} className="m-section-title">
+            {t('creation.titre')}
+          </h2>
+          <button
+            type="button"
+            className="m-header-back"
+            style={{ margin: 0 }}
+            aria-label={t('creation.fermer')}
+            onClick={onFermer}
+          >
+            <IconeFermer />
+          </button>
+        </div>
+
         {groupes.length > 1 && (
           <label className="feuille-creation-groupe">
             <span>{t('creation.groupe_pour')}</span>
@@ -115,45 +229,54 @@ export function FeuilleCreation({
             </select>
           </label>
         )}
-        <ul className="feuille-creation-liste">
-          {ordre.map((e) =>
-            e === 'groupe' ? (
-              <li key="groupe">
-                <a href="#/nouveau" className="feuille-creation-entree" onClick={onFermer}>
-                  <IconeGroupes className="feuille-creation-icone" />
-                  <span>{t('creation.groupe')}</span>
-                </a>
-              </li>
+
+        <div className="m-create-grid">
+          {tuiles.map((tuile) =>
+            tuile.lien !== null ? (
+              <a
+                key={tuile.cle}
+                href={tuile.lien}
+                className="m-create-tile"
+                style={{ textDecoration: 'none' }}
+                aria-label={tuile.ariaLabel}
+                onClick={onFermer}
+              >
+                <span className="m-hub-icon" style={{ background: tuile.fond, color: tuile.couleur }} aria-hidden="true">
+                  {tuile.icone}
+                </span>
+                <span className="fw-700 text-xs">{tuile.libelle}</span>
+              </a>
             ) : (
-              <li key={e.action}>
-                {e.lien !== null && e.groupe !== null ? (
-                  <a
-                    href={e.lien}
-                    className="feuille-creation-entree"
-                    aria-label={t('creation.entree_groupe', { libelle: t(LIBELLES[e.action]), groupe: e.groupe.name })}
-                    onClick={onFermer}
-                  >
-                    {ICONES[e.action]}
-                    <span>{t(LIBELLES[e.action])}</span>
-                  </a>
-                ) : (
-                  <button type="button" className="feuille-creation-entree" aria-disabled="true" aria-describedby={idAide}>
-                    {ICONES[e.action]}
-                    <span>{t(LIBELLES[e.action])}</span>
-                  </button>
-                )}
-              </li>
+              <button
+                key={tuile.cle}
+                type="button"
+                className="m-create-tile"
+                style={{ opacity: 0.55, cursor: 'not-allowed' }}
+                aria-disabled="true"
+                aria-describedby={idAide}
+              >
+                <span className="m-hub-icon" style={{ background: tuile.fond, color: tuile.couleur }} aria-hidden="true">
+                  {tuile.icone}
+                </span>
+                <span className="fw-700 text-xs">{tuile.libelle}</span>
+              </button>
             ),
           )}
-        </ul>
+        </div>
+
+        <a href="#/nouveau" className="m-menu-item" style={{ textDecoration: 'none' }} onClick={onFermer}>
+          <span className="m-row">
+            <IconeGroupes />
+            <span>{t('creation.groupe')}</span>
+          </span>
+          <IconeChevronDroit />
+        </a>
+
         {aide !== null && (
           <p id={idAide} className="discret">
             {aide}
           </p>
         )}
-        <button type="button" className="feuille-creation-fermer" onClick={onFermer}>
-          <span>{t('creation.fermer')}</span>
-        </button>
       </div>
     </dialog>
   );

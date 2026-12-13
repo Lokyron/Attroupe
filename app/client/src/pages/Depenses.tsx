@@ -134,6 +134,9 @@ export function SectionDepenses({
   membresFournis,
 }: PropsSectionDepenses) {
   const modeInterface = useModeInterface();
+  const estTelephone = modeInterface === 'telephone';
+  const classeCarte = estTelephone ? 'm-carte' : 'd-carte';
+  const classePile = estTelephone ? 'm-stack' : 'd-col-stack';
   // Erreur des actions (écritures, rechargement partiel) ; celle de la lecture initiale est gérée par `ChargementPage`.
   const [erreur, setErreur] = useState<string | null>(null);
 
@@ -498,17 +501,25 @@ export function SectionDepenses({
     >
       {donnees !== null && groupe !== null && soldes !== null && (() => {
         const carteSoldes = (
-          <div className="carte">
-            <div className="carte-entete">
-              <h3 className="widget-titre">
-                <IconeBalance className="widget-titre-icone icone-emeraude" />
+          <div className={classeCarte}>
+            <div className={estTelephone ? 'm-section-head m-wrap' : 'd-carte-head'}>
+              <h3 className={estTelephone ? 'm-section-title' : 'd-carte-title'}>
+                <IconeBalance className="icone-sm" />
                 <span>{t('depenses.soldes_titre')}</span>
               </h3>
               {!estCloture && (
-                <div className="barre-compacte">
+                <div className={estTelephone ? 'm-row m-wrap' : 'flex gap-2'} style={{ flexWrap: 'wrap' }}>
                   <button
                     type="button"
-                    className={formDepenseOuvert ? 'bouton-compact' : 'bouton-primaire bouton-compact'}
+                    className={
+                      estTelephone
+                        ? formDepenseOuvert
+                          ? 'm-btn m-btn--sm'
+                          : 'm-btn m-btn--primary m-btn--sm'
+                        : formDepenseOuvert
+                          ? 'btn btn-secondary btn-sm'
+                          : 'btn btn-primary btn-sm'
+                    }
                     onClick={() => {
                       setFormDepenseOuvert(!formDepenseOuvert);
                       if (!formDepenseOuvert) setFormRembOuvert(false);
@@ -519,7 +530,7 @@ export function SectionDepenses({
                   {actifs.length >= 2 && (
                     <button
                       type="button"
-                      className="bouton-compact"
+                      className={estTelephone ? 'm-btn m-btn--sm' : 'btn btn-secondary btn-sm'}
                       onClick={() => {
                         setFormRembOuvert(!formRembOuvert);
                         if (!formRembOuvert) setFormDepenseOuvert(false);
@@ -533,65 +544,82 @@ export function SectionDepenses({
             </div>
 
             {soldes.ardoises.length === 0 ? (
-              <p className="discret">{t('depenses.aucun_solde')}</p>
+              <p className={estTelephone ? 'text-xs m-muted' : 'text-xs text-muted'}>{t('depenses.aucun_solde')}</p>
             ) : (
-              <div className="grille-soldes-ardoises">
+              <div className={classePile}>
                 {soldes.ardoises.map((ardoise) => (
-                  <div key={ardoise.currency_code} className="grille-soldes-resume">
-                    <div className="bloc-resume-soldes">
+                  <div key={ardoise.currency_code} className={estTelephone ? 'm-stack-sm' : 'stack-sm'}>
+                    <div className={estTelephone ? 'm-stack-sm' : 'stack-sm'}>
                       <h4 className="sous-titre-compact">{ardoise.currency_code}</h4>
-                      <div className="soldes-pilules">
-                        {ardoise.soldes.map((s) => {
-                          const classe =
-                            s.net_minor > 0 ? 'pilule-positif' : s.net_minor < 0 ? 'pilule-negatif' : 'pilule-neutre';
-                          return (
-                            <span key={s.membership_id} className={`pilule-solde ${classe}`}>
-                              <span>{nomDe(s.membership_id)}</span>
-                              <strong>{formaterMontant(s.net_minor, ardoise.currency_code, devises)}</strong>
-                            </span>
-                          );
-                        })}
+                      <div className={estTelephone ? 'm-stack-sm' : 'stack-sm'}>
+                        {ardoise.soldes.map((s) =>
+                          estTelephone ? (
+                            <div key={s.membership_id} className="m-carte-soft">
+                              <div className="m-row-between">
+                                <span className="fw-600">{nomDe(s.membership_id)}</span>
+                                <strong
+                                  className={`m-num fw-700${s.net_minor > 0 ? ' m-balance-net--pos' : s.net_minor < 0 ? ' m-balance-net--neg' : ''}`}
+                                >
+                                  {formaterMontant(s.net_minor, ardoise.currency_code, devises)}
+                                </strong>
+                              </div>
+                            </div>
+                          ) : (
+                            <div key={s.membership_id} className="d-balance-row">
+                              <span className="fw-600 text-sm">{nomDe(s.membership_id)}</span>
+                              <span
+                                className={`d-balance-val${s.net_minor > 0 ? ' is-pos' : s.net_minor < 0 ? ' is-neg' : ''}`}
+                              >
+                                {formaterMontant(s.net_minor, ardoise.currency_code, devises)}
+                              </span>
+                            </div>
+                          ),
+                        )}
                       </div>
                     </div>
                     {ardoise.transferts.length > 0 && (
-                      <div className="bloc-resume-suggestions">
+                      <div className={estTelephone ? 'm-stack-sm' : 'stack-sm'}>
                         <h4 className="sous-titre-compact">{t('depenses.suggestions_titre')}</h4>
-                        <ul className="liste-elements">
+                        <ul className={estTelephone ? 'm-stack-sm' : 'stack-sm'} style={{ listStyle: 'none', margin: 0, padding: 0 }}>
                           {ardoise.transferts.map((tr, idx) => (
                             <li
                               key={`${tr.from_membership_id}-${tr.to_membership_id}-${String(idx)}`}
-                              className="ligne ligne-compacte"
+                              className={estTelephone ? 'm-carte-soft' : 'd-settlement-carte'}
                             >
-                              <span>
-                                {t('depenses.suggestion_ligne', {
-                                  de: nomDe(tr.from_membership_id),
-                                  vers: nomDe(tr.to_membership_id),
-                                  montant: formaterMontant(tr.amount_minor, tr.currency_code, devises),
-                                })}
-                              </span>
-                              {!estCloture && actifs.length >= 2 && (
-                                <button
-                                  type="button"
-                                  className="bouton-compact"
-                                  onClick={() => {
-                                    setDeMembreId(tr.from_membership_id);
-                                    setVersMembreId(tr.to_membership_id);
-                                    setMontantRembSaisi(formaterSaisieMontant(tr.amount_minor, tr.currency_code, devises));
-                                    setDeviseRembChoisie(tr.currency_code);
-                                    setErreursChamps({});
-                                    setErreurFormRemb(null);
-                                    setFormRembOuvert(true);
-                                    setFormDepenseOuvert(false);
-                                    setTimeout(() => refFormRemb.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 0);
-                                  }}
-                                >
-                                  {t('depenses.preremplir_reglement')}
-                                </button>
-                              )}
+                              <div className={estTelephone ? 'm-row-between m-wrap' : 'flex-between gap-2'} style={{ flexWrap: 'wrap' }}>
+                                <span className="text-sm">
+                                  {t('depenses.suggestion_ligne', {
+                                    de: nomDe(tr.from_membership_id),
+                                    vers: nomDe(tr.to_membership_id),
+                                    montant: formaterMontant(tr.amount_minor, tr.currency_code, devises),
+                                  })}
+                                </span>
+                                {!estCloture && actifs.length >= 2 && (
+                                  <button
+                                    type="button"
+                                    className={estTelephone ? 'm-btn m-btn--sm' : 'btn btn-secondary btn-sm'}
+                                    onClick={() => {
+                                      setDeMembreId(tr.from_membership_id);
+                                      setVersMembreId(tr.to_membership_id);
+                                      setMontantRembSaisi(formaterSaisieMontant(tr.amount_minor, tr.currency_code, devises));
+                                      setDeviseRembChoisie(tr.currency_code);
+                                      setErreursChamps({});
+                                      setErreurFormRemb(null);
+                                      setFormRembOuvert(true);
+                                      setFormDepenseOuvert(false);
+                                      setTimeout(() => refFormRemb.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 0);
+                                    }}
+                                  >
+                                    {t('depenses.preremplir_reglement')}
+                                  </button>
+                                )}
+                              </div>
                             </li>
                           ))}
                         </ul>
-                        <p className="texte-doux">{t('depenses.aucun_flux_bancaire')}</p>
+                        <p className={estTelephone ? 'text-xs m-muted' : 'text-xs text-muted'}>
+                          {t('depenses.aucun_flux_bancaire')}
+                        </p>
                       </div>
                     )}
                   </div>
@@ -602,9 +630,9 @@ export function SectionDepenses({
         );
 
         const formulaireDepense = !estCloture && formDepenseOuvert && (
-          <div ref={refFormDepense} className="carte">
-              <div className="carte-entete">
-                <h3>{t('depenses.ajouter_titre')}</h3>
+          <div ref={refFormDepense} className={classeCarte}>
+              <div className={estTelephone ? 'm-section-head' : 'd-carte-head'}>
+                <h3 className={estTelephone ? 'm-section-title' : 'd-carte-title'}>{t('depenses.ajouter_titre')}</h3>
               </div>
               <Erreur message={erreurFormDepense} />
               <form onSubmit={soumettreDepense} className="formulaire" noValidate>
@@ -781,7 +809,7 @@ export function SectionDepenses({
                     </p>
                   )}
                 </fieldset>
-                <button type="submit" disabled={soumDepense.enCours}>
+                <button type="submit" className={estTelephone ? 'm-btn m-btn--primary' : 'btn btn-primary'} disabled={soumDepense.enCours}>
                   {soumDepense.enCours ? t('commun.enregistrement') : t('depenses.ajouter')}
                 </button>
               </form>
@@ -789,11 +817,11 @@ export function SectionDepenses({
         );
 
         const formulaireRemboursement = !estCloture && formRembOuvert && actifs.length >= 2 && (
-          <div ref={refFormRemb} className="carte">
-              <div className="carte-entete">
-                <h3>{t('depenses.declarer_remboursement')}</h3>
+          <div ref={refFormRemb} className={classeCarte}>
+              <div className={estTelephone ? 'm-section-head' : 'd-carte-head'}>
+                <h3 className={estTelephone ? 'm-section-title' : 'd-carte-title'}>{t('depenses.declarer_remboursement')}</h3>
               </div>
-              <p className="texte-doux">{t('depenses.aucun_flux_bancaire')}</p>
+              <p className={estTelephone ? 'text-xs m-muted' : 'text-xs text-muted'}>{t('depenses.aucun_flux_bancaire')}</p>
               <Erreur message={erreurFormRemb} />
               <form onSubmit={soumettreRemboursement} className="formulaire" noValidate>
                 <div className="grille-champs-2">
@@ -893,7 +921,7 @@ export function SectionDepenses({
                   {t('depenses.champ_note_hors_app')}
                   <input type="text" maxLength={200} value={noteRemb} onChange={(e) => setNoteRemb(e.target.value)} />
                 </label>
-                <button type="submit" disabled={soumRemb.enCours}>
+                <button type="submit" className={estTelephone ? 'm-btn m-btn--primary' : 'btn btn-primary'} disabled={soumRemb.enCours}>
                   {soumRemb.enCours ? t('commun.enregistrement') : t('depenses.enregistrer_remboursement')}
                 </button>
               </form>
@@ -901,20 +929,20 @@ export function SectionDepenses({
         );
 
         const carteDepenses = (
-          <div className="carte">
-            <div className="carte-entete">
-              <h3 className="widget-titre">
-                <IconeRecu className="widget-titre-icone icone-rose" />
+          <div className={classeCarte}>
+            <div className={estTelephone ? 'm-section-head' : 'd-carte-head'}>
+              <h3 className={estTelephone ? 'm-section-title' : 'd-carte-title'}>
+                <IconeRecu className="icone-sm" />
                 <span>{t('depenses.liste_titre')}</span>
               </h3>
             </div>
             {depenses.length === 0 ? (
-              <div className="etat-vide">
+              <div className={estTelephone ? 'm-empty' : 'empty-state'}>
                 <p>{t('depenses.aucune')}</p>
                 {!estCloture && (
                   <button
                     type="button"
-                    className="bouton-primaire bouton-compact"
+                    className={estTelephone ? 'm-btn m-btn--primary m-btn--sm' : 'btn btn-primary btn-sm'}
                     onClick={() => {
                       setFormDepenseOuvert(true);
                       setFormRembOuvert(false);
@@ -939,9 +967,12 @@ export function SectionDepenses({
                     }
                   }
                   return groupesMois.map((gm) => (
-                    <div key={gm.mois} className="groupe-mois-depenses">
+                    <div key={gm.mois} className={estTelephone ? 'm-stack-sm' : 'stack-sm'}>
                       <h4 className="sous-titre-compact">{formaterMoisAnnee(gm.mois)}</h4>
-                      <ul className="liste-elements">
+                      <ul
+                        className={estTelephone ? 'm-stack-sm' : 'list-rows'}
+                        style={{ listStyle: 'none', margin: 0, padding: 0 }}
+                      >
                         {gm.items.map((d) => {
                           const peutSupprimer =
                             !estCloture &&
@@ -949,42 +980,52 @@ export function SectionDepenses({
                               d.payer_membership_id === groupe.mon_appartenance_id ||
                               groupe.mon_role === 'admin');
                           return (
-                            <li key={d.id} className="ligne ligne-depense">
-                              <span className="depense-icone-rond" aria-hidden="true">
-                                <IconeRecu className="icone-mini" />
-                              </span>
-                              <div className="ligne-principale">
-                                <span className="ligne-titre">{d.label}</span>
-                                <span className="ligne-meta">
-                                  {t('depenses.paye_par', { nom: nomDe(d.payer_membership_id) })}
-                                  {t('commun.separateur_point')}
-                                  <time dateTime={d.spent_on}>{formaterDateJour(d.spent_on)}</time>
-                                </span>
-                              </div>
-                              <div className="ligne-depense-droite">
-                                <div className="montant-depense-pile">
-                                  <span className="montant-depense">
-                                    {formaterMontant(d.amount_minor, d.currency_code, devises)}
+                            <li key={d.id} className={estTelephone ? 'm-carte-soft' : 'list-row'}>
+                              <div
+                                className={estTelephone ? 'm-row-between' : 'flex-between gap-3'}
+                                style={{ width: '100%' }}
+                              >
+                                <div className={estTelephone ? 'm-row m-grow' : 'flex gap-3'} style={{ minWidth: 0, flex: 1 }}>
+                                  <span className="depense-icone-rond" aria-hidden="true">
+                                    <IconeRecu className="icone-sm" />
                                   </span>
-                                  {d.currency_code !== d.target_currency_code && (
-                                    <span className="ligne-meta">
-                                      {t('depenses.converti_info', {
-                                        montant_cible: formaterMontant(d.amount_target_minor, d.target_currency_code, devises),
-                                      })}
+                                  <div className={estTelephone ? 'm-stack-sm m-grow' : 'stack-sm'} style={{ gap: '0.12rem', minWidth: 0 }}>
+                                    <span className="fw-600 text-sm" style={{ overflowWrap: 'anywhere' }}>
+                                      {d.label}
                                     </span>
+                                    <span className={estTelephone ? 'text-xs m-muted' : 'text-xs text-muted'}>
+                                      {t('depenses.paye_par', { nom: nomDe(d.payer_membership_id) })}
+                                      {t('commun.separateur_point')}
+                                      <time dateTime={d.spent_on}>{formaterDateJour(d.spent_on)}</time>
+                                    </span>
+                                  </div>
+                                </div>
+                                <div className={estTelephone ? 'm-row' : 'flex gap-2'} style={{ flexShrink: 0 }}>
+                                  <div style={{ textAlign: 'right' }}>
+                                    <div className={`fw-700 ${estTelephone ? 'm-num' : 'd-num'}`}>
+                                      {formaterMontant(d.amount_minor, d.currency_code, devises)}
+                                    </div>
+                                    {d.currency_code !== d.target_currency_code && (
+                                      <div className={estTelephone ? 'text-xxs m-muted' : 'text-xxs text-muted'}>
+                                        {t('depenses.converti_info', {
+                                          montant_cible: formaterMontant(d.amount_target_minor, d.target_currency_code, devises),
+                                        })}
+                                      </div>
+                                    )}
+                                  </div>
+                                  {peutSupprimer && (
+                                    <button
+                                      type="button"
+                                      className={estTelephone ? 'm-btn m-btn--ghost' : 'btn btn-ghost btn-icon btn-sm'}
+                                      style={{ minWidth: '44px', minHeight: '44px', padding: 0 }}
+                                      aria-label={`${t('depenses.supprimer')} ${d.label}`}
+                                      disabled={soumSuppression.enCours}
+                                      onClick={() => setConfirmation({ type: 'supprimer', depense: d })}
+                                    >
+                                      <IconePoubelle className="icone-sm" />
+                                    </button>
                                   )}
                                 </div>
-                                {peutSupprimer && (
-                                  <button
-                                    type="button"
-                                    className="bouton-icone-discret"
-                                    aria-label={`${t('depenses.supprimer')} ${d.label}`}
-                                    disabled={soumSuppression.enCours}
-                                    onClick={() => setConfirmation({ type: 'supprimer', depense: d })}
-                                  >
-                                    <IconePoubelle className="icone-mini" />
-                                  </button>
-                                )}
                               </div>
                             </li>
                           );
@@ -994,10 +1035,10 @@ export function SectionDepenses({
                   ));
                 })()}
                 {depenses.length > limiteDepenses && (
-                  <p className="barre-compacte">
+                  <p style={{ margin: 0 }}>
                     <button
                       type="button"
-                      className="bouton-compact"
+                      className={estTelephone ? 'm-btn m-btn--sm m-btn--block' : 'btn btn-secondary btn-sm'}
                       onClick={() => setLimiteDepenses((n) => n + 20)}
                     >
                       {t('depenses.voir_plus', { reste: String(depenses.length - limiteDepenses) })}
@@ -1010,16 +1051,16 @@ export function SectionDepenses({
         );
 
         const carteReglements = (remboursements.length > 0 || (!estCloture && actifs.length >= 2)) && (
-          <div className="carte">
-              <div className="carte-entete">
-                <h3>{t('depenses.reglements_titre')}</h3>
+          <div className={classeCarte}>
+              <div className={estTelephone ? 'm-section-head' : 'd-carte-head'}>
+                <h3 className={estTelephone ? 'm-section-title' : 'd-carte-title'}>{t('depenses.reglements_titre')}</h3>
               </div>
               {remboursements.length === 0 ? (
-                <div className="etat-vide">
+                <div className={estTelephone ? 'm-empty' : 'empty-state'}>
                   <p>{t('depenses.aucun_remboursement')}</p>
                   <button
                     type="button"
-                    className="bouton-compact"
+                    className={estTelephone ? 'm-btn m-btn--sm' : 'btn btn-secondary btn-sm'}
                     onClick={() => {
                       setFormRembOuvert(true);
                       setFormDepenseOuvert(false);
@@ -1030,7 +1071,10 @@ export function SectionDepenses({
                 </div>
               ) : (
                 <>
-                  <ul className="liste-elements">
+                  <ul
+                    className={estTelephone ? 'm-stack-sm' : 'stack-sm'}
+                    style={{ listStyle: 'none', margin: 0, padding: 0 }}
+                  >
                     {remboursements.slice(0, limiteRemboursements).map((r) => {
                       const confirme = r.confirmed_by_membership_id !== null;
                       const statut = t(confirme ? 'depenses.statut_confirme' : 'depenses.statut_en_attente');
@@ -1040,9 +1084,9 @@ export function SectionDepenses({
                         !confirme &&
                         (r.recorded_by_membership_id === groupe.mon_appartenance_id || groupe.mon_role === 'admin');
                       return (
-                        <li key={r.id} className="ligne">
-                          <div className="ligne-principale">
-                            <span className="ligne-titre">
+                        <li key={r.id} className={estTelephone ? 'm-carte-soft' : 'd-settlement-carte'}>
+                          <div className={estTelephone ? 'm-row-between m-wrap' : 'flex-between gap-2'} style={{ flexWrap: 'wrap' }}>
+                            <span className="fw-600 text-sm" style={{ overflowWrap: 'anywhere' }}>
                               {r.method_note !== null
                                 ? t('depenses.remboursement_ligne_note', {
                                     de: nomDe(r.from_membership_id),
@@ -1058,56 +1102,64 @@ export function SectionDepenses({
                                     statut,
                                   })}
                             </span>
-                          </div>
-                          <div className="ligne-actions-discretes">
-                            <span className={`pilule${confirme ? ' pilule-statut-yes' : ' pilule-statut-maybe'}`}>
+                            <span
+                              className={
+                                estTelephone
+                                  ? `m-badge ${confirme ? 'm-badge--positif' : 'm-badge--photos'}`
+                                  : `badge ${confirme ? 'badge-positif' : 'badge-photos'}`
+                              }
+                            >
                               {statut}
                             </span>
-                            {!estCloture && !confirme && r.to_membership_id === groupe.mon_appartenance_id && (
-                              <button
-                                type="button"
-                                className="bouton-compact"
-                                aria-label={`${t('depenses.confirmer')} ${nomDe(r.from_membership_id)} → ${nomDe(r.to_membership_id)}`}
-                                disabled={soumRecu.enCours}
-                                onClick={() =>
-                                  setConfirmation({
-                                    type: 'recu',
-                                    remboursement: r,
-                                    montant,
-                                    nom: nomDe(r.from_membership_id),
-                                  })
-                                }
-                              >
-                                {soumRecu.enCours ? t('commun.enregistrement') : t('depenses.confirmer')}
-                              </button>
-                            )}
-                            {peutAnnuler && (
-                              <button
-                                type="button"
-                                className="bouton-compact"
-                                aria-label={`${t('depenses.annuler_remboursement')} ${nomDe(r.from_membership_id)} → ${nomDe(r.to_membership_id)}`}
-                                disabled={soumSuppression.enCours}
-                                onClick={() =>
-                                  setConfirmation({
-                                    type: 'annuler_remb',
-                                    remboursement: r,
-                                    montant,
-                                  })
-                                }
-                              >
-                                {t('depenses.annuler_remboursement')}
-                              </button>
-                            )}
                           </div>
+                          {((!estCloture && !confirme && r.to_membership_id === groupe.mon_appartenance_id) || peutAnnuler) && (
+                            <div className={estTelephone ? 'm-row m-wrap' : 'flex gap-2'} style={{ flexWrap: 'wrap' }}>
+                              {!estCloture && !confirme && r.to_membership_id === groupe.mon_appartenance_id && (
+                                <button
+                                  type="button"
+                                  className={estTelephone ? 'm-btn m-btn--positif m-btn--sm' : 'btn btn-positive btn-sm'}
+                                  aria-label={`${t('depenses.confirmer')} ${nomDe(r.from_membership_id)} → ${nomDe(r.to_membership_id)}`}
+                                  disabled={soumRecu.enCours}
+                                  onClick={() =>
+                                    setConfirmation({
+                                      type: 'recu',
+                                      remboursement: r,
+                                      montant,
+                                      nom: nomDe(r.from_membership_id),
+                                    })
+                                  }
+                                >
+                                  {soumRecu.enCours ? t('commun.enregistrement') : t('depenses.confirmer')}
+                                </button>
+                              )}
+                              {peutAnnuler && (
+                                <button
+                                  type="button"
+                                  className={estTelephone ? 'm-btn m-btn--danger m-btn--sm' : 'btn btn-danger btn-sm'}
+                                  aria-label={`${t('depenses.annuler_remboursement')} ${nomDe(r.from_membership_id)} → ${nomDe(r.to_membership_id)}`}
+                                  disabled={soumSuppression.enCours}
+                                  onClick={() =>
+                                    setConfirmation({
+                                      type: 'annuler_remb',
+                                      remboursement: r,
+                                      montant,
+                                    })
+                                  }
+                                >
+                                  {t('depenses.annuler_remboursement')}
+                                </button>
+                              )}
+                            </div>
+                          )}
                         </li>
                       );
                     })}
                   </ul>
                   {remboursements.length > limiteRemboursements && (
-                    <p className="barre-compacte">
+                    <p style={{ margin: 0 }}>
                       <button
                         type="button"
-                        className="bouton-compact"
+                        className={estTelephone ? 'm-btn m-btn--sm m-btn--block' : 'btn btn-secondary btn-sm'}
                         onClick={() => setLimiteRemboursements((n) => n + 15)}
                       >
                         {t('depenses.voir_plus', { reste: String(remboursements.length - limiteRemboursements) })}
@@ -1120,62 +1172,64 @@ export function SectionDepenses({
         );
 
         return (
-          <div className="page-groupe-pile">
+          <div className={classePile}>
             <Erreur message={erreur} />
 
             {evenementId !== undefined && (estCloture || peutCloturer) && (
-              <div className="carte barre">
-                {estCloture ? (
-                  <>
-                    <span role="status" className="pilule pilule-statut-maybe">
-                      {t('depenses.cloture_active')}
-                    </span>
-                    {peutCloturer && (
+              <div className={classeCarte}>
+                <div className={estTelephone ? 'm-row m-wrap' : 'flex gap-2'} style={{ flexWrap: 'wrap' }}>
+                  {estCloture ? (
+                    <>
+                      <span role="status" className={estTelephone ? 'm-badge m-badge--photos' : 'badge badge-photos'}>
+                        {t('depenses.cloture_active')}
+                      </span>
+                      {peutCloturer && (
+                        <button
+                          type="button"
+                          className={estTelephone ? 'm-btn m-btn--sm' : 'btn btn-secondary btn-sm'}
+                          disabled={soumCloture.enCours}
+                          onClick={() => setConfirmation({ type: 'rouvrir' })}
+                        >
+                          {soumCloture.enCours ? t('commun.enregistrement') : t('depenses.reouvrir')}
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    peutCloturer && (
                       <button
                         type="button"
-                        className="bouton-compact"
+                        className={estTelephone ? 'm-btn m-btn--sm' : 'btn btn-secondary btn-sm'}
                         disabled={soumCloture.enCours}
-                        onClick={() => setConfirmation({ type: 'rouvrir' })}
+                        onClick={() => setConfirmation({ type: 'cloturer' })}
                       >
-                        {soumCloture.enCours ? t('commun.enregistrement') : t('depenses.reouvrir')}
+                        {soumCloture.enCours ? t('commun.enregistrement') : t('depenses.cloturer')}
                       </button>
-                    )}
-                  </>
-                ) : (
-                  peutCloturer && (
-                    <button
-                      type="button"
-                      className="bouton-compact"
-                      disabled={soumCloture.enCours}
-                      onClick={() => setConfirmation({ type: 'cloturer' })}
-                    >
-                      {soumCloture.enCours ? t('commun.enregistrement') : t('depenses.cloturer')}
-                    </button>
-                  )
-                )}
+                    )
+                  )}
+                </div>
               </div>
             )}
 
             {modeInterface === 'pc' ? (
-              <div className="depenses-grille-pc">
-                <div className="page-groupe-pile">
+              <div className="d-expenses-layout">
+                <div className="d-col-stack">
                   {carteSoldes}
                   {formulaireRemboursement}
                   {carteReglements}
                 </div>
-                <div className="page-groupe-pile">
+                <div className="d-col-stack">
                   {formulaireDepense}
                   {carteDepenses}
                 </div>
               </div>
             ) : (
-              <>
+              <div className="m-stack">
                 {carteSoldes}
                 {formulaireDepense}
                 {formulaireRemboursement}
                 {carteDepenses}
                 {carteReglements}
-              </>
+              </div>
             )}
 
             <DialogueConfirmation
@@ -1197,8 +1251,9 @@ export function SectionDepenses({
 
 /** Page `#/groupe/:id/depenses` : dépenses, soldes et règlements du groupe. */
 export function Depenses({ groupId }: { groupId: string }) {
+  const modeInterface = useModeInterface();
   return (
-    <section className="page-groupe-pile">
+    <section className={modeInterface === 'telephone' ? 'm-stack' : 'd-col-stack'}>
       <EnteteGroupe ongletActif="depenses" titre={t('depenses.titre')} />
       <SectionDepenses groupId={groupId} />
     </section>

@@ -51,11 +51,18 @@ const CLE_TYPE: Readonly<Record<TypeSondage, CleTexte>> = {
   choice: 'sondages.type_choice',
 };
 
-function classeStatutSondage(statut: ResumeSondage['status']): string {
-  if (statut === 'open') return 'pilule pilule-statut-yes';
-  if (statut === 'converted') return 'pilule pilule-role-admin';
-  if (statut === 'cancelled') return 'pilule pilule-statut-no';
-  return 'pilule';
+function classeStatutSondagePc(statut: ResumeSondage['status']): string {
+  if (statut === 'open') return 'badge badge-positif';
+  if (statut === 'converted') return 'badge badge-primary';
+  if (statut === 'cancelled') return 'badge badge-negatif';
+  return 'badge';
+}
+
+function classeStatutSondageMobile(statut: ResumeSondage['status']): string {
+  if (statut === 'open') return 'm-badge m-badge--positif';
+  if (statut === 'converted') return 'm-badge m-badge--primary';
+  if (statut === 'cancelled') return 'm-badge m-badge--negatif';
+  return 'm-badge';
 }
 
 function versResumeSondage(detail: DetailSondage): ResumeSondage {
@@ -80,6 +87,7 @@ function versResumeSondage(detail: DetailSondage): ResumeSondage {
 /** Liste des sondages (dates ou choix libres) du groupe. Sur PC : Maître-Détail ; sur téléphone : cartes tactiles. */
 export function Sondages({ groupId }: { groupId: string }) {
   const mode = useModeInterface();
+  const estTelephone = mode === 'telephone';
   // Lecture initiale (trois états) ; `sondages` en est la copie locale, rafraîchie par le temps réel sans repasser par le squelette.
   const lecture = useLecture(() => listerSondages(groupId), [groupId]);
   const [source, setSource] = useState(lecture.donnees);
@@ -224,14 +232,22 @@ export function Sondages({ groupId }: { groupId: string }) {
       : creneaux.some((c) => c.starts_at === '');
 
   return (
-    <section className="page-groupe-pile">
+    <section className={estTelephone ? 'm-stack' : 'd-col-stack'}>
       <EnteteGroupe
         ongletActif="sondages"
         titre={t('sondages.titre')}
         actions={
           <button
             type="button"
-            className={formulaireOuvert ? '' : 'bouton-primaire'}
+            className={
+              estTelephone
+                ? formulaireOuvert
+                  ? 'm-btn m-btn--sm'
+                  : 'm-btn m-btn--primary m-btn--sm'
+                : formulaireOuvert
+                  ? 'btn btn-secondary btn-sm'
+                  : 'btn btn-primary btn-sm'
+            }
             onClick={() => setFormulaireOuvert(!formulaireOuvert)}
           >
             {t(formulaireOuvert ? 'sondages.fermer_formulaire' : 'sondages.nouveau_bouton')}
@@ -242,9 +258,9 @@ export function Sondages({ groupId }: { groupId: string }) {
       <Erreur message={premiereErreur(erreur, erreurGroupe)} />
 
       {formulaireOuvert && (
-        <div className="carte">
-          <div className="carte-entete">
-            <h3>{t('sondages.nouveau')}</h3>
+        <div className={estTelephone ? 'm-carte' : 'd-carte'}>
+          <div className={estTelephone ? 'm-section-head' : 'd-carte-head'}>
+            <h3 className={estTelephone ? 'm-section-title' : 'd-carte-title'}>{t('sondages.nouveau')}</h3>
           </div>
           <form className="formulaire" onSubmit={soumettre}>
             <fieldset className="champ-participants">
@@ -323,7 +339,11 @@ export function Sondages({ groupId }: { groupId: string }) {
                         cleLibelleFin="sondages.creneau_fin"
                       />
                       {creneaux.length > 1 && (
-                        <button type="button" className="bouton-compact bouton-danger-discret" onClick={() => retirerLigneCreneau(c.cle)}>
+                        <button
+                          type="button"
+                          className={estTelephone ? 'm-btn m-btn--danger m-btn--sm' : 'btn btn-danger btn-sm'}
+                          onClick={() => retirerLigneCreneau(c.cle)}
+                        >
                           {t('sondages.retirer_creneau')}
                         </button>
                       )}
@@ -361,11 +381,19 @@ export function Sondages({ groupId }: { groupId: string }) {
                 </ul>
               </>
             )}
-            <div className="barre">
-              <button type="button" onClick={typeSondage === 'date' ? ajouterLigneCreneau : ajouterLigneOptionLibre}>
+            <div className={estTelephone ? 'm-row m-wrap' : 'flex gap-2'} style={{ flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className={estTelephone ? 'm-btn m-btn--sm' : 'btn btn-secondary btn-sm'}
+                onClick={typeSondage === 'date' ? ajouterLigneCreneau : ajouterLigneOptionLibre}
+              >
                 {t(typeSondage === 'date' ? 'sondages.ajouter_creneau' : 'sondages.ajouter_option')}
               </button>
-              <button type="submit" disabled={titre.trim() === '' || optionsInvalides || enCours}>
+              <button
+                type="submit"
+                className={estTelephone ? 'm-btn m-btn--primary m-btn--sm' : 'btn btn-primary btn-sm'}
+                disabled={titre.trim() === '' || optionsInvalides || enCours}
+              >
                 {enCours ? t('commun.creation') : t('sondages.creer')}
               </button>
             </div>
@@ -375,38 +403,42 @@ export function Sondages({ groupId }: { groupId: string }) {
 
       <ChargementPage etat={lecture.etat} erreur={lecture.erreur} onReessayer={lecture.recharger}>
         {sondages !== null && (sondages.length === 0 || sondageSelectionne === null) ? (
-          <div className="carte">
-            <div className="etat-vide">
+          <div className={estTelephone ? 'm-carte' : 'd-carte'}>
+            <div className={estTelephone ? 'm-empty' : 'empty-state'}>
               <p>{t('sondages.aucun')}</p>
               {!formulaireOuvert && (
-                <button type="button" className="bouton-primaire" onClick={() => setFormulaireOuvert(true)}>
+                <button
+                  type="button"
+                  className={estTelephone ? 'm-btn m-btn--primary m-btn--sm' : 'btn btn-primary btn-sm'}
+                  onClick={() => setFormulaireOuvert(true)}
+                >
                   {t('sondages.nouveau_bouton')}
                 </button>
               )}
             </div>
           </div>
         ) : mode === 'pc' && sondageSelectionne !== null ? (
-          <div className="maitre-detail">
-            <div className="maitre-detail-liste">
-              <div className="carte">
-                <ul className="liste-elements">
-                  {listeSondages.map((s) => {
-                    const actif = s.id === sondageSelectionne.id;
-                    return (
-                      <li key={s.id}>
-                        <button
-                          type="button"
-                          className={`ligne-interactive${actif ? ' actif' : ''}`}
-                          aria-current={actif ? 'true' : undefined}
-                          onClick={() => setSondageSelectionneId(s.id)}
-                        >
-                          <div className="ligne-membre-info">
+          <div className="d-master-detail">
+            <div className="d-master-pane">
+              <ul className="d-master-list" style={{ listStyle: 'none', margin: 0, padding: '2px' }}>
+                {listeSondages.map((s) => {
+                  const actif = s.id === sondageSelectionne.id;
+                  return (
+                    <li key={s.id}>
+                      <button
+                        type="button"
+                        className={`d-master-item${actif ? ' is-selected' : ''}`}
+                        aria-current={actif ? 'true' : undefined}
+                        onClick={() => setSondageSelectionneId(s.id)}
+                      >
+                        <div className="flex-between gap-2" style={{ minWidth: 0 }}>
+                          <div className="flex gap-2" style={{ minWidth: 0, flex: 1 }}>
                             <span className="kpi-icone-badge module-icone-badge kpi-badge-ambre" aria-hidden="true">
                               <IconeSondage className="icone" />
                             </span>
-                            <div className="ligne-principale">
-                              <span className="ligne-titre">{s.title}</span>
-                              <span className="ligne-meta">
+                            <div className="stack-sm" style={{ gap: '0.1rem', minWidth: 0, flex: 1 }}>
+                              <span className="fw-600 text-sm truncate">{s.title}</span>
+                              <span className="text-xs text-muted">
                                 {t(CLE_TYPE[s.kind])}
                                 {t('commun.separateur_point')}
                                 {t(cleAccord(s.kind === 'choice' ? 'sondages.nb_options' : 'sondages.nb_creneaux', s.options_count), {
@@ -415,15 +447,15 @@ export function Sondages({ groupId }: { groupId: string }) {
                               </span>
                             </div>
                           </div>
-                          <span className={classeStatutSondage(s.status)}>{t(CLE_STATUT[s.status])}</span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
+                          <span className={classeStatutSondagePc(s.status)}>{t(CLE_STATUT[s.status])}</span>
+                        </div>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
-            <div className="maitre-detail-panneau">
+            <div className="d-detail-pane">
               <ContenuSondage
                 key={`${groupId}/${sondageSelectionne.id}`}
                 groupId={groupId}
@@ -438,18 +470,20 @@ export function Sondages({ groupId }: { groupId: string }) {
             elements={listeSondages}
             cle={(s) => s.id}
             rendu={(s) => (
-              <a className="carte carte-lien-module" href={lienSondage(groupId, s.id)}>
-                <div className="carte-module-haut">
+              <a className="m-carte m-carte-tap" style={{ textDecoration: 'none' }} href={lienSondage(groupId, s.id)}>
+                <div className="m-row-between">
                   <span className="kpi-icone-badge module-icone-badge kpi-badge-ambre">
                     <IconeSondage className="icone" />
                   </span>
-                  <div className="barre-compacte">
-                    <span className="pilule">{t(CLE_TYPE[s.kind])}</span>
-                    <span className={classeStatutSondage(s.status)}>{t(CLE_STATUT[s.status])}</span>
+                  <div className="m-row m-wrap">
+                    <span className="m-badge">{t(CLE_TYPE[s.kind])}</span>
+                    <span className={classeStatutSondageMobile(s.status)}>{t(CLE_STATUT[s.status])}</span>
                   </div>
                 </div>
-                <strong className="carte-module-titre">{s.title}</strong>
-                <span className="discret ligne-meta">
+                <strong className="fw-700" style={{ fontSize: 'var(--taille-base)', color: 'var(--texte)' }}>
+                  {s.title}
+                </strong>
+                <span className="text-xs m-muted">
                   {t(cleAccord(s.kind === 'choice' ? 'sondages.nb_options' : 'sondages.nb_creneaux', s.options_count), {
                     n: String(s.options_count),
                   })}

@@ -3,7 +3,6 @@ import type { FormEvent } from 'react';
 import { creerListe, listerListes, type DetailListe, type ResumeListe, type TypeListe } from '../api/listes';
 import { useRechargement } from '../api/rechargement';
 import { useGroupe, useTempsReelGroupe } from '../components/FournisseurGroupe';
-import { BarreAjout } from '../components/BarreAjout';
 import { ChargementPage } from '../components/ChargementPage';
 import { EnteteGroupe } from '../components/EnteteGroupe';
 import { Erreur, messageDe } from '../components/Erreur';
@@ -44,6 +43,7 @@ function versResumeListe(detail: DetailListe): ResumeListe {
 /** Les listes de courses du groupe, avec leur avancement. Sur PC : Maître-Détail ; sur téléphone : cartes tactiles. */
 export function Listes({ groupId }: { groupId: string }) {
   const mode = useModeInterface();
+  const estTelephone = mode === 'telephone';
   // Lecture initiale (trois états) ; `listes` en est la copie locale, rafraîchie par le temps réel sans repasser par le squelette.
   const lecture = useLecture(() => listerListes(groupId), [groupId]);
   const [source, setSource] = useState(lecture.donnees);
@@ -116,69 +116,78 @@ export function Listes({ groupId }: { groupId: string }) {
   const listeSelectionnee = listeListes.find((l) => l.id === listeSelectionneeId) ?? listeListes[0] ?? null;
 
   return (
-    <section className="page-groupe-pile">
+    <section className={estTelephone ? 'm-stack' : 'd-col-stack'}>
       <EnteteGroupe ongletActif="listes" titre={t('listes.titre')} />
       <Erreur message={premiereErreur(erreur, erreurGroupe)} />
 
-      <BarreAjout
-        onSubmit={creer}
-        libelleBouton={enCours ? t('commun.creation') : t('listes.creer_court')}
-        desactive={titre.trim() === '' || enCours}
-      >
-        <input
-          ref={champTitre}
-          type="text"
-          value={titre}
-          maxLength={120}
-          aria-label={t('listes.nouvelle')}
-          placeholder={t('listes.placeholder_nom')}
-          onChange={(e) => setTitre(e.target.value)}
-        />
-        <select
-          aria-label={t('listes.type_label')}
-          value={typeListe}
-          onChange={(e) => setTypeListe(e.target.value as TypeListe)}
-          className="select-type-liste"
-        >
-          <option value="courses">{t('listes.type_courses')}</option>
-          <option value="affaires">{t('listes.type_affaires')}</option>
-          <option value="taches">{t('listes.type_taches')}</option>
-        </select>
-      </BarreAjout>
+      <form className={estTelephone ? 'm-carte' : 'd-carte'} onSubmit={creer}>
+        <div className="barre-ajout-ligne" style={{ padding: 0 }}>
+          <input
+            ref={champTitre}
+            type="text"
+            value={titre}
+            maxLength={120}
+            aria-label={t('listes.nouvelle')}
+            placeholder={t('listes.placeholder_nom')}
+            onChange={(e) => setTitre(e.target.value)}
+          />
+          <select
+            aria-label={t('listes.type_label')}
+            value={typeListe}
+            onChange={(e) => setTypeListe(e.target.value as TypeListe)}
+            className="select-type-liste"
+          >
+            <option value="courses">{t('listes.type_courses')}</option>
+            <option value="affaires">{t('listes.type_affaires')}</option>
+            <option value="taches">{t('listes.type_taches')}</option>
+          </select>
+          <button
+            type="submit"
+            className={estTelephone ? 'm-btn m-btn--primary' : 'btn btn-primary btn-sm'}
+            disabled={titre.trim() === '' || enCours}
+          >
+            {enCours ? t('commun.creation') : t('listes.creer_court')}
+          </button>
+        </div>
+      </form>
 
       <ChargementPage etat={lecture.etat} erreur={lecture.erreur} onReessayer={lecture.recharger}>
         {listes !== null && (listes.length === 0 || listeSelectionnee === null) ? (
-          <div className="carte">
-            <div className="etat-vide">
+          <div className={estTelephone ? 'm-carte' : 'd-carte'}>
+            <div className={estTelephone ? 'm-empty' : 'empty-state'}>
               <p>{t('listes.aucune')}</p>
-              <button type="button" onClick={() => champTitre.current?.focus()}>
+              <button
+                type="button"
+                className={estTelephone ? 'm-btn m-btn--primary m-btn--sm' : 'btn btn-primary btn-sm'}
+                onClick={() => champTitre.current?.focus()}
+              >
                 {t('listes.creer')}
               </button>
             </div>
           </div>
         ) : mode === 'pc' && listeSelectionnee !== null ? (
-          <div className="maitre-detail">
-            <div className="maitre-detail-liste">
-              <div className="carte">
-                <ul className="liste-elements">
-                  {listeListes.map((l) => {
-                    const { cleType, titrePropre } = extraireTypeListe(l);
-                    const actif = l.id === listeSelectionnee.id;
-                    return (
-                      <li key={l.id}>
-                        <button
-                          type="button"
-                          className={`ligne-interactive${actif ? ' actif' : ''}`}
-                          aria-current={actif ? 'true' : undefined}
-                          onClick={() => setListeSelectionneeId(l.id)}
-                        >
-                          <div className="ligne-membre-info">
+          <div className="d-master-detail">
+            <div className="d-master-pane">
+              <ul className="d-master-list" style={{ listStyle: 'none', margin: 0, padding: '2px' }}>
+                {listeListes.map((l) => {
+                  const { cleType, titrePropre } = extraireTypeListe(l);
+                  const actif = l.id === listeSelectionnee.id;
+                  return (
+                    <li key={l.id}>
+                      <button
+                        type="button"
+                        className={`d-master-item${actif ? ' is-selected' : ''}`}
+                        aria-current={actif ? 'true' : undefined}
+                        onClick={() => setListeSelectionneeId(l.id)}
+                      >
+                        <div className="flex-between gap-2" style={{ minWidth: 0 }}>
+                          <div className="flex gap-2" style={{ minWidth: 0, flex: 1 }}>
                             <span className="kpi-icone-badge module-icone-badge kpi-badge-emeraude" aria-hidden="true">
                               <IconeListe className="icone" />
                             </span>
-                            <div className="ligne-principale">
-                              <span className="ligne-titre">{titrePropre}</span>
-                              <span className="ligne-meta">
+                            <div className="stack-sm" style={{ gap: '0.1rem', minWidth: 0, flex: 1 }}>
+                              <span className="fw-600 text-sm truncate">{titrePropre}</span>
+                              <span className="text-xs text-muted">
                                 {t('listes.compteur_court', {
                                   faits: String(l.articles_faits),
                                   total: String(l.articles_total),
@@ -186,15 +195,15 @@ export function Listes({ groupId }: { groupId: string }) {
                               </span>
                             </div>
                           </div>
-                          <span className="pilule">{cleType}</span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
+                          <span className="badge">{cleType}</span>
+                        </div>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
-            <div className="maitre-detail-panneau">
+            <div className="d-detail-pane">
               <ContenuListe
                 key={`${groupId}/${listeSelectionnee.id}`}
                 groupId={groupId}
@@ -213,19 +222,21 @@ export function Listes({ groupId }: { groupId: string }) {
               const { cleType, titrePropre } = extraireTypeListe(l);
               const pct = l.articles_total === 0 ? 0 : Math.round((l.articles_faits / l.articles_total) * 100);
               return (
-                <a className="carte carte-lien-module" href={lienListe(groupId, l.id)}>
-                  <div className="carte-module-haut">
+                <a className="m-carte m-carte-tap" style={{ textDecoration: 'none' }} href={lienListe(groupId, l.id)}>
+                  <div className="m-row-between">
                     <span className="kpi-icone-badge module-icone-badge kpi-badge-emeraude">
                       <IconeListe className="icone" />
                     </span>
-                    <span className="pilule">{cleType}</span>
+                    <span className="m-badge">{cleType}</span>
                   </div>
-                  <strong className="carte-module-titre">{titrePropre}</strong>
-                  <div className="carte-module-progression">
-                    <div className="barre-progression" aria-hidden="true">
-                      <div className="barre-progression-remplie" style={{ width: `${pct}%` }} />
+                  <strong className="fw-700" style={{ fontSize: 'var(--taille-base)', color: 'var(--texte)' }}>
+                    {titrePropre}
+                  </strong>
+                  <div className="m-stack-sm" style={{ gap: '0.35rem' }}>
+                    <div className="m-progress-track" aria-hidden="true">
+                      <div className="m-progress-fill" style={{ width: `${pct}%` }} />
                     </div>
-                    <span className="discret ligne-meta">
+                    <span className="text-xs m-muted">
                       {t('liste.progression', { faits: String(l.articles_faits), total: String(l.articles_total) })}
                     </span>
                   </div>
