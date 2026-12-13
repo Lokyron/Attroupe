@@ -3,6 +3,12 @@
 > Un bloc par jalon. Le plus récent en haut. On y note ce qui est **fait et vérifié**,
 > pas ce qui est prévu (le prévu vit dans le dossier de conception).
 
+## 2026-12-13 — Point de restauration `main` avant refonte UI
+
+- **Commit `main` figé avant merge de `beta`** : `f4f7159` (*Afficher le fil dans l'événement et le prénom dans les notifs RSVP*).
+- **Tag Git local** : `sauvegarde-main-avant-refonte-2026-12-13` → `f4f7159`.
+- **Aucune migration de base de données** entre `f4f7159` et la refonte UI sur `beta` (`55379cb`) : pour revenir exactement à cet état après merge sur `main`, faire `git revert --no-commit f4f7159..HEAD` puis commiter et pousser sur `main` (ou redéployer l'image `sha-f4f7159`).
+
 ## 2026-12-01 — La production tourne sur le 112, la bêta remise à jour
 
 **Les deux canaux de l'ADR-0005 sont en service.** Rien n'a changé dans le code : cette entrée ne
