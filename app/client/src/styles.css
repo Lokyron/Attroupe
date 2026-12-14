@@ -4596,7 +4596,7 @@ dialog.visionneuse::backdrop {
 .gp-mosaic {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 2px;
 }
 
 .gp-mosaic::after {
@@ -4606,10 +4606,11 @@ dialog.visionneuse::backdrop {
 
 .gp-tile {
   position: relative;
-  height: 185px;
+  margin: 0;
+  height: 160px;
   flex-grow: 1;
   overflow: hidden;
-  border-radius: 4px;
+  border-radius: 2px;
   background: var(--surface-douce);
   user-select: none;
   -webkit-user-select: none;
@@ -4621,11 +4622,11 @@ dialog.visionneuse::backdrop {
   .gp-mosaic {
     display: flex;
     flex-wrap: wrap;
-    gap: 3px;
+    gap: 2px;
   }
 
   .gp-tile {
-    height: 125px;
+    height: 110px;
   }
 }
 
@@ -4729,7 +4730,10 @@ dialog.visionneuse::backdrop {
 }
 
 .gp-tile .vignette-photo-bouton {
+  display: block;
+  width: 100%;
   height: 100%;
+  aspect-ratio: auto;
   border-radius: 0;
 }
 
