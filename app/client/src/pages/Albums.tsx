@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { libelleJour } from '../agenda/format';
 import {
   creerAlbum,
@@ -6,6 +6,7 @@ import {
   listerPhotosAlbum,
   retirerPhotoAlbum,
   supprimerAlbum,
+  telechargerArchiveSelection,
   televerserPhotosAlbum,
   urlArchiveAlbum,
   type Album,
@@ -24,6 +25,129 @@ import { useSoumission } from '../hooks/useSoumission';
 import { t } from '../i18n';
 import { lienAlbum, lienAlbums } from '../lib/liens';
 import { cleAccord } from '../lib/pluriel';
+
+function declencherTelechargementUrl(url: string, nomFichier?: string): void {
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nomFichier ?? '';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+interface RepertoirePoignee {
+  getFileHandle(
+    nom: string,
+    options?: { create?: boolean },
+  ): Promise<{
+    createWritable(): Promise<{
+      write(data: Blob): Promise<void>;
+      close(): Promise<void>;
+    }>;
+  }>;
+}
+
+type SelecteurDossier = (options?: { mode?: 'read' | 'readwrite' }) => Promise<RepertoirePoignee>;
+
+function extraireNomFichier(reponse: Response, index: number, kind: PhotoAlbum['kind']): string {
+  const cd = reponse.headers.get('content-disposition');
+  if (cd !== null) {
+    const matchUtf8 = cd.match(/filename\*=UTF-8''([^;]+)/i);
+    if (matchUtf8?.[1] !== undefined) {
+      try {
+        return decodeURIComponent(matchUtf8[1].trim());
+      } catch {
+        // Ignoré, on retombe sur `filename=`.
+      }
+    }
+    const match = cd.match(/filename="?([^";]+)"?/i);
+    if (match?.[1] !== undefined && match[1].trim() !== '') {
+      return match[1].trim();
+    }
+  }
+  const ct = reponse.headers.get('content-type') ?? '';
+  let ext = kind === 'video' ? 'mp4' : 'jpg';
+  if (ct.includes('png')) ext = 'png';
+  else if (ct.includes('webp')) ext = 'webp';
+  else if (ct.includes('heic')) ext = 'heic';
+  else if (ct.includes('quicktime')) ext = 'mov';
+  return `media-${String(index + 1).padStart(3, '0')}.${ext}`;
+}
+
+function DialogueChoixTelechargement({
+  ouvert,
+  enCours,
+  onChoisirZip,
+  onChoisirDossier,
+  onFermer,
+}: {
+  ouvert: boolean;
+  enCours: boolean;
+  onChoisirZip: () => void;
+  onChoisirDossier: () => void;
+  onFermer: () => void;
+}) {
+  const dialogue = useRef<HTMLDialogElement>(null);
+  const boutonAnnuler = useRef<HTMLButtonElement>(null);
+  const ouvrant = useRef<Element | null>(null);
+  const idTitre = useId();
+  const idDesc = useId();
+
+  useEffect(() => {
+    const el = dialogue.current;
+    if (el === null) return;
+    if (ouvert && !el.open) {
+      ouvrant.current = document.activeElement;
+      el.showModal();
+      boutonAnnuler.current?.focus();
+    } else if (!ouvert && el.open) {
+      el.close();
+      if (ouvrant.current instanceof HTMLElement) ouvrant.current.focus();
+      ouvrant.current = null;
+    }
+  }, [ouvert]);
+
+  useEffect(() => {
+    const el = dialogue.current;
+    return () => {
+      if (el?.open === true) el.close();
+    };
+  }, []);
+
+  return (
+    <dialog
+      ref={dialogue}
+      className="dialogue-confirmation"
+      aria-labelledby={idTitre}
+      aria-describedby={idDesc}
+      onCancel={(e) => {
+        e.preventDefault();
+        onFermer();
+      }}
+      onClose={() => {
+        if (ouvert) onFermer();
+      }}
+    >
+      <h2 id={idTitre}>{t('photos.telecharger_choix_titre')}</h2>
+      <p id={idDesc}>{t('photos.telecharger_choix_desc')}</p>
+      <div className="gp-modal-choix">
+        <button type="button" className="gp-choix-option" disabled={enCours} onClick={onChoisirZip}>
+          <strong>{t('photos.telecharger_choix_zip')}</strong>
+          <span>{t('photos.telecharger_choix_zip_desc')}</span>
+        </button>
+        <button type="button" className="gp-choix-option" disabled={enCours} onClick={onChoisirDossier}>
+          <strong>{t('photos.telecharger_choix_dossier')}</strong>
+          <span>{t('photos.telecharger_choix_dossier_desc')}</span>
+        </button>
+      </div>
+      <div className="dialogue-actions">
+        <button type="button" ref={boutonAnnuler} onClick={onFermer}>
+          {t('commun.annuler')}
+        </button>
+      </div>
+    </dialog>
+  );
+}
 
 /**
  * Visionneuse plein écran bâtie sur `<dialog>` + `showModal()` : focus déplacé à l'ouverture et piégé, fermeture par Échap,
@@ -337,7 +461,18 @@ export function Albums({ groupId, albumId }: { groupId: string; albumId?: string
   const [nouveauTitre, setNouveauTitre] = useState('');
   const [filtreMedia, setFiltreMedia] = useState<'all' | 'image' | 'video'>('all');
   const [selectionIds, setSelectionIds] = useState<string[]>([]);
+  const [ratiosMesures, setRatiosMesures] = useState<Record<string, number>>({});
+  const [confirmerRetraitLot, setConfirmerRetraitLot] = useState(false);
+  const [choixTelechargementOuvert, setChoixTelechargementOuvert] = useState(false);
+  const [telechargementDossier, setTelechargementDossier] = useState<{ courant: number; total: number } | null>(null);
+  const [telechargementDossierTermine, setTelechargementDossierTermine] = useState(false);
   const [menuAlbumOuvert, setMenuAlbumOuvert] = useState(false);
+  const appuiLongRef = useRef<{
+    timer: ReturnType<typeof setTimeout> | null;
+    x: number;
+    y: number;
+    declenche: boolean;
+  }>({ timer: null, x: 0, y: 0, declenche: false });
   // Envoi fichier par fichier : `fait` compte les fichiers terminés (réussis ou non), `total` ceux de la sélection.
   const [envoi, setEnvoi] = useState<{ fait: number; total: number } | null>(null);
   const annulationEnvoi = useRef<AbortController | null>(null);
@@ -352,6 +487,7 @@ export function Albums({ groupId, albumId }: { groupId: string; albumId?: string
   const creation = useSoumission();
   const synchro = useSoumission();
   const retrait = useSoumission();
+  const telechargementSelection = useSoumission();
 
   const relire = (): void => {
     setAlbumsLocaux(null);
@@ -386,9 +522,19 @@ export function Albums({ groupId, albumId }: { groupId: string; albumId?: string
   // et sa progression s'afficherait sur l'album suivant.
   useEffect(() => {
     albumCourant.current = albumId;
+    setSelectionIds([]);
+    setRatiosMesures({});
+    setConfirmerRetraitLot(false);
+    setChoixTelechargementOuvert(false);
+    setTelechargementDossier(null);
+    setTelechargementDossierTermine(false);
     return () => {
       albumCourant.current = undefined;
       annulationEnvoi.current?.abort();
+      if (appuiLongRef.current.timer !== null) {
+        clearTimeout(appuiLongRef.current.timer);
+        appuiLongRef.current.timer = null;
+      }
     };
   }, [groupId, albumId]);
 
@@ -524,6 +670,85 @@ export function Albums({ groupId, albumId }: { groupId: string; albumId?: string
     }
   };
 
+  const telechargerSelection = async (): Promise<void> => {
+    if (albumActif === null || selectionIds.length === 0) return;
+    setErreur(null);
+    try {
+      await telechargementSelection.lancer(async () => {
+        const blob = await telechargerArchiveSelection(groupId, albumActif.id, selectionIds);
+        const url = URL.createObjectURL(blob);
+        declencherTelechargementUrl(url, `${albumActif.title}.zip`);
+        URL.revokeObjectURL(url);
+      });
+    } catch (err: unknown) {
+      setErreur(messageDe(err));
+    }
+  };
+
+  const telechargerAlbumEnDossier = async (): Promise<void> => {
+    if (albumActif === null || photos.length === 0) return;
+    const idAlbum = albumActif.id;
+    const listePhotos = [...photos];
+    setErreur(null);
+    setTelechargementDossierTermine(false);
+
+    const fenetre: Window & { showDirectoryPicker?: SelecteurDossier } = window;
+    if ('showDirectoryPicker' in fenetre && typeof fenetre.showDirectoryPicker === 'function') {
+      let poigneeDossier: RepertoirePoignee;
+      try {
+        poigneeDossier = await fenetre.showDirectoryPicker({ mode: 'readwrite' });
+      } catch (err: unknown) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        setErreur(messageDe(err));
+        return;
+      }
+      setTelechargementDossier({ courant: 0, total: listePhotos.length });
+      try {
+        for (let i = 0; i < listePhotos.length; i += 1) {
+          if (albumCourant.current !== idAlbum) return;
+          const p = listePhotos[i];
+          if (p === undefined) continue;
+          setTelechargementDossier({ courant: i + 1, total: listePhotos.length });
+          const reponse = await fetch(p.original_url, { credentials: 'same-origin' });
+          if (!reponse.ok) throw new Error('erreur.interne');
+          const blob = await reponse.blob();
+          const nomFichier = extraireNomFichier(reponse, i, p.kind);
+          const poigneeFichier = await poigneeDossier.getFileHandle(nomFichier, { create: true });
+          const flux = await poigneeFichier.createWritable();
+          await flux.write(blob);
+          await flux.close();
+        }
+        if (albumCourant.current === idAlbum) {
+          setTelechargementDossierTermine(true);
+        }
+      } catch (err: unknown) {
+        if (albumCourant.current === idAlbum) setErreur(messageDe(err));
+      } finally {
+        if (albumCourant.current === idAlbum) setTelechargementDossier(null);
+      }
+      return;
+    }
+
+    setTelechargementDossier({ courant: 0, total: listePhotos.length });
+    try {
+      for (let i = 0; i < listePhotos.length; i += 1) {
+        if (albumCourant.current !== idAlbum) return;
+        const p = listePhotos[i];
+        if (p === undefined) continue;
+        setTelechargementDossier({ courant: i + 1, total: listePhotos.length });
+        declencherTelechargementUrl(p.original_url);
+        if (i < listePhotos.length - 1) {
+          await new Promise((resolve) => setTimeout(resolve, 350));
+        }
+      }
+      if (albumCourant.current === idAlbum) {
+        setTelechargementDossierTermine(true);
+      }
+    } finally {
+      if (albumCourant.current === idAlbum) setTelechargementDossier(null);
+    }
+  };
+
   return (
     <section
       className={albumActif !== null ? `gp-page-dediee${survolDepot ? ' gp-survol-depot' : ''}` : 'page-groupe-pile'}
@@ -608,14 +833,16 @@ export function Albums({ groupId, albumId }: { groupId: string; albumId?: string
               {menuAlbumOuvert && (
                 <div className="gp-menu" role="menu">
                   {photos.length > 0 && (
-                    <a
-                      href={urlArchiveAlbum(groupId, albumActif.id)}
-                      download
+                    <button
+                      type="button"
                       role="menuitem"
-                      onClick={() => setMenuAlbumOuvert(false)}
+                      onClick={() => {
+                        setMenuAlbumOuvert(false);
+                        setChoixTelechargementOuvert(true);
+                      }}
                     >
-                      {t('photos.telecharger_album')}
-                    </a>
+                      {t('photos.telecharger_choix_titre')}
+                    </button>
                   )}
                   <button
                     type="button"
@@ -708,6 +935,36 @@ export function Albums({ groupId, albumId }: { groupId: string; albumId?: string
           </>
         ) : (
           <>
+            {telechargementDossier !== null && (
+              <div className="carte carte-module-progression">
+                <p role="status" className="discret ligne-meta">
+                  {t('photos.telecharger_dossier_progression', {
+                    courant: String(telechargementDossier.courant),
+                    total: String(telechargementDossier.total),
+                  })}
+                </p>
+                <div
+                  className="barre-progression"
+                  role="progressbar"
+                  aria-label={t('photos.telecharger_choix_dossier')}
+                  aria-valuemin={0}
+                  aria-valuemax={telechargementDossier.total}
+                  aria-valuenow={telechargementDossier.courant}
+                >
+                  <div
+                    className="barre-progression-remplie"
+                    style={{ width: `${(telechargementDossier.courant / telechargementDossier.total) * 100}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {telechargementDossierTermine && (
+              <p role="status" className="message-succes" style={{ margin: 0 }}>
+                {t('photos.telecharger_dossier_termine')}
+              </p>
+            )}
+
             {envoi !== null && (
               <div className="carte carte-module-progression">
                 <p role="status" className="discret ligne-meta">
@@ -776,11 +1033,26 @@ export function Albums({ groupId, albumId }: { groupId: string; albumId?: string
                           {t(cleAccord('photos.selection', selectionIds.length), { n: String(selectionIds.length) })}
                         </strong>
                       </div>
-                      {toutesSupprimables && (
-                        <button type="button" className="bouton-compact" onClick={() => void retirerSelection()}>
-                          {t('photos.selection_retirer')}
+                      <div className="barre-compacte">
+                        <button
+                          type="button"
+                          className="bouton-compact bouton-primaire"
+                          disabled={telechargementSelection.enCours}
+                          onClick={() => void telechargerSelection()}
+                        >
+                          {telechargementSelection.enCours ? t('commun.chargement') : t('photos.telecharger_selection')}
                         </button>
-                      )}
+                        {toutesSupprimables && (
+                          <button
+                            type="button"
+                            className="bouton-compact"
+                            disabled={retrait.enCours}
+                            onClick={() => setConfirmerRetraitLot(true)}
+                          >
+                            {t('photos.selection_retirer')}
+                          </button>
+                        )}
+                      </div>
                     </div>
                   )}
 
@@ -812,16 +1084,60 @@ export function Albums({ groupId, albumId }: { groupId: string; albumId?: string
                               {(parJour.get(jour) ?? []).map((p) => {
                                 const estSelectionnee = selectionSet.has(p.immich_asset_id);
                                 const ratio =
-                                  p.width !== null && p.height !== null && p.height > 0 ? p.width / p.height : 4 / 3;
-                                const largeurBase = Math.round(ratio * 185);
-                                const peutRetirer =
-                                  groupe !== null &&
-                                  (groupe.mon_role === 'admin' || p.uploaded_by_membership_id === groupe.mon_appartenance_id);
+                                  p.width !== null && p.height !== null && p.height > 0
+                                    ? p.width / p.height
+                                    : (ratiosMesures[p.immich_asset_id] ?? 4 / 3);
+                                const largeurBase = Math.round(ratio * 150);
                                 return (
                                   <figure
                                     key={p.immich_asset_id}
                                     className={`gp-tile${estSelectionnee ? ' is-selected' : ''}`}
                                     style={{ width: `${largeurBase}px`, flexGrow: Math.round(ratio * 100) }}
+                                    onTouchStart={(e) => {
+                                      if (appuiLongRef.current.timer !== null) {
+                                        clearTimeout(appuiLongRef.current.timer);
+                                        appuiLongRef.current.timer = null;
+                                      }
+                                      appuiLongRef.current.declenche = false;
+                                      const toucher = e.touches[0];
+                                      if (e.touches.length !== 1 || toucher === undefined) return;
+                                      appuiLongRef.current.x = toucher.clientX;
+                                      appuiLongRef.current.y = toucher.clientY;
+                                      appuiLongRef.current.timer = setTimeout(() => {
+                                        appuiLongRef.current.declenche = true;
+                                        appuiLongRef.current.timer = null;
+                                        setSelectionIds((courante) =>
+                                          courante.includes(p.immich_asset_id) ? courante : [...courante, p.immich_asset_id],
+                                        );
+                                      }, 450);
+                                    }}
+                                    onTouchMove={(e) => {
+                                      if (appuiLongRef.current.timer === null) return;
+                                      const toucher = e.touches[0];
+                                      if (
+                                        toucher === undefined ||
+                                        Math.hypot(
+                                          toucher.clientX - appuiLongRef.current.x,
+                                          toucher.clientY - appuiLongRef.current.y,
+                                        ) > 10
+                                      ) {
+                                        clearTimeout(appuiLongRef.current.timer);
+                                        appuiLongRef.current.timer = null;
+                                      }
+                                    }}
+                                    onTouchEnd={() => {
+                                      if (appuiLongRef.current.timer !== null) {
+                                        clearTimeout(appuiLongRef.current.timer);
+                                        appuiLongRef.current.timer = null;
+                                      }
+                                    }}
+                                    onTouchCancel={() => {
+                                      if (appuiLongRef.current.timer !== null) {
+                                        clearTimeout(appuiLongRef.current.timer);
+                                        appuiLongRef.current.timer = null;
+                                      }
+                                      appuiLongRef.current.declenche = false;
+                                    }}
                                   >
                                     <button
                                       type="button"
@@ -839,23 +1155,30 @@ export function Albums({ groupId, albumId }: { groupId: string; albumId?: string
                                       type="button"
                                       className="vignette-photo-bento vignette-photo-bouton"
                                       onClick={() => {
+                                        if (appuiLongRef.current.declenche) {
+                                          appuiLongRef.current.declenche = false;
+                                          return;
+                                        }
                                         if (selectionIds.length > 0) basculerSelection(p.immich_asset_id);
                                         else setPhotoSelectionnee(p);
                                       }}
                                     >
-                                      <img src={p.thumbnail_url} alt={t('photos.vignette_alt')} loading="lazy" decoding="async" />
+                                      <img
+                                        src={p.thumbnail_url}
+                                        alt={t('photos.vignette_alt')}
+                                        loading="lazy"
+                                        decoding="async"
+                                        onLoad={(e) => {
+                                          if ((p.width === null || p.height === null) && e.currentTarget.naturalHeight > 0) {
+                                            const r = e.currentTarget.naturalWidth / e.currentTarget.naturalHeight;
+                                            setRatiosMesures((prec) =>
+                                              prec[p.immich_asset_id] === r ? prec : { ...prec, [p.immich_asset_id]: r },
+                                            );
+                                          }
+                                        }}
+                                      />
                                       {p.kind === 'video' && <span className="vignette-badge-video">{t('photos.badge_video')}</span>}
                                     </button>
-                                    {peutRetirer && selectionIds.length === 0 && (
-                                      <button
-                                        type="button"
-                                        className="bouton-retirer-photo"
-                                        aria-label={t('photos.retirer')}
-                                        onClick={() => setPhotoARetirer(p)}
-                                      >
-                                        <IconePoubelle className="icone-mini" />
-                                      </button>
-                                    )}
                                   </figure>
                                 );
                               })}
@@ -866,6 +1189,19 @@ export function Albums({ groupId, albumId }: { groupId: string; albumId?: string
                     )}
                   </div>
 
+                    <DialogueConfirmation
+                      ouvert={confirmerRetraitLot}
+                      titre={t('confirm.photos.retirer_lot.titre', { n: String(selectionIds.length) })}
+                      consequence={t('confirm.photos.retirer_lot.consequence')}
+                      reversible={true}
+                      libelleConfirmer={t('confirm.photos.retirer_lot.action')}
+                      danger={false}
+                      onConfirmer={() => {
+                        setConfirmerRetraitLot(false);
+                        void retirerSelection();
+                      }}
+                      onAnnuler={() => setConfirmerRetraitLot(false)}
+                    />
                   {photoSelectionnee !== null && (() => {
                     const index = photosFiltrees.findIndex((p) => p.immich_asset_id === photoSelectionnee.immich_asset_id);
                     const prec = index > 0 ? () => setPhotoSelectionnee(photosFiltrees[index - 1] ?? null) : null;
@@ -898,6 +1234,21 @@ export function Albums({ groupId, albumId }: { groupId: string; albumId?: string
         )}
       </ChargementPage>
 
+      <DialogueChoixTelechargement
+        ouvert={choixTelechargementOuvert && albumActif !== null}
+        enCours={telechargementDossier !== null}
+        onChoisirZip={() => {
+          setChoixTelechargementOuvert(false);
+          if (albumActif !== null) {
+            declencherTelechargementUrl(urlArchiveAlbum(groupId, albumActif.id));
+          }
+        }}
+        onChoisirDossier={() => {
+          setChoixTelechargementOuvert(false);
+          void telechargerAlbumEnDossier();
+        }}
+        onFermer={() => setChoixTelechargementOuvert(false)}
+      />
       <DialogueConfirmation
         ouvert={photoARetirer !== null}
         titre={t('confirm.photos.retirer.titre')}

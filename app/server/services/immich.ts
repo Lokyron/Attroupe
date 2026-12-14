@@ -531,22 +531,30 @@ export async function telechargerArchiveAlbum(
   contexte: Contexte,
   scope: GroupScope,
   albumId: string,
+  assetIds?: readonly string[],
 ): Promise<{ readonly nomFichier: string; readonly media: MediaImmich }> {
   const config = exigerConfigImmich(scope);
   const album = lireAlbum(scope, albumId);
   if (album === undefined) throw new ErreurHttp(404, 'album.introuvable');
   const assets = listerAssetsAlbum(scope, albumId);
-  if (assets.length === 0) throw new ErreurHttp(409, 'album.vide');
+
+  let idsATelecharger: readonly string[];
+  if (assetIds !== undefined) {
+    // Vérification stricte d'appartenance à l'album du groupe : tout identifiant étranger est ignoré.
+    const selection = new Set(assetIds);
+    const filtres = assets.filter((a) => selection.has(a.immich_asset_id));
+    if (filtres.length === 0) throw new ErreurHttp(404, 'photo.introuvable');
+    idsATelecharger = filtres.map((a) => a.immich_asset_id);
+  } else {
+    if (assets.length === 0) throw new ErreurHttp(409, 'album.vide');
+    idsATelecharger = assets.map((a) => a.immich_asset_id);
+  }
 
   const apiKey = dechiffrerCle(contexte, config);
   const client = clientImmichDe(contexte);
   let media: MediaImmich;
   try {
-    media = await client.telechargerArchiveImmich(
-      config.base_url,
-      apiKey,
-      assets.map((a) => a.immich_asset_id),
-    );
+    media = await client.telechargerArchiveImmich(config.base_url, apiKey, idsATelecharger);
   } catch (erreur) {
     if (erreur instanceof ErreurClientImmich && erreur.code === 'non_autorise') {
       throw new ErreurHttp(502, 'immich.non_autorise');

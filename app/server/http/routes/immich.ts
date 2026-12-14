@@ -1,7 +1,8 @@
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as WebReadableStream } from 'node:stream/web';
-import express, { Router, type Request } from 'express';
+import express, { Router, type Request, type Response } from 'express';
+import type { MediaImmich } from '../../services/immich-client.js';
 import {
   configurerImmich,
   creerAlbumGroupe,
@@ -23,6 +24,7 @@ import { ErreurHttp } from '../erreurs.js';
 import { exigerAdminGroupe, scopeDe } from '../middleware/appartenance.js';
 import { parametre } from '../parametres.js';
 import {
+  schemaArchiveSelection,
   schemaConfigImmich,
   schemaCreationAlbum,
   schemaModificationAlbum,
@@ -101,6 +103,26 @@ export function routesImmich(contexte: Contexte): Router {
   return routeur;
 }
 
+async function envoyerFluxArchive(res: Response, nomFichier: string, media: MediaImmich): Promise<void> {
+  res.status(media.status);
+  res.setHeader('Content-Type', media.contentType ?? 'application/zip');
+  res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(nomFichier)}`);
+  if (media.body === null) {
+    res.end();
+    return;
+  }
+  if (media.body instanceof ArrayBuffer) {
+    res.send(Buffer.from(media.body));
+    return;
+  }
+  try {
+    await pipeline(Readable.fromWeb(media.body as WebReadableStream<Uint8Array>), res);
+  } catch {
+    if (!res.headersSent) res.status(502);
+    if (!res.writableEnded) res.end();
+  }
+}
+
 export function routesAlbums(contexte: Contexte): Router {
   const routeur = Router({ mergeParams: true });
   const parseurMultipart = express.raw({ type: 'multipart/form-data', limit: '50mb' });
@@ -145,23 +167,18 @@ export function routesAlbums(contexte: Contexte): Router {
 
   routeur.get('/:albumId/archive', async (req, res) => {
     const { nomFichier, media } = await telechargerArchiveAlbum(contexte, scopeDe(req), parametre(req, 'albumId'));
-    res.status(media.status);
-    res.setHeader('Content-Type', media.contentType ?? 'application/zip');
-    res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(nomFichier)}`);
-    if (media.body === null) {
-      res.end();
-      return;
-    }
-    if (media.body instanceof ArrayBuffer) {
-      res.send(Buffer.from(media.body));
-      return;
-    }
-    try {
-      await pipeline(Readable.fromWeb(media.body as WebReadableStream<Uint8Array>), res);
-    } catch {
-      if (!res.headersSent) res.status(502);
-      if (!res.writableEnded) res.end();
-    }
+    await envoyerFluxArchive(res, nomFichier, media);
+  });
+
+  routeur.post('/:albumId/archive', async (req, res) => {
+    const { asset_ids } = analyser(schemaArchiveSelection, req.body);
+    const { nomFichier, media } = await telechargerArchiveAlbum(
+      contexte,
+      scopeDe(req),
+      parametre(req, 'albumId'),
+      asset_ids,
+    );
+    await envoyerFluxArchive(res, nomFichier, media);
   });
 
   return routeur;

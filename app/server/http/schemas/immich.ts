@@ -45,3 +45,7 @@ export const schemaRequeteMedia = z.strictObject({
   exp: z.string().regex(/^\d+$/),
   sig: z.string().regex(/^[0-9a-fA-F]{64}$/),
 });
+
+export const schemaArchiveSelection = z.strictObject({
+  asset_ids: z.array(z.string().trim().min(1)).min(1).max(500),
+});

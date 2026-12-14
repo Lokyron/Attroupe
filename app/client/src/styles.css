@@ -4611,25 +4611,21 @@ dialog.visionneuse::backdrop {
   overflow: hidden;
   border-radius: 4px;
   background: var(--surface-douce);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   transition: border-radius 0.16s ease;
 }
 
 @media (max-width: 640px) {
   .gp-mosaic {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 2px;
-  }
-
-  .gp-mosaic::after {
-    display: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
   }
 
   .gp-tile {
-    height: auto;
-    width: auto !important;
-    aspect-ratio: 1 / 1;
-    border-radius: 0;
+    height: 125px;
   }
 }
 
@@ -4789,6 +4785,46 @@ dialog.visionneuse::backdrop {
 .gp-tile.is-selected .gp-check {
   background: var(--primaire);
   border-color: var(--primaire);
+}
+
+.gp-modal-choix {
+  display: grid;
+  gap: var(--espace-2);
+  margin-bottom: var(--espace-4);
+}
+
+.gp-choix-option {
+  display: grid;
+  gap: 0.2rem;
+  width: 100%;
+  text-align: left;
+  padding: var(--espace-3) var(--espace-4);
+  border-radius: var(--rayon-m);
+  border: 1px solid var(--bordure);
+  background: var(--surface-carte);
+  color: var(--texte);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.gp-choix-option:hover:not(:disabled) {
+  border-color: var(--primaire-trait);
+  background: var(--surface-douce);
+}
+
+.gp-choix-option:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.gp-choix-option strong {
+  font-size: var(--taille-m);
+  font-weight: 600;
+}
+
+.gp-choix-option span {
+  font-size: var(--taille-s);
+  color: var(--texte-doux);
 }
 
 /* Photo de profil et notifications push */

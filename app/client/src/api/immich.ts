@@ -1,4 +1,4 @@
-import { appeler, booleen, champ, ErreurApi, liste, nombre, nombreOuNul, texte, texteOuNul } from './client';
+import { appeler, booleen, champ, ErreurApi, liste, nombre, nombreOuNul, SESSION_EXPIREE, texte, texteOuNul } from './client';
 
 export type StatutImmich = 'ok' | 'unreachable' | 'unauthorized' | 'untested';
 
@@ -176,6 +176,32 @@ export async function retirerPhotoAlbum(groupId: string, albumId: string, assetI
 
 export function urlArchiveAlbum(groupId: string, albumId: string): string {
   return `/api/groupes/${encodeURIComponent(groupId)}/albums/${encodeURIComponent(albumId)}/archive`;
+}
+
+export async function telechargerArchiveSelection(
+  groupId: string,
+  albumId: string,
+  assetIds: readonly string[],
+): Promise<Blob> {
+  const reponse = await fetch(
+    `/api/groupes/${encodeURIComponent(groupId)}/albums/${encodeURIComponent(albumId)}/archive`,
+    {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ asset_ids: assetIds }),
+    },
+  );
+  if (!reponse.ok) {
+    if (reponse.status === 401) window.dispatchEvent(new Event(SESSION_EXPIREE));
+    const json: unknown = await reponse.json().catch(() => null);
+    const cle =
+      typeof json === 'object' && json !== null && 'error' in json && typeof json.error === 'string'
+        ? json.error
+        : 'erreur.interne';
+    throw new ErreurApi(reponse.status, cle, json);
+  }
+  return reponse.blob();
 }
 
 export async function listerTousMesAlbums(): Promise<AlbumGlobal[]> {

@@ -375,6 +375,14 @@ export const REGISTRE: readonly EntreeRoute[] = [
   },
   { methode: 'DELETE', chemin: '/api/groupes/:groupId/albums/:albumId/photos/:assetId', exige: 'appartenance', ressources: { albumId: 'album', assetId: 'photo' } },
   { methode: 'GET', chemin: '/api/groupes/:groupId/albums/:albumId/archive', exige: 'appartenance', ressources: { albumId: 'album' } },
+  {
+    methode: 'POST',
+    chemin: '/api/groupes/:groupId/albums/:albumId/archive',
+    exige: 'appartenance',
+    ressources: { albumId: 'album' },
+    corps: { asset_ids: ['a-remplacer'] },
+    ressourcesCorps: { 'asset_ids.0': 'photo' },
+  },
 
   // --- Corbeille et journal d'activité du groupe ----------------------------------------------------------
   { methode: 'GET', chemin: '/api/groupes/:groupId/corbeille', exige: 'appartenance' },

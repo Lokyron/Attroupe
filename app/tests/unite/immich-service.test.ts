@@ -588,13 +588,37 @@ describe('service Immich & Photos (unité)', () => {
       cle: 'album.vide',
     });
 
-    await televerserPhotosAlbum(contexte, d.scopeA, album.id, [
+    const { photos } = await televerserPhotosAlbum(contexte, d.scopeA, album.id, [
       { filename: 'plage.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([1, 2, 3]) },
+      { filename: 'montagne.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([4, 5, 6]) },
     ]);
+    const premierePhoto = photos[0];
+    if (premierePhoto === undefined) throw new Error('Photo manquante.');
 
     const { nomFichier, media } = await telechargerArchiveAlbum(contexte, d.scopeA, album.id);
     expect(nomFichier).toBe('Été 2027.zip');
     expect(media.status).toBe(200);
     expect(media.contentType).toBe('application/zip');
+
+    // Téléchargement sélectif : seul l'identifiant appartenant à l'album est transmis à Immich.
+    const selection = await telechargerArchiveAlbum(contexte, d.scopeA, album.id, [
+      premierePhoto.immich_asset_id,
+      'asset-etranger-autre-groupe',
+    ]);
+    expect(selection.nomFichier).toBe('Été 2027.zip');
+    expect(selection.media.status).toBe(200);
+    const appelsArchive = double.appels.filter((a) => a.methode === 'POST' && new URL(a.url).pathname === '/api/download/archive');
+    expect(appelsArchive).toHaveLength(2);
+    expect(JSON.parse(appelsArchive[1]?.bodyTexte ?? '{}')).toEqual({
+      assetIds: [premierePhoto.immich_asset_id],
+    });
+
+    // Refus 404 photo.introuvable si aucun identifiant fourni n'appartient à l'album.
+    await expect(
+      telechargerArchiveAlbum(contexte, d.scopeA, album.id, ['asset-etranger-autre-groupe']),
+    ).rejects.toMatchObject({
+      statut: 404,
+      cle: 'photo.introuvable',
+    });
   });
 });
