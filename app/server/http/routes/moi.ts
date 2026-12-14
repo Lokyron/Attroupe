@@ -47,6 +47,7 @@ import {
   pastilleNotifications,
 } from '../../services/notifications.js';
 import { envoyerNotificationPush, obtenirClePubliqueVapid } from '../../services/push.js';
+import { listerTousMesAlbums } from '../../services/immich.js';
 import type { Contexte } from '../contexte.js';
 import { ErreurHttp } from '../erreurs.js';
 import { cadence } from '../middleware/cadence.js';
@@ -496,6 +497,11 @@ export function routesMoi(contexte: Contexte): Router {
       contexte.journal.error('push.envoi_impossible', { erreur: erreur instanceof Error ? erreur.message : String(erreur) });
     });
     res.status(202).json({ ok: true, appareils });
+  });
+
+  routeur.get('/albums', (req, res) => {
+    const { portee } = exigerSession(req);
+    res.json({ albums: listerTousMesAlbums(contexte, portee) });
   });
 
   return routeur;

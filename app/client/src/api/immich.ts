@@ -26,6 +26,11 @@ export interface Album {
   readonly created_at: string;
 }
 
+export interface AlbumGlobal extends Album {
+  readonly group_id: string;
+  readonly group_name: string;
+}
+
 export interface PhotoAlbum {
   readonly album_id: string;
   readonly immich_asset_id: string;
@@ -171,4 +176,13 @@ export async function retirerPhotoAlbum(groupId: string, albumId: string, assetI
 
 export function urlArchiveAlbum(groupId: string, albumId: string): string {
   return `/api/groupes/${encodeURIComponent(groupId)}/albums/${encodeURIComponent(albumId)}/archive`;
+}
+
+export async function listerTousMesAlbums(): Promise<AlbumGlobal[]> {
+  const res = await appeler('GET', '/api/moi/albums');
+  return liste(champ(res, 'albums')).map((brut) => ({
+    ...parserAlbum(brut),
+    group_id: texte(champ(brut, 'group_id')),
+    group_name: texte(champ(brut, 'group_name')),
+  }));
 }

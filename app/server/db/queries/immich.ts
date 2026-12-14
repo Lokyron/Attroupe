@@ -363,3 +363,30 @@ export function resoudreMediaPourUtilisateur(
   }
   return undefined;
 }
+
+/**
+ * Liste les albums de tous les groupes actifs où l'utilisateur est membre et où Immich est configuré,
+ * en passant par `mesGroupes(portee)` et `creerScope`.
+ */
+export function listerAlbumsPourUtilisateur(
+  base: Base,
+  portee: PorteeUtilisateur,
+): Array<{ album: Album; group_id: string; group_name: string }> {
+  const groupes = mesGroupes(portee);
+  const resultat: Array<{ album: Album; group_id: string; group_name: string }> = [];
+  for (const g of groupes) {
+    let scope: GroupScope;
+    try {
+      scope = creerScope(base, portee.userId, g.group_id);
+    } catch (erreur) {
+      if (erreur instanceof ErreurAppartenance) continue;
+      throw erreur;
+    }
+    if (scope.groupe() === undefined) continue;
+    if (lireConfigImmich(scope) === undefined) continue;
+    for (const album of listerAlbums(scope)) {
+      resultat.push({ album, group_id: g.group_id, group_name: g.name });
+    }
+  }
+  return resultat;
+}

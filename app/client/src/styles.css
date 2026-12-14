@@ -4287,9 +4287,309 @@ dialog.visionneuse::backdrop {
 
 .visionneuse-image {
   max-width: 92vw;
-  max-height: 80vh;
+  max-height: 74vh;
   border-radius: var(--rayon-m);
   object-fit: contain;
+}
+
+.visionneuse-infos {
+  width: min(92vw, 22rem);
+  padding: var(--espace-3) var(--espace-4);
+  border-radius: var(--rayon-m);
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--texte-sur-photo);
+  font-size: var(--taille-s);
+  display: grid;
+  gap: var(--espace-2);
+}
+
+.visionneuse-infos-grille {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-4);
+  margin: 0;
+}
+
+.visionneuse-infos-grille dt {
+  font-size: var(--taille-xs);
+  opacity: 0.65;
+}
+
+.visionneuse-infos-grille dd {
+  margin: 0.15rem 0 0;
+  font-weight: 600;
+}
+
+.gp-filmstrip {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 94vw;
+  overflow-x: auto;
+  padding: var(--espace-1) var(--espace-2);
+}
+
+.gp-filmstrip-item {
+  flex-shrink: 0;
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  min-height: auto;
+  border-radius: var(--rayon-s);
+  overflow: hidden;
+  border: 2px solid transparent;
+  opacity: 0.55;
+  transition: opacity 0.15s ease, transform 0.15s ease, border-color 0.15s ease;
+}
+
+.gp-filmstrip-item:hover {
+  opacity: 0.9;
+}
+
+.gp-filmstrip-item.is-active {
+  opacity: 1;
+  border-color: var(--texte-sur-photo);
+  transform: scale(1.06);
+}
+
+.gp-filmstrip-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Galerie façon Google Photos : grille d'albums à couvertures, mosaïque groupée par jour et sélection */
+.gp-albums-grille {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr));
+  gap: var(--espace-4);
+}
+
+.gp-album-carte {
+  position: relative;
+  border-radius: var(--rayon-l);
+  overflow: hidden;
+  background: var(--surface-carte);
+  border: 1px solid var(--bordure);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.gp-album-carte:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--ombre-m);
+}
+
+.gp-album-couverture {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: var(--surface-douce);
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.gp-album-couverture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.28s ease;
+}
+
+.gp-album-carte:hover .gp-album-couverture img {
+  transform: scale(1.04);
+}
+
+.gp-album-vide {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--texte-discret);
+  background: linear-gradient(135deg, var(--surface-douce), var(--primaire-clair));
+}
+
+.gp-album-voile {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.08) 0%, transparent 45%, rgba(0, 0, 0, 0.72) 100%);
+  pointer-events: none;
+}
+
+.gp-album-badge-groupe {
+  position: absolute;
+  top: var(--espace-2);
+  left: var(--espace-2);
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--rayon-pilule);
+  background: rgba(15, 23, 42, 0.65);
+  color: var(--texte-sur-photo);
+  font-size: var(--taille-xs);
+  font-weight: 600;
+  backdrop-filter: blur(4px);
+}
+
+.gp-album-legende {
+  position: absolute;
+  left: var(--espace-3);
+  right: var(--espace-3);
+  bottom: var(--espace-3);
+  display: grid;
+  gap: 0.15rem;
+  color: var(--texte-sur-photo);
+  pointer-events: none;
+}
+
+.gp-album-titre {
+  font-size: var(--taille-m);
+  line-height: 1.25;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+.gp-album-compteur {
+  font-size: var(--taille-xs);
+  opacity: 0.88;
+}
+
+.gp-album-supprimer {
+  position: absolute;
+  top: var(--espace-2);
+  right: var(--espace-2);
+  z-index: 2;
+  min-width: 38px;
+  min-height: 38px;
+  padding: 0;
+  border-radius: var(--rayon-pilule);
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: var(--texte-sur-photo);
+}
+
+.gp-album-supprimer:hover {
+  background: var(--accent-negatif);
+  border-color: var(--accent-negatif);
+}
+
+.gp-selection-bar {
+  position: sticky;
+  top: var(--espace-2);
+  z-index: 15;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-2);
+  padding: var(--espace-2) var(--espace-4);
+  border-radius: var(--rayon-l);
+  background: var(--surface-carte);
+  border: 1.5px solid var(--primaire-trait);
+  box-shadow: var(--ombre-m);
+}
+
+.gp-galerie-jours {
+  display: grid;
+  gap: var(--espace-5);
+}
+
+.gp-jour-titre {
+  margin: 0 0 var(--espace-2);
+  font-size: var(--taille-s);
+  font-weight: 700;
+  color: var(--texte);
+  text-transform: capitalize;
+}
+
+.gp-mosaic {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.gp-mosaic::after {
+  content: '';
+  flex-grow: 999999;
+}
+
+.gp-tile {
+  position: relative;
+  height: 185px;
+  flex-grow: 1;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--surface-douce);
+  transition: border-radius 0.16s ease;
+}
+
+@media (max-width: 640px) {
+  .gp-tile {
+    height: 125px;
+  }
+}
+
+.gp-tile .vignette-photo-bouton {
+  height: 100%;
+  border-radius: 0;
+}
+
+.gp-tile .vignette-photo-bouton img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.25s ease;
+}
+
+.gp-tile:hover .vignette-photo-bouton img {
+  transform: scale(1.03);
+}
+
+.gp-tile.is-selected {
+  outline: 3px solid var(--primaire-trait);
+  outline-offset: -3px;
+  border-radius: var(--rayon-m);
+}
+
+.gp-tile.is-selected .vignette-photo-bouton img {
+  transform: scale(0.92);
+  border-radius: var(--rayon-s);
+}
+
+.gp-check {
+  position: absolute;
+  top: 0.45rem;
+  left: 0.45rem;
+  z-index: 2;
+  min-width: 28px;
+  min-height: 28px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: var(--rayon-pilule);
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  background: rgba(15, 23, 42, 0.45);
+  color: var(--texte-sur-photo);
+  font-size: var(--taille-xs);
+  font-weight: 700;
+  opacity: 0;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
+}
+
+.gp-tile:hover .gp-check,
+.gp-tile.is-selected .gp-check,
+.gp-selecting .gp-check {
+  opacity: 1;
+}
+
+.gp-tile.is-selected .gp-check {
+  background: var(--primaire);
+  border-color: var(--primaire);
 }
 
 /* Photo de profil et notifications push */

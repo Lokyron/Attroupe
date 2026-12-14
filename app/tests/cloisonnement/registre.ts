@@ -136,6 +136,7 @@ export const REGISTRE: readonly EntreeRoute[] = [
   // --- Le compte (session, jamais de groupe) -----------------------------------------------------------------
   { methode: 'GET', chemin: '/api/moi', exige: 'session' },
   { methode: 'GET', chemin: '/api/moi/tableau-de-bord', exige: 'session' },
+  { methode: 'GET', chemin: '/api/moi/albums', exige: 'session' },
   { methode: 'GET', chemin: '/api/moi/connaissances', exige: 'session' },
   { methode: 'PATCH', chemin: '/api/moi', exige: 'session', corps: { display_name: 'Nouveau nom' } },
   { methode: 'POST', chemin: '/api/moi/mot-de-passe', exige: 'session', corps: { current_password: 'incorrect-mais-valide-en-forme', new_password: 'un-tout-nouveau-mot-de-passe' } },

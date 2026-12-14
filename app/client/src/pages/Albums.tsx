@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
+import { libelleJour } from '../agenda/format';
 import {
   creerAlbum,
   listerAlbums,
@@ -16,7 +17,6 @@ import { DialogueConfirmation } from '../components/DialogueConfirmation';
 import { EnteteGroupe } from '../components/EnteteGroupe';
 import { Erreur, messageDe } from '../components/Erreur';
 import { useGroupe } from '../components/FournisseurGroupe';
-import { GrilleCartes } from '../components/GrilleCartes';
 import { IconeCamera, IconePoubelle } from '../components/Icones';
 import { fusionnerEtats, premiereErreur } from '../hooks/etatsLecture';
 import { useLecture } from '../hooks/useLecture';
@@ -32,22 +32,28 @@ import { cleAccord } from '../lib/pluriel';
  */
 function Visionneuse({
   photo,
+  photos,
   index,
   total,
+  onAllerA,
   onPrecedent,
   onSuivant,
   onFermer,
 }: {
   photo: PhotoAlbum;
+  photos: readonly PhotoAlbum[];
   index: number;
   total: number;
+  onAllerA: (p: PhotoAlbum) => void;
   onPrecedent: (() => void) | null;
   onSuivant: (() => void) | null;
   onFermer: () => void;
 }) {
   const dialogue = useRef<HTMLDialogElement>(null);
-  const geste = useRef<{ x: number; y: number } | null>(null);
+  const geste = useRef<{ x: number; y: number; axe: 'h' | 'v' | null } | null>(null);
   const [decalageX, setDecalageX] = useState(0);
+  const [decalageY, setDecalageY] = useState(0);
+  const [infosOuvertes, setInfosOuvertes] = useState(false);
 
   useEffect(() => {
     const el = dialogue.current;
@@ -72,6 +78,11 @@ function Visionneuse({
     return () => window.removeEventListener('keydown', surTouche);
   }, [onPrecedent, onSuivant]);
 
+  const opaciteFond = decalageY > 0 ? Math.max(0.25, 1 - decalageY / 260) : undefined;
+  const transformation =
+    decalageX !== 0 || decalageY !== 0 ? `translate(${decalageX}px, ${decalageY}px)` : undefined;
+  const dateMedia = photo.taken_at;
+
   return (
     <dialog
       ref={dialogue}
@@ -86,6 +97,7 @@ function Visionneuse({
     >
       <div
         className="visionneuse-modale"
+        style={opaciteFond !== undefined ? { opacity: opaciteFond } : undefined}
         onClick={(e) => {
           if (e.target === e.currentTarget) onFermer();
         }}
@@ -99,16 +111,25 @@ function Visionneuse({
               {t('photos.compteur_visionneuse', { courant: String(index + 1), total: String(total) })}
             </span>
           </div>
-          <a className="bouton bouton-primaire" href={photo.original_url} download target="_blank" rel="noreferrer">
-            {t('photos.telecharger_original')}
-          </a>
+          <div className="barre-compacte">
+            <button
+              type="button"
+              aria-pressed={infosOuvertes}
+              onClick={() => setInfosOuvertes((v) => !v)}
+            >
+              {t('photos.infos')}
+            </button>
+            <a className="bouton bouton-primaire" href={photo.original_url} download target="_blank" rel="noreferrer">
+              {t('photos.telecharger_original')}
+            </a>
+          </div>
         </div>
         <div
           className="visionneuse-scene"
           onTouchStart={(e) => {
             const t0 = e.touches[0];
             if (e.touches.length === 1 && t0 !== undefined) {
-              geste.current = { x: t0.clientX, y: t0.clientY };
+              geste.current = { x: t0.clientX, y: t0.clientY, axe: null };
             } else {
               geste.current = null;
             }
@@ -118,19 +139,30 @@ function Visionneuse({
             if (geste.current === null || t1 === undefined) return;
             const dx = t1.clientX - geste.current.x;
             const dy = t1.clientY - geste.current.y;
-            if (Math.abs(dx) > Math.abs(dy)) {
+            if (geste.current.axe === null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
+              geste.current.axe = Math.abs(dx) >= Math.abs(dy) ? 'h' : 'v';
+            }
+            if (geste.current.axe === 'h') {
               setDecalageX(dx);
+            } else if (geste.current.axe === 'v' && dy > 0) {
+              setDecalageY(dy);
             }
           }}
           onTouchEnd={() => {
-            if (decalageX <= -50 && onSuivant !== null) onSuivant();
-            else if (decalageX >= 50 && onPrecedent !== null) onPrecedent();
+            if (geste.current?.axe === 'h') {
+              if (decalageX <= -50 && onSuivant !== null) onSuivant();
+              else if (decalageX >= 50 && onPrecedent !== null) onPrecedent();
+            } else if (geste.current?.axe === 'v' && decalageY >= 80) {
+              onFermer();
+            }
             geste.current = null;
             setDecalageX(0);
+            setDecalageY(0);
           }}
           onTouchCancel={() => {
             geste.current = null;
             setDecalageX(0);
+            setDecalageY(0);
           }}
         >
           {onPrecedent !== null && (
@@ -143,7 +175,10 @@ function Visionneuse({
               {t('agenda.fleche_precedent')}
             </button>
           )}
-          <div className="visionneuse-media-cadre" style={decalageX !== 0 ? { transform: `translateX(${decalageX}px)` } : undefined}>
+          <div
+            className="visionneuse-media-cadre"
+            style={transformation !== undefined ? { transform: transformation } : undefined}
+          >
             {photo.kind === 'video' ? (
               <video
                 key={photo.immich_asset_id}
@@ -169,6 +204,37 @@ function Visionneuse({
             </button>
           )}
         </div>
+
+        {infosOuvertes && (
+          <div className="visionneuse-infos">
+            <dl className="visionneuse-infos-grille">
+              <div>
+                <dt>{t('photos.infos_date')}</dt>
+                <dd>{dateMedia !== null ? libelleJour(dateMedia.slice(0, 10)) : '—'}</dd>
+              </div>
+              <div>
+                <dt>{t('photos.infos_type')}</dt>
+                <dd>{t(photo.kind === 'video' ? 'photos.infos_type_video' : 'photos.infos_type_photo')}</dd>
+              </div>
+            </dl>
+          </div>
+        )}
+
+        {photos.length > 1 && (
+          <div className="gp-filmstrip" role="navigation" aria-label={t('photos.visionneuse')}>
+            {photos.map((p, i) => (
+              <button
+                key={p.immich_asset_id}
+                type="button"
+                className={`gp-filmstrip-item${i === index ? ' is-active' : ''}`}
+                aria-label={`${i + 1} / ${total}`}
+                onClick={() => onAllerA(p)}
+              >
+                <img src={p.thumbnail_url} alt={''} loading="lazy" />
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </dialog>
   );
@@ -200,6 +266,8 @@ export function Albums({ groupId, albumId }: { groupId: string; albumId?: string
   const [photoARetirer, setPhotoARetirer] = useState<PhotoAlbum | null>(null);
   const [albumADetacher, setAlbumADetacher] = useState<Album | null>(null);
   const [nouveauTitre, setNouveauTitre] = useState('');
+  const [filtreMedia, setFiltreMedia] = useState<'all' | 'image' | 'video'>('all');
+  const [selectionIds, setSelectionIds] = useState<string[]>([]);
   // Envoi fichier par fichier : `fait` compte les fichiers terminés (réussis ou non), `total` ceux de la sélection.
   const [envoi, setEnvoi] = useState<{ fait: number; total: number } | null>(null);
   const annulationEnvoi = useRef<AbortController | null>(null);
@@ -457,31 +525,36 @@ export function Albums({ groupId, albumId }: { groupId: string; albumId?: string
                 <p className="discret">{t('photos.aucun_album')}</p>
               </div>
             ) : (
-              <GrilleCartes
-                elements={albums}
-                cle={(a) => a.id}
-                rendu={(a) => (
-                  <div className="carte carte-album">
-                    <button type="button" className="album-ouvrir-btn" onClick={() => ouvrirAlbum(a)}>
-                      <span className="kpi-icone-badge module-icone-badge kpi-badge-ambre">
-                        <IconeCamera className="icone" />
-                      </span>
-                      <span className="album-infos">
-                        <strong className="carte-module-titre">{a.title}</strong>
-                        <span className="discret ligne-meta">{t(cleAccord('photos.compteur', a.asset_count), { n: String(a.asset_count) })}</span>
-                      </span>
+              <div className="gp-albums-grille">
+                {albums.map((a) => (
+                  <div key={a.id} className="gp-album-carte">
+                    <button type="button" className="gp-album-couverture" onClick={() => ouvrirAlbum(a)}>
+                      {a.cover_url !== null ? (
+                        <img src={a.cover_url} alt={''} loading="lazy" decoding="async" />
+                      ) : (
+                        <div className="gp-album-vide" aria-hidden="true">
+                          <IconeCamera className="icone" />
+                        </div>
+                      )}
+                      <div className="gp-album-voile" aria-hidden="true" />
+                      <div className="gp-album-legende">
+                        <strong className="gp-album-titre">{a.title}</strong>
+                        <span className="gp-album-compteur">
+                          {t(cleAccord('photos.compteur', a.asset_count), { n: String(a.asset_count) }).trim()}
+                        </span>
+                      </div>
                     </button>
                     <button
                       type="button"
-                      className="bouton-icone-discret"
+                      className="gp-album-supprimer"
                       aria-label={t('photos.supprimer_album')}
                       onClick={() => setAlbumADetacher(a)}
                     >
                       <IconePoubelle className="icone-mini" />
                     </button>
                   </div>
-                )}
-              />
+                ))}
+              </div>
             )}
           </>
         ) : (
@@ -559,54 +632,167 @@ export function Albums({ groupId, albumId }: { groupId: string; albumId?: string
               )}
             </div>
 
-            <div className="carte">
-              {photos.length === 0 ? (
-                <p className="discret">{t('photos.aucune_photo')}</p>
-              ) : (
-                <div className="grille-photos-bento">
-                  {photos.map((p) => {
-                    const peutRetirer =
-                      groupe !== null && (groupe.mon_role === 'admin' || p.uploaded_by_membership_id === groupe.mon_appartenance_id);
-                    return (
-                      <figure key={p.immich_asset_id} className="vignette-photo-album">
-                        <button
-                          type="button"
-                          className="vignette-photo-bento vignette-photo-bouton"
-                          onClick={() => setPhotoSelectionnee(p)}
-                        >
-                          <img src={p.thumbnail_url} alt={t('photos.vignette_alt')} loading="lazy" decoding="async" />
-                          {p.kind === 'video' && <span className="vignette-badge-video">{t('photos.badge_video')}</span>}
-                        </button>
-                        {peutRetirer && (
-                          <button
-                            type="button"
-                            className="bouton-retirer-photo"
-                            aria-label={t('photos.retirer')}
-                            onClick={() => setPhotoARetirer(p)}
-                          >
-                            <IconePoubelle className="icone-mini" />
-                          </button>
-                        )}
-                      </figure>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+            {(() => {
+              const photosFiltrees =
+                filtreMedia === 'all' ? photos : photos.filter((p) => p.kind === filtreMedia);
+              const parJour = new Map<string, PhotoAlbum[]>();
+              for (const p of photosFiltrees) {
+                const jour = (p.taken_at ?? albumActif.created_at).slice(0, 10);
+                const listeJour = parJour.get(jour);
+                if (listeJour === undefined) parJour.set(jour, [p]);
+                else listeJour.push(p);
+              }
+              const joursTries = Array.from(parJour.keys()).sort((a, b) => b.localeCompare(a));
 
-            {photoSelectionnee !== null && (() => {
-              const index = photos.findIndex((p) => p.immich_asset_id === photoSelectionnee.immich_asset_id);
-              const prec = index > 0 ? () => setPhotoSelectionnee(photos[index - 1] ?? null) : null;
-              const suiv = index >= 0 && index < photos.length - 1 ? () => setPhotoSelectionnee(photos[index + 1] ?? null) : null;
+              const basculerSelection = (assetId: string): void => {
+                setSelectionIds((courante) =>
+                  courante.includes(assetId) ? courante.filter((id) => id !== assetId) : [...courante, assetId],
+                );
+              };
+
+              const retirerSelection = async (): Promise<void> => {
+                for (const idAsset of selectionIds) {
+                  const cible = photos.find((p) => p.immich_asset_id === idAsset);
+                  if (cible !== undefined) await retirerPhoto(cible);
+                }
+                setSelectionIds([]);
+              };
+
+              const selectionSet = new Set(selectionIds);
+              const toutesSupprimables =
+                selectionIds.length > 0 &&
+                selectionIds.every((idAsset) => {
+                  const p = photos.find((x) => x.immich_asset_id === idAsset);
+                  return (
+                    p !== undefined &&
+                    groupe !== null &&
+                    (groupe.mon_role === 'admin' || p.uploaded_by_membership_id === groupe.mon_appartenance_id)
+                  );
+                });
+
               return (
-                <Visionneuse
-                  photo={photoSelectionnee}
-                  index={Math.max(0, index)}
-                  total={photos.length}
-                  onPrecedent={prec}
-                  onSuivant={suiv}
-                  onFermer={() => setPhotoSelectionnee(null)}
-                />
+                <>
+                  {selectionIds.length > 0 && (
+                    <div className="gp-selection-bar">
+                      <div className="barre-compacte">
+                        <button type="button" className="bouton-compact" onClick={() => setSelectionIds([])}>
+                          {t('photos.selection_tout_deselectionner')}
+                        </button>
+                        <strong>
+                          {t(cleAccord('photos.selection', selectionIds.length), { n: String(selectionIds.length) })}
+                        </strong>
+                      </div>
+                      {toutesSupprimables && (
+                        <button type="button" className="bouton-compact" onClick={() => void retirerSelection()}>
+                          {t('photos.selection_retirer')}
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="carte">
+                    {photos.length > 0 && (
+                      <div className="pills-row" role="group" aria-label={t('photos.titre')} style={{ marginBottom: 'var(--espace-4)' }}>
+                        {(['all', 'image', 'video'] as const).map((f) => (
+                          <button
+                            key={f}
+                            type="button"
+                            className={`pill${filtreMedia === f ? ' is-active' : ''}`}
+                            aria-pressed={filtreMedia === f}
+                            onClick={() => setFiltreMedia(f)}
+                          >
+                            {t(f === 'all' ? 'photos.filtre_tout' : f === 'image' ? 'photos.filtre_photos' : 'photos.filtre_videos')}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {photosFiltrees.length === 0 ? (
+                      <p className="discret">{t('photos.aucune_photo')}</p>
+                    ) : (
+                      <div className={`gp-galerie-jours${selectionIds.length > 0 ? ' gp-selecting' : ''}`}>
+                        {joursTries.map((jour) => (
+                          <div key={jour}>
+                            <h3 className="gp-jour-titre">{libelleJour(jour)}</h3>
+                            <div className="gp-mosaic">
+                              {(parJour.get(jour) ?? []).map((p) => {
+                                const estSelectionnee = selectionSet.has(p.immich_asset_id);
+                                const ratio =
+                                  p.width !== null && p.height !== null && p.height > 0 ? p.width / p.height : 4 / 3;
+                                const largeurBase = Math.round(ratio * 185);
+                                const peutRetirer =
+                                  groupe !== null &&
+                                  (groupe.mon_role === 'admin' || p.uploaded_by_membership_id === groupe.mon_appartenance_id);
+                                return (
+                                  <figure
+                                    key={p.immich_asset_id}
+                                    className={`gp-tile${estSelectionnee ? ' is-selected' : ''}`}
+                                    style={{ width: `${largeurBase}px`, flexGrow: Math.round(ratio * 100) }}
+                                  >
+                                    <button
+                                      type="button"
+                                      className="gp-check"
+                                      aria-label={t('photos.selection_singulier', { n: '1' })}
+                                      aria-pressed={estSelectionnee}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        basculerSelection(p.immich_asset_id);
+                                      }}
+                                    >
+                                      {estSelectionnee ? '✓' : ''}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="vignette-photo-bento vignette-photo-bouton"
+                                      onClick={() => {
+                                        if (selectionIds.length > 0) basculerSelection(p.immich_asset_id);
+                                        else setPhotoSelectionnee(p);
+                                      }}
+                                    >
+                                      <img src={p.thumbnail_url} alt={t('photos.vignette_alt')} loading="lazy" decoding="async" />
+                                      {p.kind === 'video' && <span className="vignette-badge-video">{t('photos.badge_video')}</span>}
+                                    </button>
+                                    {peutRetirer && selectionIds.length === 0 && (
+                                      <button
+                                        type="button"
+                                        className="bouton-retirer-photo"
+                                        aria-label={t('photos.retirer')}
+                                        onClick={() => setPhotoARetirer(p)}
+                                      >
+                                        <IconePoubelle className="icone-mini" />
+                                      </button>
+                                    )}
+                                  </figure>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {photoSelectionnee !== null && (() => {
+                    const index = photosFiltrees.findIndex((p) => p.immich_asset_id === photoSelectionnee.immich_asset_id);
+                    const prec = index > 0 ? () => setPhotoSelectionnee(photosFiltrees[index - 1] ?? null) : null;
+                    const suiv =
+                      index >= 0 && index < photosFiltrees.length - 1
+                        ? () => setPhotoSelectionnee(photosFiltrees[index + 1] ?? null)
+                        : null;
+                    return (
+                      <Visionneuse
+                        photo={photoSelectionnee}
+                        photos={photosFiltrees}
+                        index={Math.max(0, index)}
+                        total={photosFiltrees.length}
+                        onAllerA={(p) => setPhotoSelectionnee(p)}
+                        onPrecedent={prec}
+                        onSuivant={suiv}
+                        onFermer={() => setPhotoSelectionnee(null)}
+                      />
+                    );
+                  })()}
+                </>
               );
             })()}
           </>

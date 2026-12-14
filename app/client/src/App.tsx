@@ -44,6 +44,7 @@ import { MentionsLegales } from './pages/MentionsLegales';
 import { Agenda } from './pages/Agenda';
 import { AgendaGlobal } from './pages/AgendaGlobal';
 import { Albums } from './pages/Albums';
+import { AlbumsGlobaux } from './pages/AlbumsGlobaux';
 import { Depenses } from './pages/Depenses';
 import { Evenement, NouvelEvenement } from './pages/Evenement';
 import { EvenementPersonnel } from './pages/EvenementPersonnel';
@@ -71,6 +72,7 @@ import { enregistrerPreferenceTheme, lirePreferenceTheme, resoudreThemeEffectif 
 type Route =
   | { type: 'accueil' }
   | { type: 'agenda-global' }
+  | { type: 'albums-globaux' }
   | { type: 'groupes' }
   | { type: 'nouveau' }
   | { type: 'invitations' }
@@ -107,6 +109,7 @@ function lireRoute(): Route {
   const [premier, second, troisieme, quatrieme] = separerFragment(hash).segments;
   if (premier === undefined || premier === '') return { type: 'accueil' };
   if (premier === 'groupes') return { type: 'groupes' };
+  if (premier === 'albums') return { type: 'albums-globaux' };
   if (premier === 'nouveau') return { type: 'nouveau' };
   if (premier === 'invitations') return { type: 'invitations' };
   if (premier === 'notifications') return { type: 'notifications' };
@@ -153,6 +156,8 @@ function titreDeRoute(route: Route): string {
       return t('nav.tableau_de_bord');
     case 'agenda-global':
       return t('agenda.titre');
+    case 'albums-globaux':
+      return t('photos.tous_albums_titre');
     case 'groupes':
       return t('nav.mes_groupes');
     case 'nouveau':
@@ -607,6 +612,7 @@ export function App() {
           <TableauDeBord moi={moi} />
         )}
       {!invitationOuverte && route.type === 'agenda-global' && <AgendaGlobal moi={moi} />}
+      {!invitationOuverte && route.type === 'albums-globaux' && <AlbumsGlobaux />}
       {!invitationOuverte &&
         route.type === 'groupes' &&
         (estTelephone ? (
@@ -1038,6 +1044,13 @@ export function App() {
                 </button>
               </div>
               <div className="m-stack-sm">
+                <a href="#/albums" className="m-menu-item" style={{ textDecoration: 'none' }} onClick={() => setTiroirCompteOuvert(false)}>
+                  <span className="m-row">
+                    <IconeCamera />
+                    <span>{t('photos.tous_albums_titre')}</span>
+                  </span>
+                  <IconeChevronDroit />
+                </a>
                 <a href="#/compte" className="m-menu-item" style={{ textDecoration: 'none' }} onClick={() => setTiroirCompteOuvert(false)}>
                   <span className="m-row">
                     <IconeUtilisateur />
@@ -1175,6 +1188,17 @@ export function App() {
               <span className="d-nav-item-main">
                 <IconeCalendrier />
                 <span>{t('agenda.titre')}</span>
+              </span>
+            </a>
+            <a
+              href="#/albums"
+              className={`d-nav-item${route.type === 'albums-globaux' ? ' is-active' : ''}`}
+              style={{ textDecoration: 'none' }}
+              aria-current={route.type === 'albums-globaux' ? 'page' : undefined}
+            >
+              <span className="d-nav-item-main">
+                <IconeCamera />
+                <span>{t('nav.albums')}</span>
               </span>
             </a>
             <a

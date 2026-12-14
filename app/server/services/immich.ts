@@ -12,6 +12,7 @@ import {
   lireAssetAlbum,
   lireConfigImmich,
   listerAlbums,
+  listerAlbumsPourUtilisateur,
   listerAssetsAlbum,
   mettreAJourStatutImmich,
   modifierAlbum,
@@ -62,6 +63,11 @@ export interface PhotoSignee extends AssetAlbum {
 
 export interface AlbumAvecCouverture extends Album {
   readonly cover_url: string | null;
+}
+
+export interface AlbumGlobal extends AlbumAvecCouverture {
+  readonly group_id: string;
+  readonly group_name: string;
 }
 
 export interface FichierTeleverse {
@@ -194,6 +200,28 @@ export async function testerConfigurationImmich(contexte: Contexte, scope: Group
 export function listerAlbumsGroupe(contexte: Contexte, scope: GroupScope): AlbumAvecCouverture[] {
   exigerConfigImmich(scope);
   return listerAlbums(scope).map((a) => enrichirAlbum(contexte, scope, a));
+}
+
+export function listerTousMesAlbums(contexte: Contexte, portee: PorteeUtilisateur): AlbumGlobal[] {
+  const maintenant = contexte.horloge();
+  const secret = contexte.env.ATTROUPE_SIGNED_URL_SECRET;
+  const albums = listerAlbumsPourUtilisateur(contexte.base, portee).map(({ album, group_id, group_name }) => {
+    const cover_url =
+      album.cover_immich_asset_id !== null
+        ? construireUrlMediaSignee(
+            {
+              albumId: album.id,
+              assetId: album.cover_immich_asset_id,
+              taille: 'thumbnail',
+              userId: portee.userId,
+              maintenant,
+            },
+            secret,
+          )
+        : null;
+    return { ...album, cover_url, group_id, group_name };
+  });
+  return albums.sort((a, b) => (a.created_at > b.created_at ? -1 : a.created_at < b.created_at ? 1 : 0));
 }
 
 function formaterDatePourImmich(instantIso: string, timeZone: string): string {
