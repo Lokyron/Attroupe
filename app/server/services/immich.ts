@@ -3,6 +3,8 @@ import type { PorteeUtilisateur } from '../db/portee-utilisateur.js';
 import { lireEvenement, type Evenement } from '../db/queries/evenements.js';
 import { lireGroupe } from '../db/queries/groupes.js';
 import { enregistrerActionGroupe } from '../db/queries/journal.js';
+import { listerMembres } from '../db/queries/membres.js';
+import { notifierMembresGroupe } from '../db/queries/notifications.js';
 import {
   creerAlbum,
   enregistrerAssetAjoute,
@@ -37,6 +39,7 @@ import { versInstant } from '../domain/instant.js';
 import type { Contexte } from '../http/contexte.js';
 import { ErreurHttp } from '../http/erreurs.js';
 import { ClientImmich, ErreurClientImmich, type MediaImmich } from './immich-client.js';
+import { libelleNotificationPush, pousserNotificationsWebPush } from './notifications.js';
 
 // Service Immich / Photos (lot 11, architecture §6, §7.2, ADR-0003).
 // - La clé d'API Immich n'est jamais renvoyée en clair ni sous forme chiffrée : seule son empreinte courte est exposée.
@@ -391,11 +394,40 @@ export async function listerPhotosAlbum(
   };
 }
 
+function diffuserNotificationPhotos(contexte: Contexte, scope: GroupScope, album: Album, count: number): void {
+  const maintenant = versInstant(contexte.horloge());
+  const nomActeur = listerMembres(scope).find((m) => m.id === scope.membershipId)?.display_name;
+  const destinataires = scope.transaction(() =>
+    notifierMembresGroupe(scope, {
+      kind: 'photos_added',
+      subjectType: 'album',
+      subjectId: album.id,
+      payload: {
+        album_id: album.id,
+        title: album.title,
+        count: String(count),
+        ...(nomActeur !== undefined && nomActeur !== '' ? { actor_name: nomActeur } : {}),
+      },
+      baseUrl: contexte.env.ATTROUPE_BASE_URL,
+      lienChemin: `/#/groupe/${encodeURIComponent(scope.groupId)}/albums/${encodeURIComponent(album.id)}`,
+      maintenant,
+    }),
+  );
+  pousserNotificationsWebPush(contexte, destinataires, libelleNotificationPush('photos_added', {}));
+}
+
+export function notifierAjoutPhotosAlbum(contexte: Contexte, scope: GroupScope, albumId: string, count: number): void {
+  const album = lireAlbum(scope, albumId);
+  if (album === undefined) throw new ErreurHttp(404, 'album.introuvable');
+  diffuserNotificationPhotos(contexte, scope, album, count);
+}
+
 export async function televerserPhotosAlbum(
   contexte: Contexte,
   scope: GroupScope,
   albumId: string,
   fichiers: readonly FichierTeleverse[],
+  notifier = true,
 ): Promise<{ photos: PhotoSignee[] }> {
   const config = exigerConfigImmich(scope);
   const album = lireAlbum(scope, albumId);
@@ -454,6 +486,10 @@ export async function televerserPhotosAlbum(
         raison: erreur instanceof Error ? erreur.message : 'Erreur inconnue',
       });
     }
+  }
+
+  if (notifier && ajoutees.length > 0) {
+    diffuserNotificationPhotos(contexte, scope, album, ajoutees.length);
   }
 
   return { photos: ajoutees };

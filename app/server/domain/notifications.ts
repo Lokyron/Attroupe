@@ -1,4 +1,4 @@
-// Les genres de notification connus du serveur : source unique, partagée par la base (CHECK de `notifications.kind`, migration 0013),
+// Les genres de notification connus du serveur : source unique, partagée par la base (CHECK de `notifications.kind`, migration 0016),
 // les requêtes (`NotificationKind`) et la validation des genres coupés (`muted_kinds`) — une chaîne libre n'y a pas sa place.
 export const GENRES_NOTIFICATION = [
   'invitation_received',
@@ -21,6 +21,7 @@ export const GENRES_NOTIFICATION = [
   'settlement_created',
   'settlement_confirmed',
   'accounts_closed',
+  'photos_added',
 ] as const;
 
 export type GenreNotification = (typeof GENRES_NOTIFICATION)[number];

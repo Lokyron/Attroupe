@@ -11,6 +11,7 @@ import {
   listerAlbumsGroupe,
   listerPhotosAlbum,
   modifierAlbumGroupe,
+  notifierAjoutPhotosAlbum,
   retirerPhotoAlbum,
   supprimerAlbumGroupe,
   supprimerConfigurationImmich,
@@ -28,6 +29,7 @@ import {
   schemaConfigImmich,
   schemaCreationAlbum,
   schemaModificationAlbum,
+  schemaNotificationPhotos,
   schemaRequetePhotos,
   schemaTeleversementJson,
 } from '../schemas/immich.js';
@@ -157,7 +159,14 @@ export function routesAlbums(contexte: Contexte): Router {
 
   routeur.post('/:albumId/photos', parseurMultipart, async (req, res) => {
     const fichiers = await extraireFichiersTeleversement(req);
-    res.status(201).json(await televerserPhotosAlbum(contexte, scopeDe(req), parametre(req, 'albumId'), fichiers));
+    const notifier = req.query['notifier'] !== '0';
+    res.status(201).json(await televerserPhotosAlbum(contexte, scopeDe(req), parametre(req, 'albumId'), fichiers, notifier));
+  });
+
+  routeur.post('/:albumId/notification', (req, res) => {
+    const { count } = analyser(schemaNotificationPhotos, req.body);
+    notifierAjoutPhotosAlbum(contexte, scopeDe(req), parametre(req, 'albumId'), count);
+    res.status(202).json({ ok: true });
   });
 
   routeur.delete('/:albumId/photos/:assetId', async (req, res) => {

@@ -146,12 +146,19 @@ export async function listerPhotosAlbum(groupId: string, albumId: string, sync =
   };
 }
 
-export async function televerserPhotosAlbum(groupId: string, albumId: string, fichiers: FileList | readonly File[], signal?: AbortSignal): Promise<PhotoAlbum[]> {
+export async function televerserPhotosAlbum(
+  groupId: string,
+  albumId: string,
+  fichiers: FileList | readonly File[],
+  signal?: AbortSignal,
+  notifier = true,
+): Promise<PhotoAlbum[]> {
   const formData = new FormData();
   for (const fichier of Array.from(fichiers)) {
     formData.append('files', fichier, fichier.name);
   }
-  const reponse = await fetch(`/api/groupes/${encodeURIComponent(groupId)}/albums/${encodeURIComponent(albumId)}/photos`, {
+  const query = notifier ? '' : '?notifier=0';
+  const reponse = await fetch(`/api/groupes/${encodeURIComponent(groupId)}/albums/${encodeURIComponent(albumId)}/photos${query}`, {
     method: 'POST',
     credentials: 'same-origin',
     body: formData,
@@ -165,6 +172,14 @@ export async function televerserPhotosAlbum(groupId: string, albumId: string, fi
     throw new ErreurApi(reponse.status, cle, json);
   }
   return liste(champ(json, 'photos')).map(parserPhoto);
+}
+
+export async function notifierAjoutPhotos(groupId: string, albumId: string, count: number): Promise<void> {
+  await appeler(
+    'POST',
+    `/api/groupes/${encodeURIComponent(groupId)}/albums/${encodeURIComponent(albumId)}/notification`,
+    { count },
+  );
 }
 
 export async function retirerPhotoAlbum(groupId: string, albumId: string, assetId: string): Promise<void> {

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { creerPorteeUtilisateur } from '../../server/db/portee-utilisateur.js';
 import { creerEvenement } from '../../server/db/queries/evenements.js';
 import { lireConfigImmich } from '../../server/db/queries/immich.js';
+import { listerMesNotifications } from '../../server/db/queries/notifications.js';
 import { creerScope } from '../../server/db/scope.js';
 import type { Contexte } from '../../server/http/contexte.js';
 import { ErreurHttp } from '../../server/http/erreurs.js';
@@ -16,6 +17,7 @@ import {
   lireEtatImmich,
   listerAlbumsGroupe,
   listerPhotosAlbum,
+  notifierAjoutPhotosAlbum,
   retirerPhotoAlbum,
   servirMediaSigne,
   supprimerConfigurationImmich,
@@ -24,6 +26,7 @@ import {
   testerConfigurationImmich,
 } from '../../server/services/immich.js';
 import { baseTemporaire, deuxGroupes, type BaseTemporaire, type DeuxGroupes } from '../fixtures/base.js';
+import { brut } from '../fixtures/brut.js';
 import { envValide } from '../fixtures/env.js';
 
 function creerDoubleImmich(): {
@@ -620,5 +623,81 @@ describe('service Immich & Photos (unité)', () => {
       statut: 404,
       cle: 'photo.introuvable',
     });
+  });
+
+  it('notifie les autres membres du groupe (photos_added) lors de notifierAjoutPhotosAlbum et televerserPhotosAlbum', async () => {
+    const sql = brut(t.base);
+    sql
+      .prepare(
+        `INSERT INTO users (id, email, username, display_name, created_at, updated_at)
+         VALUES ('ua2', 'a2@exemple.test', 'user_a2', 'Compagnon A', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`,
+      )
+      .run();
+    sql
+      .prepare(
+        `INSERT INTO memberships (id, group_id, user_id, role, joined_at, created_at, updated_at)
+         VALUES ('ma2', ?, 'ua2', 'member', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`,
+      )
+      .run(d.a.groupId);
+
+    await configurerImmich(contexte, d.scopeA, {
+      base_url: 'https://photos.exemple.fr/api',
+      api_key: 'cle-a',
+    });
+    const album = await creerAlbumGroupe(contexte, d.scopeA, { title: 'Weekend Alpes' });
+
+    const porteeAuteur = creerPorteeUtilisateur(t.base, d.a.userId);
+    const porteeCompagnon = creerPorteeUtilisateur(t.base, 'ua2');
+
+    // notifier = false : aucune notification créée.
+    await televerserPhotosAlbum(
+      contexte,
+      d.scopeA,
+      album.id,
+      [{ filename: 'neige.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([1, 2, 3]) }],
+      false,
+    );
+    expect(listerMesNotifications(porteeCompagnon).notifications).toHaveLength(0);
+    expect(listerMesNotifications(porteeAuteur).notifications).toHaveLength(0);
+
+    // notifier = true : une notification photos_added pour les autres membres uniquement.
+    await televerserPhotosAlbum(
+      contexte,
+      d.scopeA,
+      album.id,
+      [{ filename: 'sommet.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([4, 5, 6]) }],
+      true,
+    );
+    const notifsUpload = listerMesNotifications(porteeCompagnon).notifications;
+    expect(notifsUpload).toHaveLength(1);
+    expect(notifsUpload[0]).toMatchObject({
+      kind: 'photos_added',
+      subject_type: 'album',
+      subject_id: album.id,
+      payload: {
+        album_id: album.id,
+        title: 'Weekend Alpes',
+        count: '1',
+        actor_name: 'Membre A',
+      },
+    });
+    expect(listerMesNotifications(porteeAuteur).notifications).toHaveLength(0);
+
+    // notifierAjoutPhotosAlbum : crée aussi une notification photos_added pour les autres membres uniquement.
+    notifierAjoutPhotosAlbum(contexte, d.scopeA, album.id, 4);
+    const notifsManuelles = listerMesNotifications(porteeCompagnon).notifications;
+    expect(notifsManuelles).toHaveLength(2);
+    expect(notifsManuelles[0]).toMatchObject({
+      kind: 'photos_added',
+      subject_type: 'album',
+      subject_id: album.id,
+      payload: {
+        album_id: album.id,
+        title: 'Weekend Alpes',
+        count: '4',
+        actor_name: 'Membre A',
+      },
+    });
+    expect(listerMesNotifications(porteeAuteur).notifications).toHaveLength(0);
   });
 });

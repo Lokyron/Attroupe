@@ -28,6 +28,7 @@ export const GENRES_NOTIFICATION = [
   'settlement_created',
   'settlement_confirmed',
   'accounts_closed',
+  'photos_added',
 ] as const;
 
 export type GenreNotification = (typeof GENRES_NOTIFICATION)[number];
@@ -51,7 +52,7 @@ export const THEMES_NOTIFICATION: readonly { readonly cle: ThemeNotification; re
     cle: 'depenses',
     genres: ['expense_added', 'expense_updated', 'expense_deleted', 'settlement_created', 'settlement_confirmed', 'accounts_closed'],
   },
-  { cle: 'groupe', genres: ['invitation_received', 'member_joined'] },
+  { cle: 'groupe', genres: ['invitation_received', 'member_joined', 'photos_added'] },
 ];
 
 /** Une ligne telle que le serveur la rend : `null` = non posé, hérité de la ligne globale (jamais `null` pour `'*'`). */

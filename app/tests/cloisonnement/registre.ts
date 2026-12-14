@@ -374,6 +374,7 @@ export const REGISTRE: readonly EntreeRoute[] = [
     },
   },
   { methode: 'DELETE', chemin: '/api/groupes/:groupId/albums/:albumId/photos/:assetId', exige: 'appartenance', ressources: { albumId: 'album', assetId: 'photo' } },
+  { methode: 'POST', chemin: '/api/groupes/:groupId/albums/:albumId/notification', exige: 'appartenance', ressources: { albumId: 'album' }, corps: { count: 3 } },
   { methode: 'GET', chemin: '/api/groupes/:groupId/albums/:albumId/archive', exige: 'appartenance', ressources: { albumId: 'album' } },
   {
     methode: 'POST',

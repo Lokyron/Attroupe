@@ -4,6 +4,7 @@ import {
   creerAlbum,
   listerAlbums,
   listerPhotosAlbum,
+  notifierAjoutPhotos,
   retirerPhotoAlbum,
   supprimerAlbum,
   telechargerArchiveSelection,
@@ -600,7 +601,7 @@ export function Albums({ groupId, albumId }: { groupId: string; albumId?: string
       for (const fichier of liste) {
         if (controle.signal.aborted) break;
         try {
-          await televerserPhotosAlbum(groupId, idAlbum, [fichier], controle.signal);
+          await televerserPhotosAlbum(groupId, idAlbum, [fichier], controle.signal, false);
         } catch (err: unknown) {
           if (controle.signal.aborted) break;
           echecs.push(fichier.name);
@@ -608,6 +609,10 @@ export function Albums({ groupId, albumId }: { groupId: string; albumId?: string
         }
         fait += 1;
         setEnvoi({ fait, total: liste.length });
+      }
+      const envoyesReussis = fait - echecs.length;
+      if (envoyesReussis > 0) {
+        void notifierAjoutPhotos(groupId, idAlbum, envoyesReussis).catch(() => undefined);
       }
       annulationEnvoi.current = null;
       // Route changée ou page quittée : l'envoi a été coupé et son compte rendu n'a plus d'écran où s'afficher.

@@ -11,6 +11,7 @@ import { Erreur, messageDe } from '../components/Erreur';
 import {
   IconeBalance,
   IconeCalendrier,
+  IconeCamera,
   IconeCloche,
   IconeCoche,
   IconeGroupes,
@@ -31,7 +32,7 @@ const TAILLE_PAGE = 20;
 const FILTRES: readonly FiltreNotifications[] = ['non_lues', 'toutes'];
 
 type CategorieNotification = 'toutes' | 'evenements' | 'depenses' | 'messages' | 'autres';
-type IconeNotification = 'calendrier' | 'depense' | 'reglement' | 'message' | 'liste' | 'sondage' | 'groupe';
+type IconeNotification = 'calendrier' | 'depense' | 'reglement' | 'message' | 'liste' | 'sondage' | 'groupe' | 'photos';
 
 interface MetaNotification {
   readonly categorie: Exclude<CategorieNotification, 'toutes'>;
@@ -56,6 +57,7 @@ const CATEGORIES_PC: ReadonlyArray<{ readonly id: CategorieNotification; readonl
 
 const CLES_ACTIONS: Readonly<Record<string, CleTexte>> = {
   member_joined: 'notifications.action_member_joined',
+  photos_added: 'notifications.action_photos_added',
   event_created: 'notifications.action_event_created',
   event_updated: 'notifications.action_event_updated',
   event_cancelled: 'notifications.action_event_cancelled',
@@ -91,6 +93,8 @@ function lienNotification(n: Notification): string | null {
   if (listId !== null) return `#/groupe/${g}/liste/${encodeURIComponent(listId)}`;
   const threadId = typeof n.payload['thread_id'] === 'string' ? n.payload['thread_id'] : null;
   if (threadId !== null) return `#/groupe/${g}/fil/${encodeURIComponent(threadId)}`;
+  const albumId = typeof n.payload['album_id'] === 'string' ? n.payload['album_id'] : null;
+  if (albumId !== null) return `#/groupe/${g}/albums/${encodeURIComponent(albumId)}`;
   if (n.kind.startsWith('expense_') || n.kind.startsWith('settlement_') || n.kind === 'accounts_closed') return `#/groupe/${g}/depenses`;
   if (n.kind.startsWith('poll_') || n.kind.startsWith('date_poll_')) return `#/groupe/${g}/sondages`;
   if (n.kind.startsWith('list_') || n.kind.startsWith('item_')) return `#/groupe/${g}/listes`;
@@ -138,6 +142,14 @@ function metaNotification(kind: string): MetaNotification {
       icone: 'sondage',
     };
   }
+  if (kind === 'photos_added') {
+    return {
+      categorie: 'autres',
+      bg: 'var(--accent-photos-clair)',
+      fg: 'var(--accent-photos-texte)',
+      icone: 'photos',
+    };
+  }
   if (kind === 'invitation_received' || kind === 'member_joined') {
     return {
       categorie: 'autres',
@@ -168,6 +180,8 @@ function rendreIconeNotification(icone: IconeNotification): ReactNode {
       return <IconeSondage className="icone" />;
     case 'groupe':
       return <IconeGroupes className="icone" />;
+    case 'photos':
+      return <IconeCamera className="icone" />;
     case 'calendrier':
       return <IconeCalendrier className="icone" />;
   }

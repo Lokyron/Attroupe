@@ -49,3 +49,7 @@ export const schemaRequeteMedia = z.strictObject({
 export const schemaArchiveSelection = z.strictObject({
   asset_ids: z.array(z.string().trim().min(1)).min(1).max(500),
 });
+
+export const schemaNotificationPhotos = z.strictObject({
+  count: z.number().int().min(1).max(500),
+});

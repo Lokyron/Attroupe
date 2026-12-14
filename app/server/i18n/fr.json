@@ -59,7 +59,8 @@
     "expense_updated": "Une dépense qui vous concerne a été modifiée",
     "expense_deleted": "Une dépense qui vous concerne a été supprimée",
     "settlement_created": "Un règlement attend votre confirmation",
-    "settlement_confirmed": "Votre règlement a été confirmé"
+    "settlement_confirmed": "Votre règlement a été confirmé",
+    "photos_added": "De nouvelles photos ont été ajoutées"
   },
   "flux_ical": {
     "nom_calendrier": "Attroupe",
