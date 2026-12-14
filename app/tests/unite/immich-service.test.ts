@@ -7,6 +7,7 @@ import { lireConfigImmich } from '../../server/db/queries/immich.js';
 import { creerScope } from '../../server/db/scope.js';
 import type { Contexte } from '../../server/http/contexte.js';
 import { ErreurHttp } from '../../server/http/erreurs.js';
+import { JOURNAL_SILENCIEUX } from '../../server/http/middleware/journal.js';
 import { detailGroupe } from '../../server/services/groupes.js';
 import { ClientImmich, type DnsLookupImmich, type FetchImmich } from '../../server/services/immich-client.js';
 import {
@@ -30,10 +31,25 @@ function creerDoubleImmich(): {
   appels: Array<{ methode: string; url: string; headers: Headers; bodyTexte: string | undefined }>;
   assetsParAlbum: Map<string, Array<{ id: string; type: 'IMAGE' | 'VIDEO'; fileCreatedAt: string }>>;
   prochainStatutUpload?: number;
+  statutTags?: number;
 } {
   let compteur = 0;
   const appels: Array<{ methode: string; url: string; headers: Headers; bodyTexte: string | undefined }> = [];
   const assetsParAlbum = new Map<string, Array<{ id: string; type: 'IMAGE' | 'VIDEO'; fileCreatedAt: string }>>();
+  const dnsLookup: DnsLookupImmich = async () => [{ address: '93.184.216.34', family: 4 }];
+  const double: {
+    fetchImmich: FetchImmich;
+    dnsLookup: DnsLookupImmich;
+    appels: Array<{ methode: string; url: string; headers: Headers; bodyTexte: string | undefined }>;
+    assetsParAlbum: Map<string, Array<{ id: string; type: 'IMAGE' | 'VIDEO'; fileCreatedAt: string }>>;
+    prochainStatutUpload?: number;
+    statutTags?: number;
+  } = {
+    fetchImmich: null as unknown as FetchImmich,
+    dnsLookup,
+    appels,
+    assetsParAlbum,
+  };
 
   const fetchImmich: FetchImmich = async (input, init) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
@@ -72,6 +88,24 @@ function creerDoubleImmich(): {
         headers: { 'content-type': 'application/json' },
       });
     }
+    if (methode === 'PUT' && chemin === '/tags') {
+      if (double.statutTags !== undefined) {
+        return new Response(JSON.stringify({ message: 'Refusé' }), {
+          status: double.statutTags,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify([{ id: 'immich-tag-1', name: 'Attroupe/Groupe A' }]), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    if (methode === 'PUT' && chemin.startsWith('/tags/') && chemin.endsWith('/assets')) {
+      return new Response(JSON.stringify([{ id: 'immich-asset-1', success: true }]), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
     if (methode === 'PUT' && chemin.endsWith('/assets')) {
       return new Response(JSON.stringify({}), { status: 200, headers: { 'content-type': 'application/json' } });
     }
@@ -87,8 +121,8 @@ function creerDoubleImmich(): {
     return new Response(JSON.stringify({ error: 'not_found' }), { status: 404 });
   };
 
-  const dnsLookup: DnsLookupImmich = async () => [{ address: '93.184.216.34', family: 4 }];
-  return { fetchImmich, dnsLookup, appels, assetsParAlbum };
+  double.fetchImmich = fetchImmich;
+  return double;
 }
 
 function creerContexteTest(
@@ -100,6 +134,7 @@ function creerContexteTest(
   return {
     base,
     env: envValide({ ATTROUPE_BASE_URL: 'https://attroupe.exemple.test' }),
+    journal: JOURNAL_SILENCIEUX,
     horloge,
     fetchImmich,
     dnsLookupImmich,
@@ -454,5 +489,36 @@ describe('service Immich & Photos (unité)', () => {
         description: 'Groupe Attroupe : Groupe A\nÉvénement : Week-end ski (du 15 janvier 2027 au 17 janvier 2027)',
       },
     ]);
+  });
+
+  it('applique le tag Attroupe/<groupe> aux médias téléversés et tolère un refus 403 sur les tags', async () => {
+    await configurerImmich(contexte, d.scopeA, {
+      base_url: 'https://photos.exemple.fr/api',
+      api_key: 'cle-a',
+    });
+    const album = await creerAlbumGroupe(contexte, d.scopeA, { title: 'Tag test' });
+
+    await televerserPhotosAlbum(contexte, d.scopeA, album.id, [
+      { filename: 'photo1.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([1, 2, 3]) },
+      { filename: 'video1.mp4', mimeType: 'video/mp4', buffer: Buffer.from([4, 5, 6]) },
+    ]);
+
+    const appelPutTag = double.appels.find((a) => a.methode === 'PUT' && new URL(a.url).pathname === '/api/tags');
+    expect(appelPutTag).toBeDefined();
+    expect(JSON.parse(appelPutTag?.bodyTexte ?? '{}')).toEqual({ tags: ['Attroupe/Groupe A'] });
+
+    const appelPutTagAssets = double.appels.find(
+      (a) => a.methode === 'PUT' && new URL(a.url).pathname === '/api/tags/immich-tag-1/assets',
+    );
+    expect(appelPutTagAssets).toBeDefined();
+    const corpsAssets = JSON.parse(appelPutTagAssets?.bodyTexte ?? '{}') as { ids?: string[] };
+    expect(corpsAssets.ids).toHaveLength(2);
+
+    // Si la clé API n'a pas les permissions `tag.*` (403), l'envoi de photo réussit tout de même.
+    double.statutTags = 403;
+    const { photos } = await televerserPhotosAlbum(contexte, d.scopeA, album.id, [
+      { filename: 'photo2.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([7, 8, 9]) },
+    ]);
+    expect(photos).toHaveLength(1);
   });
 });

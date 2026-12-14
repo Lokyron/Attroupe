@@ -371,6 +371,62 @@ export class ClientImmich {
     return { id: assetId };
   }
 
+  /**
+   * Crée ou récupère un tag hiérarchique dans Immich (`PUT /tags`) et l'applique
+   * à une liste d'assets (`PUT /tags/{id}/assets`). Requiert `tag.create` et `tag.asset`.
+   */
+  async appliquerTagAssetsImmich(
+    baseUrl: string,
+    apiKey: string,
+    nomTag: string,
+    assetIds: readonly string[],
+  ): Promise<void> {
+    if (assetIds.length === 0) return;
+
+    const reponseTag = await this.appeler(
+      baseUrl,
+      '/tags',
+      {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ tags: [nomTag] }),
+      },
+      apiKey,
+    );
+    if (reponseTag.status === 401 || reponseTag.status === 403) {
+      throw new ErreurClientImmich('non_autorise', 'Clé Immich refusée pour la création de tag.', reponseTag.status);
+    }
+    if (!reponseTag.ok) {
+      throw new ErreurClientImmich('injoignable', `Création de tag Immich échouée (${reponseTag.status}).`, reponseTag.status);
+    }
+
+    const corpsTag = (await reponseTag.json().catch(() => null)) as unknown;
+    const premier = Array.isArray(corpsTag) && corpsTag.length > 0 && typeof corpsTag[0] === 'object' && corpsTag[0] !== null
+      ? (corpsTag[0] as Record<string, unknown>)
+      : null;
+    const tagId = premier !== null && typeof premier['id'] === 'string' && premier['id'] !== '' ? premier['id'] : null;
+    if (tagId === null) {
+      throw new ErreurClientImmich('reponse_invalide', 'Réponse Immich invalide lors de la création de tag.');
+    }
+
+    const reponseAssoc = await this.appeler(
+      baseUrl,
+      `/tags/${encodeURIComponent(tagId)}/assets`,
+      {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ids: [...assetIds] }),
+      },
+      apiKey,
+    );
+    if (reponseAssoc.status === 401 || reponseAssoc.status === 403) {
+      throw new ErreurClientImmich('non_autorise', 'Clé Immich refusée pour l’étiquetage des médias.', reponseAssoc.status);
+    }
+    if (!reponseAssoc.ok) {
+      throw new ErreurClientImmich('injoignable', `Étiquetage Immich échoué (${reponseAssoc.status}).`, reponseAssoc.status);
+    }
+  }
+
   async retirerAssetAlbumImmich(baseUrl: string, apiKey: string, immichAlbumId: string, immichAssetId: string): Promise<void> {
     const reponse = await this.appeler(
       baseUrl,

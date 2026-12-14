@@ -408,6 +408,26 @@ export async function televerserPhotosAlbum(
     ajoutees.push(enrichirPhoto(contexte, scope, albumId, enregistre));
   }
 
+  const groupe = lireGroupe(scope);
+  if (ajoutees.length > 0 && groupe !== undefined) {
+    const nomGroupeNettoye = groupe.name.replace(/\//g, ' - ').trim();
+    const nomTag = nomGroupeNettoye !== '' ? `Attroupe/${nomGroupeNettoye}` : 'Attroupe';
+    try {
+      await client.appliquerTagAssetsImmich(
+        config.base_url,
+        apiKey,
+        nomTag,
+        ajoutees.map((p) => p.immich_asset_id),
+      );
+    } catch (erreur) {
+      // Tolérant : l'upload dans l'album a déjà réussi ; un défaut de permission `tag.*` ou d'API ne doit pas bloquer l'envoi.
+      contexte.journal.warn('immich.tag_ignore', {
+        album_id: albumId,
+        raison: erreur instanceof Error ? erreur.message : 'Erreur inconnue',
+      });
+    }
+  }
+
   return { photos: ajoutees };
 }
 

@@ -26,6 +26,7 @@ web d'Immich. Les clés portent des **permissions** ; celles qui nous concernent
 | `album.create`, `album.read`, `album.share` | créer et lire les albums |
 | `albumAsset.create`, `albumAsset.delete` | ajouter et retirer des médias d'un album |
 | `asset.upload`, `asset.view`, `asset.download` | envoyer un média, voir les vignettes, récupérer l'original |
+| `tag.create`, `tag.asset` | créer le tag du groupe (`Attroupe/<groupe>`) et l'appliquer aux médias envoyés *(facultatif : toléré si absent)* |
 | `sharedLink.create` | créer un lien de partage |
 
 Une clé mal dotée échoue vraisemblablement en `403`. À tester explicitement au branchement
