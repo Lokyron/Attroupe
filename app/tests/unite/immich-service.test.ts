@@ -2,6 +2,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { creerPorteeUtilisateur } from '../../server/db/portee-utilisateur.js';
+import { creerEvenement } from '../../server/db/queries/evenements.js';
 import { lireConfigImmich } from '../../server/db/queries/immich.js';
 import { creerScope } from '../../server/db/scope.js';
 import type { Contexte } from '../../server/http/contexte.js';
@@ -26,19 +27,20 @@ import { envValide } from '../fixtures/env.js';
 function creerDoubleImmich(): {
   fetchImmich: FetchImmich;
   dnsLookup: DnsLookupImmich;
-  appels: Array<{ methode: string; url: string; headers: Headers }>;
+  appels: Array<{ methode: string; url: string; headers: Headers; bodyTexte: string | undefined }>;
   assetsParAlbum: Map<string, Array<{ id: string; type: 'IMAGE' | 'VIDEO'; fileCreatedAt: string }>>;
   prochainStatutUpload?: number;
 } {
   let compteur = 0;
-  const appels: Array<{ methode: string; url: string; headers: Headers }> = [];
+  const appels: Array<{ methode: string; url: string; headers: Headers; bodyTexte: string | undefined }> = [];
   const assetsParAlbum = new Map<string, Array<{ id: string; type: 'IMAGE' | 'VIDEO'; fileCreatedAt: string }>>();
 
   const fetchImmich: FetchImmich = async (input, init) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
     const methode = (init?.method ?? 'GET').toUpperCase();
     const headers = new Headers(init?.headers);
-    appels.push({ methode, url, headers });
+    const bodyTexte = typeof init?.body === 'string' ? init.body : undefined;
+    appels.push({ methode, url, headers, bodyTexte });
 
     const chemin = new URL(url).pathname.replace(/^\/api/, '');
     if (methode === 'GET' && chemin === '/users/me') {
@@ -377,5 +379,80 @@ describe('service Immich & Photos (unité)', () => {
 
     supprimerConfigurationImmich(d.scopeA);
     expect(detailGroupe(d.scopeA).fonctionnalites.photos).toBe(false);
+  });
+
+  it('préfixe le nom du groupe et renseigne la description Immich (avec la date de l’événement si lié)', async () => {
+    await configurerImmich(contexte, d.scopeA, {
+      base_url: 'https://photos.exemple.fr/api',
+      api_key: 'cle-a',
+    });
+
+    // 1. Album libre (sans événement lié)
+    const albumLibre = await creerAlbumGroupe(contexte, d.scopeA, { title: 'Souvenirs divers' });
+    expect(albumLibre.title).toBe('Souvenirs divers');
+
+    // 2. Album lié à un événement sur un seul jour
+    const evUnJour = creerEvenement(d.scopeA, {
+      title: 'Soirée raclette',
+      description: null,
+      location_name: null,
+      location_address: null,
+      location_lat: null,
+      location_lon: null,
+      all_day: false,
+      starts_at: '2026-12-14T19:00:00Z',
+      ends_at: '2026-12-14T22:00:00Z',
+      time_zone: 'Europe/Paris',
+      arrival_note: null,
+      host_membership_id: null,
+      currency_code: null,
+      capacity: null,
+    });
+    const albumUnJour = await creerAlbumGroupe(contexte, d.scopeA, {
+      title: 'Photos raclette',
+      event_id: evUnJour.id,
+    });
+    expect(albumUnJour.title).toBe('Photos raclette');
+
+    // 3. Album lié à un événement multi-jours
+    const evMultiJours = creerEvenement(d.scopeA, {
+      title: 'Week-end ski',
+      description: null,
+      location_name: null,
+      location_address: null,
+      location_lat: null,
+      location_lon: null,
+      all_day: false,
+      starts_at: '2027-01-15T18:00:00Z',
+      ends_at: '2027-01-17T16:00:00Z',
+      time_zone: 'Europe/Paris',
+      arrival_note: null,
+      host_membership_id: null,
+      currency_code: null,
+      capacity: null,
+    });
+    await creerAlbumGroupe(contexte, d.scopeA, {
+      title: 'Photos ski',
+      event_id: evMultiJours.id,
+    });
+
+    const creationsImmich = double.appels
+      .filter((a) => a.methode === 'POST' && a.url.endsWith('/albums'))
+      .map((a) => JSON.parse(a.bodyTexte ?? '{}') as { albumName?: string; description?: string });
+
+    expect(creationsImmich).toEqual([
+      {
+        albumName: '[Groupe A] Souvenirs divers',
+        description: 'Groupe Attroupe : Groupe A',
+      },
+      {
+        albumName: '[Groupe A] Photos raclette',
+        description: 'Groupe Attroupe : Groupe A\nÉvénement : Soirée raclette (du 14 décembre 2026)',
+      },
+      {
+        albumName: '[Groupe A] Photos ski',
+        description: 'Groupe Attroupe : Groupe A\nÉvénement : Week-end ski (du 15 janvier 2027 au 17 janvier 2027)',
+      },
+    ]);
   });
 });

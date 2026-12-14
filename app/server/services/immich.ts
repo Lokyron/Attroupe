@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { PorteeUtilisateur } from '../db/portee-utilisateur.js';
-import { lireEvenement } from '../db/queries/evenements.js';
+import { lireEvenement, type Evenement } from '../db/queries/evenements.js';
+import { lireGroupe } from '../db/queries/groupes.js';
 import { enregistrerActionGroupe } from '../db/queries/journal.js';
 import {
   creerAlbum,
@@ -195,6 +196,35 @@ export function listerAlbumsGroupe(contexte: Contexte, scope: GroupScope): Album
   return listerAlbums(scope).map((a) => enrichirAlbum(contexte, scope, a));
 }
 
+function formaterDatePourImmich(instantIso: string, timeZone: string): string {
+  const date = new Date(instantIso);
+  if (Number.isNaN(date.getTime())) return instantIso;
+  try {
+    return new Intl.DateTimeFormat('fr-FR', { timeZone, dateStyle: 'long' }).format(date);
+  } catch {
+    return new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', dateStyle: 'long' }).format(date);
+  }
+}
+
+function construireMetadonneesAlbumImmich(
+  titreAlbum: string,
+  nomGroupe: string | undefined,
+  evenement: Evenement | undefined,
+): { readonly albumName: string; readonly description?: string } {
+  const albumName = nomGroupe !== undefined ? `[${nomGroupe}] ${titreAlbum}` : titreAlbum;
+  const lignes: string[] = [];
+  if (nomGroupe !== undefined) {
+    lignes.push(`Groupe Attroupe : ${nomGroupe}`);
+  }
+  if (evenement !== undefined) {
+    const dateDebut = formaterDatePourImmich(evenement.starts_at, evenement.time_zone);
+    const dateFin = evenement.ends_at !== null ? formaterDatePourImmich(evenement.ends_at, evenement.time_zone) : null;
+    const periode = dateFin !== null && dateFin !== dateDebut ? `du ${dateDebut} au ${dateFin}` : `du ${dateDebut}`;
+    lignes.push(`Événement : ${evenement.title} (${periode})`);
+  }
+  return lignes.length > 0 ? { albumName, description: lignes.join('\n') } : { albumName };
+}
+
 export async function creerAlbumGroupe(
   contexte: Contexte,
   scope: GroupScope,
@@ -203,18 +233,27 @@ export async function creerAlbumGroupe(
   const config = exigerConfigImmich(scope);
   const eventId = entree.event_id ?? null;
 
+  let evenement: Evenement | undefined;
   if (eventId !== null) {
-    const evenement = lireEvenement(scope, eventId);
+    evenement = lireEvenement(scope, eventId);
     if (evenement === undefined) throw new ErreurHttp(404, 'evenement.introuvable');
     const existant = lireAlbumParEvenement(scope, eventId);
     if (existant !== undefined) throw new ErreurHttp(409, 'album.evenement_deja_lie');
   }
 
+  const groupe = lireGroupe(scope);
+  const metadonneesImmich = construireMetadonneesAlbumImmich(entree.title, groupe?.name, evenement);
+
   const apiKey = dechiffrerCle(contexte, config);
   const client = clientImmichDe(contexte);
   let immichAlbum: { id: string };
   try {
-    immichAlbum = await client.creerAlbumImmich(config.base_url, apiKey, entree.title);
+    immichAlbum = await client.creerAlbumImmich(
+      config.base_url,
+      apiKey,
+      metadonneesImmich.albumName,
+      metadonneesImmich.description,
+    );
   } catch (erreur) {
     if (erreur instanceof ErreurClientImmich && erreur.code === 'non_autorise') {
       throw new ErreurHttp(502, 'immich.non_autorise');
