@@ -32,6 +32,8 @@ function creerDoubleImmich(): {
   assetsParAlbum: Map<string, Array<{ id: string; type: 'IMAGE' | 'VIDEO'; fileCreatedAt: string }>>;
   prochainStatutUpload?: number;
   statutTags?: number;
+  modeV3?: boolean;
+  rechercheInvalide?: boolean;
 } {
   let compteur = 0;
   const appels: Array<{ methode: string; url: string; headers: Headers; bodyTexte: string | undefined }> = [];
@@ -44,6 +46,8 @@ function creerDoubleImmich(): {
     assetsParAlbum: Map<string, Array<{ id: string; type: 'IMAGE' | 'VIDEO'; fileCreatedAt: string }>>;
     prochainStatutUpload?: number;
     statutTags?: number;
+    modeV3?: boolean;
+    rechercheInvalide?: boolean;
   } = {
     fetchImmich: null as unknown as FetchImmich,
     dnsLookup,
@@ -76,7 +80,22 @@ function creerDoubleImmich(): {
     }
     if (methode === 'GET' && chemin.startsWith('/albums/')) {
       const id = decodeURIComponent(chemin.slice('/albums/'.length));
-      return new Response(JSON.stringify({ id, assets: assetsParAlbum.get(id) ?? [] }), {
+      const corpsAlbum = double.modeV3 === true ? { id } : { id, assets: assetsParAlbum.get(id) ?? [] };
+      return new Response(JSON.stringify(corpsAlbum), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    if (methode === 'POST' && chemin === '/search/metadata') {
+      if (double.rechercheInvalide === true) {
+        return new Response(JSON.stringify({ inattendu: true }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      const corps = JSON.parse(bodyTexte ?? '{}') as { albumIds?: string[] };
+      const idAlbum = corps.albumIds?.[0] ?? '';
+      return new Response(JSON.stringify({ assets: { items: assetsParAlbum.get(idAlbum) ?? [], nextPage: null } }), {
         status: 200,
         headers: { 'content-type': 'application/json' },
       });
@@ -520,5 +539,33 @@ describe('service Immich & Photos (unité)', () => {
       { filename: 'photo2.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([7, 8, 9]) },
     ]);
     expect(photos).toHaveLength(1);
+  });
+
+  it('synchronise les photos sous Immich v3 via POST /search/metadata sans vider le cache local', async () => {
+    double.modeV3 = true;
+    await configurerImmich(contexte, d.scopeA, {
+      base_url: 'https://photos.exemple.fr/api',
+      api_key: 'cle-a',
+    });
+    const album = await creerAlbumGroupe(contexte, d.scopeA, { title: 'Album v3' });
+
+    const { photos: envoyees } = await televerserPhotosAlbum(contexte, d.scopeA, album.id, [
+      { filename: 'vacances.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([1, 2, 3]) },
+    ]);
+    expect(envoyees).toHaveLength(1);
+    const idImmich = envoyees[0]?.immich_asset_id ?? '';
+    double.assetsParAlbum.set(album.immich_album_id, [
+      { id: idImmich, type: 'IMAGE', fileCreatedAt: '2026-12-14T15:00:00Z' },
+    ]);
+
+    const resync = await listerPhotosAlbum(contexte, d.scopeA, album.id, true);
+    expect(resync.photos).toHaveLength(1);
+    expect(resync.photos[0]?.immich_asset_id).toBe(idImmich);
+
+    // Si Immich renvoie un format inattendu sur /search/metadata, le cache local est préservé (sync_status='error').
+    double.rechercheInvalide = true;
+    const apresErreur = await listerPhotosAlbum(contexte, d.scopeA, album.id, true);
+    expect(apresErreur.album.sync_status).toBe('error');
+    expect(apresErreur.photos).toHaveLength(1);
   });
 });

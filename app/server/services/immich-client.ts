@@ -282,16 +282,7 @@ export class ClientImmich {
     return { id: corps['id'] };
   }
 
-  async listerAssetsAlbumImmich(baseUrl: string, apiKey: string, immichAlbumId: string): Promise<AssetImmich[]> {
-    const reponse = await this.appeler(baseUrl, `/albums/${encodeURIComponent(immichAlbumId)}`, { method: 'GET' }, apiKey);
-    if (reponse.status === 401 || reponse.status === 403) {
-      throw new ErreurClientImmich('non_autorise', 'Clé Immich refusée.', reponse.status);
-    }
-    if (!reponse.ok) {
-      throw new ErreurClientImmich('injoignable', `Lecture d'album Immich échouée (${reponse.status}).`, reponse.status);
-    }
-    const corps = (await reponse.json().catch(() => null)) as Record<string, unknown> | null;
-    const bruts = corps !== null && Array.isArray(corps['assets']) ? corps['assets'] : [];
+  private parserAssetsImmich(bruts: readonly unknown[]): AssetImmich[] {
     const assets: AssetImmich[] = [];
     for (const item of bruts) {
       if (typeof item !== 'object' || item === null) continue;
@@ -314,6 +305,61 @@ export class ClientImmich {
       });
     }
     return assets;
+  }
+
+  async listerAssetsAlbumImmich(baseUrl: string, apiKey: string, immichAlbumId: string): Promise<AssetImmich[]> {
+    const reponse = await this.appeler(baseUrl, `/albums/${encodeURIComponent(immichAlbumId)}`, { method: 'GET' }, apiKey);
+    if (reponse.status === 401 || reponse.status === 403) {
+      throw new ErreurClientImmich('non_autorise', 'Clé Immich refusée.', reponse.status);
+    }
+    if (!reponse.ok) {
+      throw new ErreurClientImmich('injoignable', `Lecture d'album Immich échouée (${reponse.status}).`, reponse.status);
+    }
+    const corps = (await reponse.json().catch(() => null)) as Record<string, unknown> | null;
+    if (corps === null) {
+      throw new ErreurClientImmich('reponse_invalide', "Réponse Immich invalide lors de la lecture d'album.");
+    }
+    // Immich v1/v2 renvoie `assets` dans GET /albums/{id} ; Immich v3+ l'omet et passe par POST /search/metadata.
+    if (Array.isArray(corps['assets'])) {
+      return this.parserAssetsImmich(corps['assets']);
+    }
+
+    const resultat: AssetImmich[] = [];
+    const PAGES_MAX = 40;
+    let page = 1;
+    while (page <= PAGES_MAX) {
+      const repRecherche = await this.appeler(
+        baseUrl,
+        '/search/metadata',
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ albumIds: [immichAlbumId], size: 250, page }),
+        },
+        apiKey,
+      );
+      if (repRecherche.status === 401 || repRecherche.status === 403) {
+        throw new ErreurClientImmich('non_autorise', 'Clé Immich refusée.', repRecherche.status);
+      }
+      if (!repRecherche.ok) {
+        throw new ErreurClientImmich('injoignable', `Recherche des médias Immich échouée (${repRecherche.status}).`, repRecherche.status);
+      }
+      const corpsRecherche = (await repRecherche.json().catch(() => null)) as Record<string, unknown> | null;
+      const blocAssets =
+        corpsRecherche !== null && typeof corpsRecherche['assets'] === 'object' && corpsRecherche['assets'] !== null
+          ? (corpsRecherche['assets'] as Record<string, unknown>)
+          : null;
+      if (blocAssets === null || !Array.isArray(blocAssets['items'])) {
+        throw new ErreurClientImmich('reponse_invalide', 'Réponse Immich invalide lors de la recherche des médias.');
+      }
+      resultat.push(...this.parserAssetsImmich(blocAssets['items']));
+      const pageSuivante = blocAssets['nextPage'];
+      if (typeof pageSuivante !== 'string' && typeof pageSuivante !== 'number') break;
+      const numSuivante = Number(pageSuivante);
+      if (!Number.isInteger(numSuivante) || numSuivante <= page) break;
+      page = numSuivante;
+    }
+    return resultat;
   }
 
   async televerserAssetImmich(

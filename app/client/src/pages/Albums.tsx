@@ -256,9 +256,11 @@ export function Albums({ groupId, albumId }: { groupId: string; albumId?: string
         setEnvoi({ fait, total: liste.length });
       }
       annulationEnvoi.current = null;
-      setEnvoi(null);
       // Route changée ou page quittée : l'envoi a été coupé et son compte rendu n'a plus d'écran où s'afficher.
-      if (albumCourant.current !== idAlbum) return;
+      if (albumCourant.current !== idAlbum) {
+        setEnvoi(null);
+        return;
+      }
       const messages: string[] = [];
       // « Au moins » : une requête coupée après réception du corps par le serveur a pu ajouter sa photo sans qu'on le sache.
       if (controle.signal.aborted) messages.push(t('photos.envoi_annule', { fait: String(fait - echecs.length), total: String(liste.length) }));
@@ -268,6 +270,7 @@ export function Albums({ groupId, albumId }: { groupId: string; albumId?: string
       }
       // Relecture même après annulation ou échec partiel : des fichiers ont pu partir.
       await chargerAlbum(idAlbum, true);
+      setEnvoi(null);
       // Concaténé, pas écrasé : la relecture a pu poser sa propre erreur, que la grille périmée rend indispensable.
       if (messages.length > 0 && albumCourant.current === idAlbum) {
         setErreur((courante) => [courante, ...messages].filter((m): m is string => m !== null && m !== '').join(' '));
@@ -427,28 +430,32 @@ export function Albums({ groupId, albumId }: { groupId: string; albumId?: string
                 e.preventDefault();
                 setSurvolDepot(true);
               }}
-              onDragLeave={() => setSurvolDepot(false)}
+              onDragLeave={(e) => {
+                if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return;
+                setSurvolDepot(false);
+              }}
               onDrop={surDepot}
             >
               <p className="discret">{t('photos.zone_depot')}</p>
               <div className="barre-compacte">
-                <label className="bouton bouton-primaire label-fichier">
-                  <span>{t('photos.choisir_fichiers')}</span>
-                  <input
-                    type="file"
-                    accept="image/*,video/*"
-                    multiple
-                    disabled={envoiEnCours}
-                    className="input-fichier-cache"
-                    onChange={(e) => {
-                      if (e.target.files !== null && e.target.files.length > 0) {
-                        void envoyerFichiers(e.target.files);
-                        e.target.value = '';
-                      }
-                    }}
-                  />
-                </label>
-                {envoi !== null && (
+                {envoi === null ? (
+                  <label className="bouton bouton-primaire bouton-fichier">
+                    <span>{t('photos.choisir_fichiers')}</span>
+                    <input
+                      type="file"
+                      accept="image/*,video/*"
+                      multiple
+                      disabled={envoiEnCours}
+                      className="champ-fichier-cache"
+                      onChange={(e) => {
+                        if (e.target.files !== null && e.target.files.length > 0) {
+                          void envoyerFichiers(e.target.files);
+                          e.target.value = '';
+                        }
+                      }}
+                    />
+                  </label>
+                ) : (
                   <button type="button" className="bouton-compact" onClick={() => annulationEnvoi.current?.abort()}>
                     {t('photos.envoi_annuler')}
                   </button>
