@@ -12,6 +12,8 @@ export interface EtatAgenda {
   readonly ancre: string;
   /** Horizon de la vue liste, en jours. */
   readonly joursListe: number;
+  /** En vue liste, affiche les événements passés plutôt qu'à venir. */
+  readonly passes?: boolean | undefined;
 }
 
 /** Un jour `AAAA-MM-JJ` qui existe au calendrier (le 31 février est refusé). */
@@ -28,10 +30,12 @@ export function lireEtatAgenda(requete: string, defaut: EtatAgenda): EtatAgenda 
   const date = params.get('date');
   const brut = params.get('jours');
   const jours = brut !== null && /^\d{1,4}$/.test(brut) ? Number(brut) : Number.NaN;
+  const passes = params.get('passes') === '1' ? true : defaut.passes;
   return {
     vue,
     ancre: jourValide(date) ? date : defaut.ancre,
     joursListe: Number.isInteger(jours) && jours >= 1 ? Math.min(jours, JOURS_LISTE_MAX) : defaut.joursListe,
+    ...(passes === true ? { passes: true } : {}),
   };
 }
 
@@ -39,5 +43,6 @@ export function lireEtatAgenda(requete: string, defaut: EtatAgenda): EtatAgenda 
 export function requeteAgenda(etat: EtatAgenda): string {
   const params = new URLSearchParams({ vue: etat.vue, date: etat.ancre });
   if (etat.joursListe !== JOURS_LISTE_DEFAUT) params.set('jours', String(etat.joursListe));
+  if (etat.passes === true) params.set('passes', '1');
   return `?${params.toString()}`;
 }

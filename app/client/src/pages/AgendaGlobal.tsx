@@ -40,6 +40,7 @@ import {
   type Abonnement,
   type AbonnementCree,
 } from '../api/flux';
+import { lireTableauDeBord } from '../api/tableau-de-bord';
 import type { Moi } from '../api/groupes';
 import { lienGoogleAgenda } from '../api/lien-google';
 import { ChampFuseau } from '../components/ChampFuseau';
@@ -66,6 +67,7 @@ import { useModeInterface } from '../hooks/useModeInterface';
 import { useSoumission } from '../hooks/useSoumission';
 import { useTableauDeBord } from '../hooks/useTableauDeBord';
 import { t, type CleTexte } from '../i18n';
+import { JOURS_LISTE_DEFAUT, JOURS_LISTE_MAX } from '../lib/etat-agenda';
 import { separerFragment } from '../lib/fragment-route';
 import { cleAccord } from '../lib/pluriel';
 import { cleStatutCompact, formaterDateEnClair, formaterDateEvenement } from './tableau/formats';
@@ -75,6 +77,7 @@ import {
   grouperParJour,
   lienElementCalendrier,
   nonTermines,
+  termines,
   type CouleurGroupe,
   type ElementCalendrier,
   type FiltreCalendrier,
@@ -740,6 +743,8 @@ export function AgendaGlobal({ moi }: { moi: Moi }) {
 
   const [ongletMobile, setOngletMobile] = useState<OngletMobile>('upcoming');
   const [vuePc, setVuePc] = useState<VuePc>('semaine');
+  const [afficherPasses, setAfficherPasses] = useState(false);
+  const [joursPasses, setJoursPasses] = useState(JOURS_LISTE_DEFAUT);
   const [filtre, setFiltre] = useState<FiltreCalendrier>('tous');
   const [jourSelectionne, setJourSelectionne] = useState<string>(jourActuel);
   const [selectionPc, setSelectionPc] = useState<SelectionAgenda | null>(null);
@@ -765,6 +770,13 @@ export function AgendaGlobal({ moi }: { moi: Moi }) {
   const navigation = useNavigationCalendrier('semaine');
   const tableau = useTableauDeBord();
   const fenetre = useFenetreCalendrier('semaine', navigation.ancre);
+  const lecturePasses = useLecture(
+    () =>
+      afficherPasses
+        ? lireTableauDeBord({ du: ajouterJours(jourActuel, -joursPasses), au: jourActuel })
+        : Promise.resolve(null),
+    [afficherPasses, jourActuel, joursPasses],
+  );
   const lecturePerso = useLecture(() => listerMonAgenda(), []);
   const lectureSources = useLecture(() => listerSources(), []);
   const lectureAbonnements = useLecture(() => listerAbonnements(), []);
@@ -823,6 +835,11 @@ export function AgendaGlobal({ moi }: { moi: Moi }) {
     return nonTermines(elementsCalendrier(donneesTableau, filtre), new Date(), jourActuel);
   }, [donneesTableau, filtre, jourActuel]);
 
+  const elementsPasses = useMemo(() => {
+    if (lecturePasses.donnees === null) return [];
+    return termines(elementsCalendrier(lecturePasses.donnees, filtre), new Date(), jourActuel);
+  }, [lecturePasses.donnees, filtre, jourActuel]);
+
   const elementsSemaine = useMemo(() => {
     if (donneesFenetre === null) return [];
     return elementsCalendrier(donneesFenetre, filtre);
@@ -833,13 +850,15 @@ export function AgendaGlobal({ moi }: { moi: Moi }) {
   const parJourSemaine = useMemo(() => grouperParJour(elementsSemaine), [elementsSemaine]);
   const parJourAVenir = useMemo(() => grouperParJour(elementsAVenir), [elementsAVenir]);
   const datesAVenir = useMemo(() => Array.from(parJourAVenir.keys()).sort(), [parJourAVenir]);
+  const parJourPasses = useMemo(() => grouperParJour(elementsPasses), [elementsPasses]);
+  const datesPasses = useMemo(() => Array.from(parJourPasses.keys()).sort((a, b) => b.localeCompare(a)), [parJourPasses]);
 
   const evenementsRaccourcis = useMemo(() => {
     if (donneesTableau === null) return [];
     return nonTermines(elementsCalendrier(donneesTableau, 'groupes'), new Date(), jourActuel).slice(0, 5);
   }, [donneesTableau, jourActuel]);
 
-  const elementsCandidatsPc = vuePc === 'semaine' ? elementsSemaine : elementsAVenir;
+  const elementsCandidatsPc = vuePc === 'semaine' ? elementsSemaine : afficherPasses ? elementsPasses : elementsAVenir;
   const elementSelectionnePc = useMemo(() => {
     if (elementsCandidatsPc.length === 0) return null;
     if (selectionPc !== null) {
@@ -884,7 +903,12 @@ export function AgendaGlobal({ moi }: { moi: Moi }) {
   }, [estTelephone, groupeSelectionneId, evtSelectionneId]);
 
   const toutRafraichirCalendrier = async (): Promise<void> => {
-    await Promise.all([tableau.rafraichir(), fenetre.recharger(), lecturePerso.rafraichir()]);
+    await Promise.all([
+      tableau.rafraichir(),
+      fenetre.recharger(),
+      lecturePerso.rafraichir(),
+      ...(afficherPasses ? [lecturePasses.rafraichir()] : []),
+    ]);
   };
 
   const naviguerSemaineMobile = (delta: -1 | 0 | 1): void => {
@@ -1426,36 +1450,89 @@ export function AgendaGlobal({ moi }: { moi: Moi }) {
             {barreFiltresMobile}
 
             {ongletMobile === 'upcoming' ? (
-              <ChargementPage
-                etat={tableau.etat}
-                erreur={tableau.erreur}
-                onReessayer={tableau.recharger}
-                squelette={<SqueletteCarte />}
-              >
-                {datesAVenir.length > 0 ? (
-                  <div className="m-stack">
-                    {datesAVenir.map((jour) => (
-                      <div key={jour} className="m-day-group">
-                        <div className="m-day-label">{libelleEnteteJour(jour, jourActuel)}</div>
-                        {(parJourAVenir.get(jour) ?? []).map(rendreLigneAgendaMobile)}
+              <>
+                <div className="m-pills-row" role="group" aria-label={t('agenda.vues')}>
+                  <button
+                    type="button"
+                    className={`m-pill${!afficherPasses ? ' m-is-active' : ''}`}
+                    aria-pressed={!afficherPasses}
+                    onClick={() => setAfficherPasses(false)}
+                  >
+                    {t('agenda.a_venir')}
+                  </button>
+                  <button
+                    type="button"
+                    className={`m-pill${afficherPasses ? ' m-is-active' : ''}`}
+                    aria-pressed={afficherPasses}
+                    onClick={() => setAfficherPasses(true)}
+                  >
+                    {t('agenda.passes')}
+                  </button>
+                </div>
+
+                {afficherPasses ? (
+                  <ChargementPage
+                    etat={lecturePasses.etat}
+                    erreur={lecturePasses.erreur}
+                    onReessayer={lecturePasses.recharger}
+                    squelette={<SqueletteCarte />}
+                  >
+                    {datesPasses.length > 0 ? (
+                      <div className="m-stack">
+                        {datesPasses.map((jour) => (
+                          <div key={jour} className="m-day-group">
+                            <div className="m-day-label">{libelleEnteteJour(jour, jourActuel)}</div>
+                            {(parJourPasses.get(jour) ?? []).map(rendreLigneAgendaMobile)}
+                          </div>
+                        ))}
                       </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="m-empty">
-                    <p>{t('tableau.calendrier_vide')}</p>
-                    {moi.groupes.length > 0 && (
-                      <button
-                        type="button"
-                        className="m-btn m-btn--primary"
-                        onClick={() => ouvrirCreationEvenement()}
-                      >
-                        {t('agenda.nouvel_evenement')}
-                      </button>
+                    ) : (
+                      <div className="m-empty">
+                        <p>{t('agenda.aucun_passe')}</p>
+                      </div>
                     )}
-                  </div>
+                    <button
+                      type="button"
+                      className="m-btn m-btn--secondary"
+                      disabled={joursPasses >= JOURS_LISTE_MAX}
+                      onClick={() => setJoursPasses((j) => Math.min(JOURS_LISTE_MAX, j + JOURS_LISTE_DEFAUT))}
+                    >
+                      {t('agenda.jours_precedents')}
+                    </button>
+                  </ChargementPage>
+                ) : (
+                  <ChargementPage
+                    etat={tableau.etat}
+                    erreur={tableau.erreur}
+                    onReessayer={tableau.recharger}
+                    squelette={<SqueletteCarte />}
+                  >
+                    {datesAVenir.length > 0 ? (
+                      <div className="m-stack">
+                        {datesAVenir.map((jour) => (
+                          <div key={jour} className="m-day-group">
+                            <div className="m-day-label">{libelleEnteteJour(jour, jourActuel)}</div>
+                            {(parJourAVenir.get(jour) ?? []).map(rendreLigneAgendaMobile)}
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="m-empty">
+                        <p>{t('tableau.calendrier_vide')}</p>
+                        {moi.groupes.length > 0 && (
+                          <button
+                            type="button"
+                            className="m-btn m-btn--primary"
+                            onClick={() => ouvrirCreationEvenement()}
+                          >
+                            {t('agenda.nouvel_evenement')}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </ChargementPage>
                 )}
-              </ChargementPage>
+              </>
             ) : (
               <>
                 <div className="m-carte" style={{ padding: 'var(--espace-3)' }}>
@@ -1846,23 +1923,47 @@ export function AgendaGlobal({ moi }: { moi: Moi }) {
             </ChargementPage>
           ) : (
             <ChargementPage
-              etat={tableau.etat}
-              erreur={tableau.erreur}
-              onReessayer={tableau.recharger}
+              etat={afficherPasses ? lecturePasses.etat : tableau.etat}
+              erreur={afficherPasses ? lecturePasses.erreur : tableau.erreur}
+              onReessayer={afficherPasses ? lecturePasses.recharger : tableau.recharger}
               squelette={<SqueletteCarte />}
             >
               <section className="d-carte">
                 <div className="d-carte-head">
                   <h2 className="d-carte-title">
                     <IconeListe className="icone-sm" />
-                    <span>{`${t('agenda.a_venir')} (${elementsAVenir.length})`}</span>
+                    <span>
+                      {afficherPasses
+                        ? `${t('agenda.passes')} (${elementsPasses.length})`
+                        : `${t('agenda.a_venir')} (${elementsAVenir.length})`}
+                    </span>
                   </h2>
+                  <div className="segmented" role="group" aria-label={t('agenda.vues')}>
+                    <button
+                      type="button"
+                      aria-pressed={!afficherPasses}
+                      className={`seg-btn${!afficherPasses ? ' is-active' : ''}`}
+                      onClick={() => setAfficherPasses(false)}
+                    >
+                      {t('agenda.a_venir')}
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={afficherPasses}
+                      className={`seg-btn${afficherPasses ? ' is-active' : ''}`}
+                      onClick={() => setAfficherPasses(true)}
+                    >
+                      {t('agenda.passes')}
+                    </button>
+                  </div>
                 </div>
-                {elementsAVenir.length === 0 ? (
-                  <div className="empty-state">{t('tableau.calendrier_vide')}</div>
+                {(afficherPasses ? elementsPasses : elementsAVenir).length === 0 ? (
+                  <div className="empty-state">
+                    {t(afficherPasses ? 'agenda.aucun_passe' : 'tableau.calendrier_vide')}
+                  </div>
                 ) : (
                   <div className="stack-sm">
-                    {elementsAVenir.map((el) => {
+                    {(afficherPasses ? elementsPasses : elementsAVenir).map((el) => {
                       const couleur =
                         el.sorte === 'perso' ? 'violet' : (couleurParGroupe.get(el.group_id) ?? 'indigo');
                       const isSel =
@@ -1931,6 +2032,18 @@ export function AgendaGlobal({ moi }: { moi: Moi }) {
                         </div>
                       );
                     })}
+                  </div>
+                )}
+                {afficherPasses && (
+                  <div style={{ marginTop: '0.75rem' }}>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      disabled={joursPasses >= JOURS_LISTE_MAX}
+                      onClick={() => setJoursPasses((j) => Math.min(JOURS_LISTE_MAX, j + JOURS_LISTE_DEFAUT))}
+                    >
+                      {t('agenda.jours_precedents')}
+                    </button>
                   </div>
                 )}
               </section>

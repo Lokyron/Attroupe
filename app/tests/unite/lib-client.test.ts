@@ -87,6 +87,7 @@ describe('état de l’agenda dans l’URL', () => {
     for (const etat of [
       { vue: 'semaine', ancre: '2027-03-12', joursListe: 30 },
       { vue: 'liste', ancre: '2027-12-31', joursListe: 120 },
+      { vue: 'liste', ancre: '2027-12-31', joursListe: 30, passes: true },
       { vue: 'mois', ancre: '2028-02-29', joursListe: 30 },
     ] as const) {
       expect(lireEtatAgenda(requeteAgenda(etat).slice(1), defaut)).toEqual(etat);

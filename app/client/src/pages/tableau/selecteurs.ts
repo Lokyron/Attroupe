@@ -190,6 +190,12 @@ export function prochainEvenement(
   return nonTermines(elements, maintenant, jourActuel)[0] ?? null;
 }
 
+function estNonTermine(el: ElementCalendrier, instant: number, jourActuel: string): boolean {
+  if (el.all_day) return (joursDe(el).at(-1) ?? jourDeDebut(el)) >= jourActuel;
+  const fin = new Date(el.ends_at ?? el.starts_at).getTime();
+  return Number.isNaN(fin) ? jourDeDebut(el) >= jourActuel : fin >= instant;
+}
+
 /** Les éléments pas encore terminés (voir `prochainEvenement` pour la règle de fin), dans l'ordre d'entrée. */
 export function nonTermines(
   elements: readonly ElementCalendrier[],
@@ -197,11 +203,19 @@ export function nonTermines(
   jourActuel: string,
 ): ElementCalendrier[] {
   const instant = maintenant.getTime();
-  return elements.filter((el) => {
-    if (el.all_day) return (joursDe(el).at(-1) ?? jourDeDebut(el)) >= jourActuel;
-    const fin = new Date(el.ends_at ?? el.starts_at).getTime();
-    return Number.isNaN(fin) ? jourDeDebut(el) >= jourActuel : fin >= instant;
-  });
+  return elements.filter((el) => estNonTermine(el, instant, jourActuel));
+}
+
+/** Éléments déjà terminés (passés), triés du plus récent au plus ancien. */
+export function termines(
+  elements: readonly ElementCalendrier[],
+  maintenant: Date,
+  jourActuel: string,
+): ElementCalendrier[] {
+  const instant = maintenant.getTime();
+  return elements
+    .filter((el) => !estNonTermine(el, instant, jourActuel))
+    .sort((a, b) => b.starts_at.localeCompare(a.starts_at));
 }
 
 /** Nombre de réponses en attente montrées dans le bloc « à traiter » : au-delà, il noierait le reste de l'écran. */

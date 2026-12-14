@@ -21,10 +21,12 @@ import { cleAccord } from '../lib/pluriel';
 type Vue = VueAgenda;
 
 /** Fenêtre à demander au serveur : la grille affichée, élargie d'un jour (les jours sont lus dans le fuseau de l'événement, la fenêtre en UTC). */
-function fenetre(vue: Vue, ancre: string, joursListe: number): { du: string; au?: string } {
+function fenetre(vue: Vue, ancre: string, joursListe: number, passes: boolean): { du: string; au?: string } {
   if (vue === 'liste') {
-    const debut = aujourdhui();
-    return { du: debut, au: ajouterJours(debut, joursListe) };
+    const ref = aujourdhui();
+    return passes
+      ? { du: ajouterJours(ref, -joursListe), au: ref }
+      : { du: ref, au: ajouterJours(ref, joursListe) };
   }
   const jours = vue === 'mois' ? grilleMois(ancre).flat() : joursDeSemaine(ancre);
   return { du: ajouterJours(jours[0] ?? ancre, -1), au: ajouterJours(jours[jours.length - 1] ?? ancre, 1) };
@@ -75,7 +77,7 @@ export function Agenda({ groupId }: { groupId: string }) {
   // Vue, ancre et horizon de la liste vivent dans le fragment d'URL (`?vue=…&date=…&jours=…`) : un lien collé rouvre la même
   // vue, et le rechargement ne perd pas la position. Une valeur absente ou invalide retombe sur le défaut.
   const fragment = useFragment();
-  const { vue, ancre, joursListe } = useMemo(
+  const { vue, ancre, joursListe, passes } = useMemo(
     () =>
       lireEtatAgenda(separerFragment(fragment).requete, {
         vue: 'semaine',
@@ -84,8 +86,9 @@ export function Agenda({ groupId }: { groupId: string }) {
       }),
     [fragment],
   );
+  const modePasses = passes === true;
   const changerEtat = (suite: Partial<EtatAgenda>): void =>
-    remplacerFragment(`#/groupe/${encodeURIComponent(groupId)}/agenda${requeteAgenda({ vue, ancre, joursListe, ...suite })}`);
+    remplacerFragment(`#/groupe/${encodeURIComponent(groupId)}/agenda${requeteAgenda({ vue, ancre, joursListe, passes, ...suite })}`);
   const setVue = (v: Vue): void => changerEtat({ vue: v });
   const setAncre = (a: string): void => changerEtat({ ancre: a });
   const [evenements, setEvenements] = useState<Evenement[]>([]);
@@ -122,7 +125,7 @@ export function Agenda({ groupId }: { groupId: string }) {
   useEffect(() => {
     setErreur(null);
     let abandonne = false;
-    const f = fenetre(vue, ancre, joursListe);
+    const f = fenetre(vue, ancre, joursListe, modePasses);
     Promise.all([listerEvenements(groupId, f), listerDisponibilitesGroupe(groupId, f)])
       .then(([lus, dispos]) => {
         if (!abandonne) {
@@ -136,7 +139,7 @@ export function Agenda({ groupId }: { groupId: string }) {
     return () => {
       abandonne = true;
     };
-  }, [groupId, vue, ancre, joursListe]);
+  }, [groupId, vue, ancre, joursListe, modePasses]);
 
   const parJour = useMemo(() => {
     const regroupes = new Map<string, Evenement[]>();
@@ -180,7 +183,9 @@ export function Agenda({ groupId }: { groupId: string }) {
       ? libelleMois(ancre)
       : vue === 'semaine'
         ? t('agenda.semaine_du', { jour: libelleJour(semaine[0] ?? ancre, { day: 'numeric', month: 'long' }) })
-        : t('agenda.a_venir');
+        : modePasses
+          ? t('agenda.passes')
+          : t('agenda.a_venir');
 
   return (
     <section className="page-groupe-pile">
@@ -284,27 +289,53 @@ export function Agenda({ groupId }: { groupId: string }) {
 
         {vue === 'liste' && (
           <>
-            <h3 className="sous-titre-compact">{titre}</h3>
-            {evenements.length === 0 && disponibilites.length === 0 && <p className="discret">{t('agenda.aucun')}</p>}
+            <div className="agenda-outils-haut" style={{ marginBottom: '0.75rem' }}>
+              <h3 className="sous-titre-compact" style={{ margin: 0 }}>{titre}</h3>
+              <div className="barre-onglets" role="group" aria-label={t('agenda.vues')}>
+                <button
+                  type="button"
+                  aria-pressed={!modePasses}
+                  onClick={() => changerEtat({ passes: undefined, joursListe: JOURS_LISTE_DEFAUT })}
+                >
+                  {t('agenda.a_venir')}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={modePasses}
+                  onClick={() => changerEtat({ passes: true, joursListe: JOURS_LISTE_DEFAUT })}
+                >
+                  {t('agenda.passes')}
+                </button>
+              </div>
+            </div>
+            {evenements.length === 0 && disponibilites.length === 0 && (
+              <p className="discret">{t(modePasses ? 'agenda.aucun_passe' : 'agenda.aucun')}</p>
+            )}
             <ul className="jours">
-              {[...new Set([...parJour.keys(), ...disposParJour.keys()])].sort().map((jour) => (
-                <li key={jour}>
-                  <h3>
-                    <time dateTime={jour}>{libelleJour(jour)}</time>
-                  </h3>
-                  {(parJour.get(jour) ?? []).map((e) => (
-                    <LigneEvenement key={e.id} groupId={groupId} e={e} onChoisir={ouvrirEvenement} />
-                  ))}
-                  {(disposParJour.get(jour) ?? []).map((d) => (
-                    <LigneDisponibilite key={`${d.id}-${d.membership_id}`} d={d} />
-                  ))}
-                </li>
-              ))}
+              {[...new Set([...parJour.keys(), ...disposParJour.keys()])]
+                .sort((a, b) => (modePasses ? b.localeCompare(a) : a.localeCompare(b)))
+                .map((jour) => (
+                  <li key={jour}>
+                    <h3>
+                      <time dateTime={jour}>{libelleJour(jour)}</time>
+                    </h3>
+                    {(parJour.get(jour) ?? []).map((e) => (
+                      <LigneEvenement key={e.id} groupId={groupId} e={e} onChoisir={ouvrirEvenement} />
+                    ))}
+                    {(disposParJour.get(jour) ?? []).map((d) => (
+                      <LigneDisponibilite key={`${d.id}-${d.membership_id}`} d={d} />
+                    ))}
+                  </li>
+                ))}
             </ul>
             <p className="barre-compacte">
-              <button type="button" className="bouton-compact" disabled={joursListe >= JOURS_LISTE_MAX}
-                onClick={() => changerEtat({ joursListe: Math.min(JOURS_LISTE_MAX, joursListe + JOURS_LISTE_DEFAUT) })}>
-                {t('agenda.jours_suivants')}
+              <button
+                type="button"
+                className="bouton-compact"
+                disabled={joursListe >= JOURS_LISTE_MAX}
+                onClick={() => changerEtat({ joursListe: Math.min(JOURS_LISTE_MAX, joursListe + JOURS_LISTE_DEFAUT) })}
+              >
+                {t(modePasses ? 'agenda.jours_precedents' : 'agenda.jours_suivants')}
               </button>
             </p>
           </>

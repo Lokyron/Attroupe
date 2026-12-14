@@ -12,6 +12,7 @@ import {
   lienElementCalendrier,
   prochainEvenement,
   nonTermines,
+  termines,
   dateEnClair,
   partiesSolde,
   actionsAttendues,
@@ -458,6 +459,22 @@ describe('éléments non terminés', () => {
     );
     expect(nonTermines(el, new Date('2027-03-10T08:30:00Z'), '2027-03-10')).toHaveLength(1);
     expect(nonTermines(el, new Date('2027-03-10T14:00:00Z'), '2027-03-10')).toEqual([]);
+  });
+
+  it('retourne les éléments terminés triés du plus récent au plus ancien', () => {
+    const el = elementsCalendrier(
+      {
+        evenements: [
+          groupe('a', 'Ancien', '2027-03-01T19:00:00Z', { all_day: false, ends_at: '2027-03-01T22:00:00Z' }),
+          groupe('a', 'Récent', '2027-03-09T19:00:00Z', { all_day: false, ends_at: '2027-03-09T22:00:00Z' }),
+          groupe('a', 'Futur', '2027-03-15T19:00:00Z', { all_day: false, ends_at: '2027-03-15T22:00:00Z' }),
+        ],
+        evenements_perso: [],
+      },
+      'tous',
+    );
+    const passes = termines(el, new Date('2027-03-10T14:00:00Z'), '2027-03-10');
+    expect(passes.map((p) => p.title)).toEqual(['Récent', 'Ancien']);
   });
 });
 
