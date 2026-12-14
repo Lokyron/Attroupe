@@ -9,11 +9,12 @@ import { fuseauValide, schemaInscription } from './auth.js';
 // eslint-disable-next-line no-control-regex -- on refuse précisément les caractères de contrôle
 const SANS_CONTROLE = /^[^\u0000-\u001f\u007f]*$/;
 const nomGroupe = z.string().trim().min(1).max(80).regex(SANS_CONTROLE);
+const iconeGroupe = z.string().trim().min(1).max(16).regex(SANS_CONTROLE).nullable();
 const devise = z.string().regex(/^[A-Z]{3}$/);
 const fuseau = z.string().min(1).max(64).refine(fuseauValide);
 
 export const schemaModificationGroupe = z
-  .strictObject({ name: nomGroupe, default_currency_code: devise, time_zone: fuseau })
+  .strictObject({ name: nomGroupe, icon: iconeGroupe, default_currency_code: devise, time_zone: fuseau })
   .partial()
   .refine((v) => Object.keys(v).length > 0);
 
@@ -36,6 +37,7 @@ export const schemaInvitation = z.union([
 
 export const schemaCreationGroupe = z.strictObject({
   name: nomGroupe,
+  icon: iconeGroupe.default(null),
   default_currency_code: devise.default('EUR'),
   time_zone: fuseau.default('Europe/Paris'),
 });

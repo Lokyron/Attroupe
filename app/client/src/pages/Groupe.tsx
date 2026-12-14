@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { SelecteurIconeGroupe } from '../components/SelecteurIconeGroupe';
 import { ajouterJours, aujourdhui } from '../agenda/dates';
 import {
   listerDepenses,
@@ -236,11 +237,13 @@ export function Groupe({
   groupes = [],
   serviceEmail,
   onQuitte,
+  onGroupeModifie,
 }: {
   groupId: string;
   groupes?: readonly GroupeResume[];
   serviceEmail?: 'actif' | 'non_configure';
   onQuitte: () => void;
+  onGroupeModifie?: () => void;
 }) {
   const modeInterface = useModeInterface();
   const estTelephone = modeInterface === 'telephone';
@@ -286,6 +289,7 @@ export function Groupe({
   const [supprimerOuvert, setSupprimerOuvert] = useState(false);
   const [editionParametres, setEditionParametres] = useState(false);
   const [nomEdite, setNomEdite] = useState('');
+  const [iconeEditee, setIconeEditee] = useState<string | null>(null);
   const [deviseEditee, setDeviseEditee] = useState('');
   const [fuseauEdite, setFuseauEdite] = useState('');
   const [debrancherOuvert, setDebrancherOuvert] = useState(false);
@@ -1139,6 +1143,7 @@ export function Groupe({
             className="bouton-compact"
             onClick={() => {
               setNomEdite(groupe.name);
+              setIconeEditee(groupe.icon);
               setDeviseEditee(groupe.default_currency_code);
               setFuseauEdite(groupe.time_zone);
               setEditionParametres(true);
@@ -1158,9 +1163,11 @@ export function Groupe({
               async () => {
                 await modifierGroupe(groupId, {
                   name: nomEdite.trim(),
+                  icon: iconeEditee !== null && iconeEditee.trim() !== '' ? iconeEditee.trim() : null,
                   default_currency_code: deviseEditee.trim().toUpperCase(),
                   time_zone: fuseauEdite.trim(),
                 });
+                onGroupeModifie?.();
                 await rafraichir();
               },
               () => {
@@ -1174,6 +1181,7 @@ export function Groupe({
             {t('groupe.champ_nom')}
             <input type="text" value={nomEdite} maxLength={80} onChange={(e) => setNomEdite(e.target.value)} required />
           </label>
+          <SelecteurIconeGroupe valeur={iconeEditee} nomGroupe={nomEdite} onChange={setIconeEditee} />
           <div className="grille-champs-2">
             <label>
               {t('groupe.champ_devise')}

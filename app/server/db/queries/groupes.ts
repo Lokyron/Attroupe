@@ -12,6 +12,7 @@ import { executerEnTransaction, preparer } from '../sql.js';
 const ligneGroupe = z.object({
   name: z.string(),
   slug: z.string(),
+  icon: z.string().nullable(),
   default_currency_code: z.string(),
   time_zone: z.string(),
   created_at: z.string(),
@@ -29,6 +30,7 @@ export function lireGroupe(scope: GroupScope): Groupe | undefined {
 
 export interface ModificationGroupe {
   readonly name?: string | undefined;
+  readonly icon?: string | null | undefined;
   readonly default_currency_code?: string | undefined;
   readonly time_zone?: string | undefined;
 }
@@ -43,10 +45,14 @@ export function modifierGroupe(scope: GroupScope, champs: ModificationGroupe, ma
     if (preparer(base, 'SELECT 1 FROM currencies WHERE code = ?').get(champs.default_currency_code) === undefined) return 'devise_inconnue';
   }
   const sets: string[] = [];
-  const valeurs: string[] = [];
+  const valeurs: (string | null)[] = [];
   if (champs.name !== undefined) {
     sets.push('name = ?');
     valeurs.push(champs.name);
+  }
+  if (champs.icon !== undefined) {
+    sets.push('icon = ?');
+    valeurs.push(champs.icon);
   }
   if (champs.default_currency_code !== undefined) {
     sets.push('default_currency_code = ?');
@@ -78,6 +84,7 @@ export function supprimerGroupe(scope: GroupScope, maintenant: string): boolean 
 
 export interface NouveauGroupe {
   readonly name: string;
+  readonly icon?: string | null | undefined;
   readonly default_currency_code: string;
   readonly time_zone: string;
 }
@@ -111,9 +118,9 @@ export function creerGroupe(portee: PorteeUtilisateur, nouveau: NouveauGroupe, m
     const slug = `${racineDeSlug(nouveau.name)}-${randomBytes(4).toString('hex')}`;
     preparer(
       base,
-      `INSERT INTO groups (id, name, slug, default_currency_code, time_zone, created_by_user_id, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(groupId, nouveau.name, slug, nouveau.default_currency_code, nouveau.time_zone, portee.userId, maintenant, maintenant);
+      `INSERT INTO groups (id, name, slug, icon, default_currency_code, time_zone, created_by_user_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(groupId, nouveau.name, slug, nouveau.icon ?? null, nouveau.default_currency_code, nouveau.time_zone, portee.userId, maintenant, maintenant);
     preparer(
       base,
       `INSERT INTO memberships (id, group_id, user_id, role, status, joined_at, created_at, updated_at)

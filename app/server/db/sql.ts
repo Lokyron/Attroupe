@@ -674,7 +674,7 @@ export function preparer(base: Base, texte: string): Requete {
  * `PorteeUtilisateur`, jamais un identifiant nu.
  */
 export const TEXTES_TRANSVERSES: readonly string[] = Object.freeze([
-  `SELECT g.id AS group_id, g.name AS name, g.slug AS slug, m.id AS membership_id, m.role AS role
+  `SELECT g.id AS group_id, g.name AS name, g.slug AS slug, g.icon AS icon, m.id AS membership_id, m.role AS role
    FROM memberships AS m JOIN groups AS g ON g.id = m.group_id
    WHERE m.user_id = ? AND m.status = 'active' AND g.deleted_at IS NULL
    ORDER BY g.name, g.id`,

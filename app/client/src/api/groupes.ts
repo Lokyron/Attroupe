@@ -27,6 +27,7 @@ export interface Moi {
 export interface GroupeResume {
   group_id: string;
   name: string;
+  icon: string | null;
   role: Role;
 }
 
@@ -66,6 +67,7 @@ export interface Apercu {
 export interface DetailGroupe {
   id: string;
   name: string;
+  icon: string | null;
   default_currency_code: string;
   time_zone: string;
   archived_at: string | null;
@@ -93,7 +95,12 @@ export async function lireMoi(): Promise<Moi> {
     time_zone: texte(champ(r, 'time_zone')),
     personal_agenda_visibility: visibilitePartage(champ(r, 'personal_agenda_visibility')),
     cross_group_links_visible: booleen(champ(r, 'cross_group_links_visible')),
-    groupes: liste(champ(r, 'groupes')).map((g) => ({ group_id: texte(champ(g, 'group_id')), name: texte(champ(g, 'name')), role: role(champ(g, 'role')) })),
+    groupes: liste(champ(r, 'groupes')).map((g) => ({
+      group_id: texte(champ(g, 'group_id')),
+      name: texte(champ(g, 'name')),
+      icon: typeof g === 'object' && g !== null && 'icon' in g ? texteOuNul(champ(g, 'icon')) : null,
+      role: role(champ(g, 'role')),
+    })),
     invitations_en_attente: nombre(champ(r, 'invitations_en_attente')),
     notifications_a_voir: nombre(champ(r, 'notifications_a_voir')),
     service_email,
@@ -197,8 +204,10 @@ export async function deconnecter(): Promise<void> {
   await appeler('POST', '/api/auth/deconnexion', {});
 }
 
-export async function creerGroupe(name: string): Promise<string> {
-  return texte(champ(await appeler('POST', '/api/groupes', { name }), 'id'));
+export async function creerGroupe(name: string, icon?: string | null): Promise<string> {
+  const corps: { name: string; icon?: string | null } = { name };
+  if (icon !== undefined) corps.icon = icon;
+  return texte(champ(await appeler('POST', '/api/groupes', corps), 'id'));
 }
 
 export async function lireGroupe(groupId: string): Promise<DetailGroupe> {
@@ -207,6 +216,7 @@ export async function lireGroupe(groupId: string): Promise<DetailGroupe> {
   return {
     id: texte(champ(r, 'id')),
     name: texte(champ(r, 'name')),
+    icon: typeof r === 'object' && r !== null && 'icon' in r ? texteOuNul(champ(r, 'icon')) : null,
     default_currency_code: texte(champ(r, 'default_currency_code')),
     time_zone: texte(champ(r, 'time_zone')),
     archived_at: typeof r === 'object' && r !== null && 'archived_at' in r ? texteOuNul(champ(r, 'archived_at')) : null,
@@ -247,7 +257,7 @@ export async function quitterGroupe(groupId: string): Promise<void> {
 
 export async function modifierGroupe(
   groupId: string,
-  champs: { name?: string; default_currency_code?: string; time_zone?: string },
+  champs: { name?: string; icon?: string | null; default_currency_code?: string; time_zone?: string },
 ): Promise<void> {
   await appeler('PATCH', `/api/groupes/${encodeURIComponent(groupId)}`, champs);
 }

@@ -59,11 +59,14 @@ export function detailGroupe(scope: GroupScope): DetailGroupe {
 export function modifierGroupe(
   contexte: Contexte,
   scope: GroupScope,
-  champs: { name?: string | undefined; default_currency_code?: string | undefined; time_zone?: string | undefined },
+  champs: { name?: string | undefined; icon?: string | null | undefined; default_currency_code?: string | undefined; time_zone?: string | undefined },
 ): DetailGroupe {
   const maintenant = versInstant(contexte.horloge());
   const aDesChamps =
-    champs.name !== undefined || champs.default_currency_code !== undefined || champs.time_zone !== undefined;
+    champs.name !== undefined ||
+    champs.icon !== undefined ||
+    champs.default_currency_code !== undefined ||
+    champs.time_zone !== undefined;
   const resultat = scope.transaction(() => {
     const res = modifierGroupeEnBase(scope, champs, maintenant);
     if (res === 'modifie' && aDesChamps) {
@@ -111,11 +114,11 @@ export function supprimerGroupeService(contexte: Contexte, scope: GroupScope): v
 export function creerNouveauGroupe(
   contexte: Contexte,
   auth: Authentification,
-  corps: { name: string; default_currency_code: string; time_zone: string },
-): { id: string; name: string; mon_role: 'admin' } {
+  corps: { name: string; icon?: string | null | undefined; default_currency_code: string; time_zone: string },
+): { id: string; name: string; icon: string | null; mon_role: 'admin' } {
   const resultat = creerGroupe(auth.portee, corps, versInstant(contexte.horloge()));
   if (resultat === 'devise_inconnue') throw new ErreurHttp(400, 'groupe.devise_inconnue');
-  return { id: resultat.groupId, name: corps.name, mon_role: 'admin' };
+  return { id: resultat.groupId, name: corps.name, icon: corps.icon ?? null, mon_role: 'admin' };
 }
 
 export function changerRole(contexte: Contexte, scope: GroupScope, membreId: string, role: 'admin' | 'member'): void {

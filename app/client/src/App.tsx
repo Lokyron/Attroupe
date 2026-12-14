@@ -64,7 +64,9 @@ import { Sondage } from './pages/Sondage';
 import { Sondages } from './pages/Sondages';
 import { TableauDeBord } from './pages/TableauDeBord';
 import { COULEURS_GROUPES } from './pages/tableau/selecteurs';
+import { SelecteurGroupeDesktop } from './components/SelecteurGroupeDesktop';
 import { aFormeDIdentifiant, decoderSegment, estFragmentDeRoute, separerFragment } from './lib/fragment-route';
+import { badgeDeGroupe } from './lib/icone-groupe';
 import { initialesDe } from './lib/initiales';
 import { cleAccord } from './lib/pluriel';
 import { enregistrerPreferenceTheme, lirePreferenceTheme, resoudreThemeEffectif } from './lib/theme';
@@ -797,6 +799,7 @@ export function App() {
                 recharger();
                 aller('#/');
               }}
+              onGroupeModifie={recharger}
             />
           )}
           {route.type === 'agenda' && <Agenda key={route.id} groupId={route.id} />}
@@ -1253,6 +1256,7 @@ export function App() {
             {moi.groupes.map((g, index) => {
               const actif = groupeCourant === g.group_id;
               const couleur = COULEURS_GROUPES[index % COULEURS_GROUPES.length] ?? 'indigo';
+              const badge = badgeDeGroupe(g.icon, g.name);
               const baseGroupe = `#/groupe/${encodeURIComponent(g.group_id)}`;
               const sousLiens = [
                 {
@@ -1314,7 +1318,12 @@ export function App() {
                     aria-current={actif && route.type === 'groupe' ? 'page' : undefined}
                   >
                     <span className="d-nav-item-main">
-                      <span className="d-group-dot" aria-hidden="true" />
+                      <span
+                        className={`d-group-badge${badge.estEmoji ? ' est-emoji' : ''}`}
+                        aria-hidden="true"
+                      >
+                        {badge.texte}
+                      </span>
                       <span>{g.name}</span>
                     </span>
                     <span className="d-group-count">
@@ -1450,19 +1459,12 @@ export function App() {
           </div>
 
           <div className="d-topbar-actions">
-            <select
-              className="selecteur-groupe"
-              aria-label={t('nav.selecteur')}
-              value={groupeCourant}
-              onChange={(e) => aller(e.target.value === '' ? '#/' : `#/groupe/${encodeURIComponent(e.target.value)}`)}
-            >
-              <option value="">{libelleTousGroupes}</option>
-              {moi.groupes.map((g) => (
-                <option key={g.group_id} value={g.group_id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
+            <SelecteurGroupeDesktop
+              groupes={moi.groupes}
+              groupeCourant={groupeCourant}
+              libelleTousGroupes={libelleTousGroupes}
+              onChoisir={aller}
+            />
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => setScannerOuvert(true)}>
               <IconeQrCode className="icone-sm" />
               <span>{t('scanner_qr.ouvrir')}</span>

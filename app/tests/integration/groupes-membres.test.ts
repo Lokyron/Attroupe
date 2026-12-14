@@ -289,5 +289,26 @@ describe('groupe et membres', () => {
       await alice.client.delete(`/api/groupes/${g.groupId}/membres/${membreDe(g, bob)}`);
       expect(d.sql.prepare("SELECT status FROM invitations WHERE email = 'ami@exemple.test'").pluck().get()).toBe('revoked');
     });
+
+    it('crée, lit et modifie l’icône d’un groupe (y compris sa remise à null)', async () => {
+      const creation = await alice.client.post('/api/groupes', { name: 'Ski entre potes', icon: '🏔️' });
+      expect(creation.statut).toBe(201);
+      const id = (creation.corps as { id: string }).id;
+
+      const liste = await alice.client.get('/api/groupes');
+      expect(liste.statut).toBe(200);
+      const trouve = (liste.corps as { groupes: { group_id: string; icon: string | null }[] }).groupes.find(
+        (x) => x.group_id === id,
+      );
+      expect(trouve?.icon).toBe('🏔️');
+
+      const modif = await alice.client.patch(`/api/groupes/${id}`, { icon: '🍕' });
+      expect(modif.statut).toBe(200);
+      expect((modif.corps as { icon: string | null }).icon).toBe('🍕');
+
+      const reset = await alice.client.patch(`/api/groupes/${id}`, { icon: null });
+      expect(reset.statut).toBe(200);
+      expect((reset.corps as { icon: string | null }).icon).toBeNull();
+    });
   });
 });

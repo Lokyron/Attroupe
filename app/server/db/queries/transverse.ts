@@ -13,7 +13,7 @@ import { enregistrerActionGroupe } from './journal.js';
 // Toute fonction d'ici prend une `PorteeUtilisateur`, jamais un identifiant nu (une route ne peut pas
 // lister les groupes d'un autre compte).
 
-const MES_GROUPES = `SELECT g.id AS group_id, g.name AS name, g.slug AS slug, m.id AS membership_id, m.role AS role
+const MES_GROUPES = `SELECT g.id AS group_id, g.name AS name, g.slug AS slug, g.icon AS icon, m.id AS membership_id, m.role AS role
    FROM memberships AS m JOIN groups AS g ON g.id = m.group_id
    WHERE m.user_id = ? AND m.status = 'active' AND g.deleted_at IS NULL
    ORDER BY g.name, g.id`;
@@ -22,6 +22,7 @@ const groupeDeLUtilisateur = z.object({
   group_id: z.string(),
   name: z.string(),
   slug: z.string(),
+  icon: z.string().nullable(),
   membership_id: z.string(),
   role: z.enum(['admin', 'member']),
 });
