@@ -498,3 +498,34 @@ export async function servirMediaSigne(
     throw new ErreurHttp(502, 'immich.injoignable');
   }
 }
+
+export async function telechargerArchiveAlbum(
+  contexte: Contexte,
+  scope: GroupScope,
+  albumId: string,
+): Promise<{ readonly nomFichier: string; readonly media: MediaImmich }> {
+  const config = exigerConfigImmich(scope);
+  const album = lireAlbum(scope, albumId);
+  if (album === undefined) throw new ErreurHttp(404, 'album.introuvable');
+  const assets = listerAssetsAlbum(scope, albumId);
+  if (assets.length === 0) throw new ErreurHttp(409, 'album.vide');
+
+  const apiKey = dechiffrerCle(contexte, config);
+  const client = clientImmichDe(contexte);
+  let media: MediaImmich;
+  try {
+    media = await client.telechargerArchiveImmich(
+      config.base_url,
+      apiKey,
+      assets.map((a) => a.immich_asset_id),
+    );
+  } catch (erreur) {
+    if (erreur instanceof ErreurClientImmich && erreur.code === 'non_autorise') {
+      throw new ErreurHttp(502, 'immich.non_autorise');
+    }
+    throw new ErreurHttp(502, 'immich.injoignable');
+  }
+
+  const nomPropre = album.title.replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'album';
+  return { nomFichier: `${nomPropre}.zip`, media };
+}

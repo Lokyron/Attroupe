@@ -1,3 +1,6 @@
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import express, { Router, type Request } from 'express';
 import {
   configurerImmich,
@@ -10,6 +13,7 @@ import {
   retirerPhotoAlbum,
   supprimerAlbumGroupe,
   supprimerConfigurationImmich,
+  telechargerArchiveAlbum,
   televerserPhotosAlbum,
   testerConfigurationImmich,
   type FichierTeleverse,
@@ -137,6 +141,27 @@ export function routesAlbums(contexte: Contexte): Router {
   routeur.delete('/:albumId/photos/:assetId', async (req, res) => {
     await retirerPhotoAlbum(contexte, scopeDe(req), parametre(req, 'albumId'), parametre(req, 'assetId'));
     res.json({ ok: true });
+  });
+
+  routeur.get('/:albumId/archive', async (req, res) => {
+    const { nomFichier, media } = await telechargerArchiveAlbum(contexte, scopeDe(req), parametre(req, 'albumId'));
+    res.status(media.status);
+    res.setHeader('Content-Type', media.contentType ?? 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(nomFichier)}`);
+    if (media.body === null) {
+      res.end();
+      return;
+    }
+    if (media.body instanceof ArrayBuffer) {
+      res.send(Buffer.from(media.body));
+      return;
+    }
+    try {
+      await pipeline(Readable.fromWeb(media.body as WebReadableStream<Uint8Array>), res);
+    } catch {
+      if (!res.headersSent) res.status(502);
+      if (!res.writableEnded) res.end();
+    }
   });
 
   return routeur;

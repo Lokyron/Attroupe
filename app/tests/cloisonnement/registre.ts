@@ -373,6 +373,7 @@ export const REGISTRE: readonly EntreeRoute[] = [
     },
   },
   { methode: 'DELETE', chemin: '/api/groupes/:groupId/albums/:albumId/photos/:assetId', exige: 'appartenance', ressources: { albumId: 'album', assetId: 'photo' } },
+  { methode: 'GET', chemin: '/api/groupes/:groupId/albums/:albumId/archive', exige: 'appartenance', ressources: { albumId: 'album' } },
 
   // --- Corbeille et journal d'activité du groupe ----------------------------------------------------------
   { methode: 'GET', chemin: '/api/groupes/:groupId/corbeille', exige: 'appartenance' },

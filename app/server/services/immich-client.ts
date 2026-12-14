@@ -505,4 +505,31 @@ export class ClientImmich {
     const tampon = await reponse.arrayBuffer();
     return { status: reponse.status, contentType, body: tampon };
   }
+
+  /** Télécharge une archive ZIP d'un ensemble de médias via `POST /download/archive`. */
+  async telechargerArchiveImmich(baseUrl: string, apiKey: string, assetIds: readonly string[]): Promise<MediaImmich> {
+    const reponse = await this.appeler(
+      baseUrl,
+      '/download/archive',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/octet-stream' },
+        body: JSON.stringify({ assetIds: [...assetIds] }),
+      },
+      apiKey,
+      true,
+    );
+    if (reponse.status === 401 || reponse.status === 403) {
+      throw new ErreurClientImmich('non_autorise', 'Clé Immich refusée.', reponse.status);
+    }
+    if (!reponse.ok) {
+      throw new ErreurClientImmich('injoignable', `Téléchargement d'archive Immich échoué (${reponse.status}).`, reponse.status);
+    }
+    const contentType = reponse.headers.get('content-type');
+    if (reponse.body !== null) {
+      return { status: reponse.status, contentType, body: reponse.body };
+    }
+    const tampon = await reponse.arrayBuffer();
+    return { status: reponse.status, contentType, body: tampon };
+  }
 }

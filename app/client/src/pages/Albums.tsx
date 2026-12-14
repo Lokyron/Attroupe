@@ -6,6 +6,7 @@ import {
   retirerPhotoAlbum,
   supprimerAlbum,
   televerserPhotosAlbum,
+  urlArchiveAlbum,
   type Album,
   type PhotoAlbum,
 } from '../api/immich';
@@ -31,16 +32,22 @@ import { cleAccord } from '../lib/pluriel';
  */
 function Visionneuse({
   photo,
+  index,
+  total,
   onPrecedent,
   onSuivant,
   onFermer,
 }: {
   photo: PhotoAlbum;
+  index: number;
+  total: number;
   onPrecedent: (() => void) | null;
   onSuivant: (() => void) | null;
   onFermer: () => void;
 }) {
   const dialogue = useRef<HTMLDialogElement>(null);
+  const geste = useRef<{ x: number; y: number } | null>(null);
+  const [decalageX, setDecalageX] = useState(0);
 
   useEffect(() => {
     const el = dialogue.current;
@@ -77,28 +84,91 @@ function Visionneuse({
         onFermer();
       }}
     >
-      <div className="visionneuse-modale">
+      <div
+        className="visionneuse-modale"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onFermer();
+        }}
+      >
         <div className="visionneuse-barre">
           <div className="barre-compacte">
             <button type="button" onClick={onFermer}>
               {t('photos.fermer_visionneuse')}
             </button>
-            {onPrecedent !== null && (
-              <button type="button" onClick={onPrecedent} aria-label={t('photos.precedent')}>
-                {t('agenda.fleche_precedent')}
-              </button>
-            )}
-            {onSuivant !== null && (
-              <button type="button" onClick={onSuivant} aria-label={t('photos.suivant')}>
-                {t('agenda.fleche_suivant')}
-              </button>
-            )}
+            <span className="visionneuse-compteur">
+              {t('photos.compteur_visionneuse', { courant: String(index + 1), total: String(total) })}
+            </span>
           </div>
-          <a className="bouton bouton-primaire" href={photo.original_url} target="_blank" rel="noreferrer">
+          <a className="bouton bouton-primaire" href={photo.original_url} download target="_blank" rel="noreferrer">
             {t('photos.telecharger_original')}
           </a>
         </div>
-        <img src={photo.preview_url} alt={t('photos.apercu_alt')} className="visionneuse-image" />
+        <div
+          className="visionneuse-scene"
+          onTouchStart={(e) => {
+            const t0 = e.touches[0];
+            if (e.touches.length === 1 && t0 !== undefined) {
+              geste.current = { x: t0.clientX, y: t0.clientY };
+            } else {
+              geste.current = null;
+            }
+          }}
+          onTouchMove={(e) => {
+            const t1 = e.touches[0];
+            if (geste.current === null || t1 === undefined) return;
+            const dx = t1.clientX - geste.current.x;
+            const dy = t1.clientY - geste.current.y;
+            if (Math.abs(dx) > Math.abs(dy)) {
+              setDecalageX(dx);
+            }
+          }}
+          onTouchEnd={() => {
+            if (decalageX <= -50 && onSuivant !== null) onSuivant();
+            else if (decalageX >= 50 && onPrecedent !== null) onPrecedent();
+            geste.current = null;
+            setDecalageX(0);
+          }}
+          onTouchCancel={() => {
+            geste.current = null;
+            setDecalageX(0);
+          }}
+        >
+          {onPrecedent !== null && (
+            <button
+              type="button"
+              className="visionneuse-fleche visionneuse-fleche-gauche"
+              onClick={onPrecedent}
+              aria-label={t('photos.precedent')}
+            >
+              {t('agenda.fleche_precedent')}
+            </button>
+          )}
+          <div className="visionneuse-media-cadre" style={decalageX !== 0 ? { transform: `translateX(${decalageX}px)` } : undefined}>
+            {photo.kind === 'video' ? (
+              <video
+                key={photo.immich_asset_id}
+                src={photo.original_url}
+                poster={photo.preview_url}
+                controls
+                playsInline
+                preload="metadata"
+                className="visionneuse-image"
+              />
+            ) : (
+              <img key={photo.immich_asset_id} src={photo.preview_url} alt={t('photos.apercu_alt')} className="visionneuse-image" />
+            )}
+          </div>
+          {onSuivant !== null && (
+            <button
+              type="button"
+              className="visionneuse-fleche visionneuse-fleche-droite"
+              onClick={onSuivant}
+              aria-label={t('photos.suivant')}
+            >
+              {t('agenda.fleche_suivant')}
+            </button>
+          )}
+        </div>
       </div>
     </dialog>
   );
@@ -344,6 +414,15 @@ export function Albums({ groupId, albumId }: { groupId: string; albumId?: string
               >
                 {synchro.enCours ? t('commun.chargement') : t('photos.synchroniser')}
               </button>
+              {photos.length > 0 && (
+                <a
+                  className="bouton bouton-primaire bouton-compact"
+                  href={urlArchiveAlbum(groupId, albumActif.id)}
+                  download
+                >
+                  {t('photos.telecharger_album')}
+                </a>
+              )}
             </div>
           ) : undefined
         }
@@ -496,6 +575,7 @@ export function Albums({ groupId, albumId }: { groupId: string; albumId?: string
                           onClick={() => setPhotoSelectionnee(p)}
                         >
                           <img src={p.thumbnail_url} alt={t('photos.vignette_alt')} loading="lazy" decoding="async" />
+                          {p.kind === 'video' && <span className="vignette-badge-video">{t('photos.badge_video')}</span>}
                         </button>
                         {peutRetirer && (
                           <button
@@ -521,6 +601,8 @@ export function Albums({ groupId, albumId }: { groupId: string; albumId?: string
               return (
                 <Visionneuse
                   photo={photoSelectionnee}
+                  index={Math.max(0, index)}
+                  total={photos.length}
                   onPrecedent={prec}
                   onSuivant={suiv}
                   onFermer={() => setPhotoSelectionnee(null)}

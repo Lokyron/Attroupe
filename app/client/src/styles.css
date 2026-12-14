@@ -4216,10 +4216,73 @@ dialog.visionneuse::backdrop {
   outline-color: var(--texte-sur-photo);
 }
 
+.vignette-badge-video {
+  position: absolute;
+  left: 0.45rem;
+  bottom: 0.45rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: var(--rayon-pilule);
+  background: var(--voile-photo-bouton);
+  color: var(--texte-sur-photo);
+  font-size: var(--taille-xs);
+  font-weight: 600;
+  pointer-events: none;
+}
+
 .visionneuse-barre {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  width: min(92vw, 72rem);
   gap: var(--espace-2);
+}
+
+.visionneuse-compteur {
+  color: var(--texte-sur-photo);
+  font-size: var(--taille-s);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.visionneuse-scene {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 96vw;
+  touch-action: pan-y;
+}
+
+.visionneuse-media-cadre {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.18s ease-out;
+}
+
+.visionneuse-fleche {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: var(--rayon-pilule);
+  background: var(--voile-photo-bouton);
+  border-color: color-mix(in srgb, var(--texte-sur-photo) 30%, transparent);
+  color: var(--texte-sur-photo);
+  font-size: var(--taille-xl);
+  line-height: 1;
+}
+
+.visionneuse-fleche-gauche {
+  left: var(--espace-2);
+}
+
+.visionneuse-fleche-droite {
+  right: var(--espace-2);
 }
 
 .visionneuse-image {

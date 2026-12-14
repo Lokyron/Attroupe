@@ -120,6 +120,9 @@ export async function monde(): Promise<Monde> {
     if (methode === 'GET' && chemin.startsWith('/assets/')) {
       return new Response(Uint8Array.from([0xff, 0xd8, 0xff, 0xd9]), { status: 200, headers: { 'content-type': 'image/jpeg' } });
     }
+    if (methode === 'POST' && chemin === '/download/archive') {
+      return new Response(Uint8Array.from([0x50, 0x4b, 0x05, 0x06]), { status: 200, headers: { 'content-type': 'application/zip' } });
+    }
     return new Response(JSON.stringify({ error: 'non_trouve' }), { status: 404, headers: { 'content-type': 'application/json' } });
   };
   const dnsLookupImmich = async () => [{ address: '93.184.216.34', family: 4 }] as const;

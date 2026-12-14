@@ -168,3 +168,7 @@ export async function retirerPhotoAlbum(groupId: string, albumId: string, assetI
     `/api/groupes/${encodeURIComponent(groupId)}/albums/${encodeURIComponent(albumId)}/photos/${encodeURIComponent(assetId)}`,
   );
 }
+
+export function urlArchiveAlbum(groupId: string, albumId: string): string {
+  return `/api/groupes/${encodeURIComponent(groupId)}/albums/${encodeURIComponent(albumId)}/archive`;
+}

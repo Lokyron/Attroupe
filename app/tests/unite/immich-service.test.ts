@@ -19,6 +19,7 @@ import {
   retirerPhotoAlbum,
   servirMediaSigne,
   supprimerConfigurationImmich,
+  telechargerArchiveAlbum,
   televerserPhotosAlbum,
   testerConfigurationImmich,
 } from '../../server/services/immich.js';
@@ -135,6 +136,12 @@ function creerDoubleImmich(): {
       return new Response(Uint8Array.from([0xff, 0xd8, 0xff, 0xd9]), {
         status: 200,
         headers: { 'content-type': 'image/jpeg' },
+      });
+    }
+    if (methode === 'POST' && chemin === '/download/archive') {
+      return new Response(Uint8Array.from([0x50, 0x4b, 0x05, 0x06]), {
+        status: 200,
+        headers: { 'content-type': 'application/zip' },
       });
     }
     return new Response(JSON.stringify({ error: 'not_found' }), { status: 404 });
@@ -567,5 +574,27 @@ describe('service Immich & Photos (unité)', () => {
     const apresErreur = await listerPhotosAlbum(contexte, d.scopeA, album.id, true);
     expect(apresErreur.album.sync_status).toBe('error');
     expect(apresErreur.photos).toHaveLength(1);
+  });
+
+  it('télécharge une archive ZIP d’un album non vide et refuse un album vide (409 album.vide)', async () => {
+    await configurerImmich(contexte, d.scopeA, {
+      base_url: 'https://photos.exemple.fr/api',
+      api_key: 'cle-a',
+    });
+    const album = await creerAlbumGroupe(contexte, d.scopeA, { title: 'Été 2027!' });
+
+    await expect(telechargerArchiveAlbum(contexte, d.scopeA, album.id)).rejects.toMatchObject({
+      statut: 409,
+      cle: 'album.vide',
+    });
+
+    await televerserPhotosAlbum(contexte, d.scopeA, album.id, [
+      { filename: 'plage.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([1, 2, 3]) },
+    ]);
+
+    const { nomFichier, media } = await telechargerArchiveAlbum(contexte, d.scopeA, album.id);
+    expect(nomFichier).toBe('Été 2027.zip');
+    expect(media.status).toBe(200);
+    expect(media.contentType).toBe('application/zip');
   });
 });
