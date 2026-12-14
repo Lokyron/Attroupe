@@ -35,7 +35,9 @@ function Visionneuse({
   photos,
   index,
   total,
+  peutRetirer,
   onAllerA,
+  onRetirer,
   onPrecedent,
   onSuivant,
   onFermer,
@@ -44,7 +46,9 @@ function Visionneuse({
   photos: readonly PhotoAlbum[];
   index: number;
   total: number;
+  peutRetirer: boolean;
   onAllerA: (p: PhotoAlbum) => void;
+  onRetirer: (p: PhotoAlbum) => void;
   onPrecedent: (() => void) | null;
   onSuivant: (() => void) | null;
   onFermer: () => void;
@@ -54,6 +58,8 @@ function Visionneuse({
   const [decalageX, setDecalageX] = useState(0);
   const [decalageY, setDecalageY] = useState(0);
   const [infosOuvertes, setInfosOuvertes] = useState(false);
+  const [menuOuvert, setMenuOuvert] = useState(false);
+  const [modeImmersif, setModeImmersif] = useState(false);
 
   useEffect(() => {
     const el = dialogue.current;
@@ -78,6 +84,16 @@ function Visionneuse({
     return () => window.removeEventListener('keydown', surTouche);
   }, [onPrecedent, onSuivant]);
 
+  // Préchargement silencieux des médias adjacents (N-1 et N+1) pour un swipe sans latence.
+  useEffect(() => {
+    for (const voisin of [photos[index - 1], photos[index + 1]]) {
+      if (voisin !== undefined && voisin.kind === 'image') {
+        const pre = new Image();
+        pre.src = voisin.preview_url;
+      }
+    }
+  }, [photos, index]);
+
   const opaciteFond = decalageY > 0 ? Math.max(0.25, 1 - decalageY / 260) : undefined;
   const transformation =
     decalageX !== 0 || decalageY !== 0 ? `translate(${decalageX}px, ${decalageY}px)` : undefined;
@@ -87,8 +103,6 @@ function Visionneuse({
     <dialog
       ref={dialogue}
       aria-label={t('photos.visionneuse')}
-      // Le fond sombre et la mise en page viennent du conteneur `.visionneuse-modale` : le dialogue
-      // n'est qu'un cadre transparent, décrit par `dialog.visionneuse` dans la feuille de style.
       className="visionneuse"
       onCancel={(e) => {
         e.preventDefault();
@@ -96,32 +110,82 @@ function Visionneuse({
       }}
     >
       <div
-        className="visionneuse-modale"
+        className={`visionneuse-modale${modeImmersif ? ' visionneuse-immersive' : ''}`}
         style={opaciteFond !== undefined ? { opacity: opaciteFond } : undefined}
         onClick={(e) => {
+          setMenuOuvert(false);
           if (e.target === e.currentTarget) onFermer();
         }}
       >
         <div className="visionneuse-barre">
           <div className="barre-compacte">
-            <button type="button" onClick={onFermer}>
-              {t('photos.fermer_visionneuse')}
-            </button>
-            <span className="visionneuse-compteur">
-              {t('photos.compteur_visionneuse', { courant: String(index + 1), total: String(total) })}
-            </span>
-          </div>
-          <div className="barre-compacte">
             <button
               type="button"
-              aria-pressed={infosOuvertes}
-              onClick={() => setInfosOuvertes((v) => !v)}
+              className="visionneuse-bouton-icone"
+              onClick={onFermer}
+              aria-label={t('photos.fermer_visionneuse')}
             >
-              {t('photos.infos')}
+              {t('photos.symbole_fermer')}
             </button>
-            <a className="bouton bouton-primaire" href={photo.original_url} download target="_blank" rel="noreferrer">
-              {t('photos.telecharger_original')}
-            </a>
+            <div className="visionneuse-meta">
+              <span className="visionneuse-compteur">
+                {t('photos.compteur_visionneuse', { courant: String(index + 1), total: String(total) })}
+              </span>
+              {dateMedia !== null && (
+                <span className="visionneuse-date-sous">{libelleJour(dateMedia.slice(0, 10))}</span>
+              )}
+            </div>
+          </div>
+          <div className="visionneuse-menu-wrap">
+            <button
+              type="button"
+              className="visionneuse-bouton-icone"
+              aria-label={t('photos.options_media')}
+              aria-expanded={menuOuvert}
+              onClick={(e) => {
+                e.stopPropagation();
+                setMenuOuvert((v) => !v);
+              }}
+            >
+              {t('photos.symbole_menu')}
+            </button>
+            {menuOuvert && (
+              <div className="visionneuse-menu" role="menu">
+                <a
+                  href={photo.original_url}
+                  download
+                  target="_blank"
+                  rel="noreferrer"
+                  role="menuitem"
+                  onClick={() => setMenuOuvert(false)}
+                >
+                  {t('photos.telecharger_original')}
+                </a>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setInfosOuvertes((v) => !v);
+                    setMenuOuvert(false);
+                  }}
+                >
+                  {t('photos.infos')}
+                </button>
+                {peutRetirer && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="visionneuse-menu-danger"
+                    onClick={() => {
+                      setMenuOuvert(false);
+                      onRetirer(photo);
+                    }}
+                  >
+                    {t('photos.selection_retirer')}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
         <div
@@ -178,6 +242,11 @@ function Visionneuse({
           <div
             className="visionneuse-media-cadre"
             style={transformation !== undefined ? { transform: transformation } : undefined}
+            onClick={(e) => {
+              e.stopPropagation();
+              setMenuOuvert(false);
+              if (photo.kind === 'image') setModeImmersif((v) => !v);
+            }}
           >
             {photo.kind === 'video' ? (
               <video
@@ -220,14 +289,14 @@ function Visionneuse({
           </div>
         )}
 
-        {photos.length > 1 && (
+        {photos.length > 1 && !modeImmersif && (
           <div className="gp-filmstrip" role="navigation" aria-label={t('photos.visionneuse')}>
             {photos.map((p, i) => (
               <button
                 key={p.immich_asset_id}
                 type="button"
                 className={`gp-filmstrip-item${i === index ? ' is-active' : ''}`}
-                aria-label={`${i + 1} / ${total}`}
+                aria-label={t('photos.compteur_visionneuse', { courant: String(i + 1), total: String(total) })}
                 onClick={() => onAllerA(p)}
               >
                 <img src={p.thumbnail_url} alt={''} loading="lazy" />
@@ -268,6 +337,7 @@ export function Albums({ groupId, albumId }: { groupId: string; albumId?: string
   const [nouveauTitre, setNouveauTitre] = useState('');
   const [filtreMedia, setFiltreMedia] = useState<'all' | 'image' | 'video'>('all');
   const [selectionIds, setSelectionIds] = useState<string[]>([]);
+  const [menuAlbumOuvert, setMenuAlbumOuvert] = useState(false);
   // Envoi fichier par fichier : `fait` compte les fichiers terminés (réussis ou non), `total` ceux de la sélection.
   const [envoi, setEnvoi] = useState<{ fait: number; total: number } | null>(null);
   const annulationEnvoi = useRef<AbortController | null>(null);
@@ -455,46 +525,125 @@ export function Albums({ groupId, albumId }: { groupId: string; albumId?: string
   };
 
   return (
-    <section className="page-groupe-pile">
-      <EnteteGroupe
-        ongletActif="photos"
-        titre={albumActif !== null ? albumActif.title : t('photos.titre')}
-        actions={
-          albumActif !== null ? (
-            <div className="barre-compacte">
+    <section
+      className={albumActif !== null ? `gp-page-dediee${survolDepot ? ' gp-survol-depot' : ''}` : 'page-groupe-pile'}
+      onDragOver={
+        albumActif !== null
+          ? (e) => {
+              e.preventDefault();
+              setSurvolDepot(true);
+            }
+          : undefined
+      }
+      onDragLeave={
+        albumActif !== null
+          ? (e) => {
+              if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return;
+              setSurvolDepot(false);
+            }
+          : undefined
+      }
+      onDrop={albumActif !== null ? surDepot : undefined}
+      onClick={albumActif !== null && menuAlbumOuvert ? () => setMenuAlbumOuvert(false) : undefined}
+    >
+      {albumActif === null ? (
+        <EnteteGroupe ongletActif="photos" titre={t('photos.titre')} />
+      ) : (
+        <header className="gp-header">
+          <div className="gp-header-gauche">
+            <button
+              type="button"
+              className="gp-header-retour"
+              aria-label={t('photos.retour_court')}
+              disabled={envoiEnCours}
+              onClick={() => {
+                window.location.hash = lienAlbums(groupId);
+              }}
+            >
+              {t('photos.symbole_retour')}
+            </button>
+            <div style={{ minWidth: 0 }}>
+              <h1 className="gp-header-titre">{albumActif.title}</h1>
+              <p className="discret ligne-meta" style={{ margin: 0 }}>
+                {t(cleAccord('photos.compteur', photos.length), { n: String(photos.length) }).trim()}
+              </p>
+            </div>
+          </div>
+          <div className="gp-header-actions">
+            {envoi === null ? (
+              <label className="bouton bouton-primaire bouton-compact bouton-fichier">
+                <span>{t('photos.ajouter_court')}</span>
+                <input
+                  type="file"
+                  accept="image/*,video/*"
+                  multiple
+                  disabled={envoiEnCours}
+                  className="champ-fichier-cache"
+                  onChange={(e) => {
+                    if (e.target.files !== null && e.target.files.length > 0) {
+                      void envoyerFichiers(e.target.files);
+                      e.target.value = '';
+                    }
+                  }}
+                />
+              </label>
+            ) : (
+              <button type="button" className="bouton-compact" onClick={() => annulationEnvoi.current?.abort()}>
+                {t('photos.envoi_annuler')}
+              </button>
+            )}
+            <div className="gp-menu-wrap">
               <button
                 type="button"
-                className="bouton-compact"
-                disabled={envoiEnCours}
-                onClick={() => {
-                  window.location.hash = lienAlbums(groupId);
+                className="gp-header-retour"
+                aria-label={t('photos.options_album')}
+                aria-expanded={menuAlbumOuvert}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMenuAlbumOuvert((v) => !v);
                 }}
               >
-                {t('photos.retour_albums')}
+                {t('photos.symbole_menu')}
               </button>
-              <button
-                type="button"
-                className="bouton-compact"
-                disabled={synchro.enCours}
-                onClick={() => {
-                  synchro.lancer(() => chargerAlbum(albumActif.id, true)).catch((err: unknown) => setErreur(messageDe(err)));
-                }}
-              >
-                {synchro.enCours ? t('commun.chargement') : t('photos.synchroniser')}
-              </button>
-              {photos.length > 0 && (
-                <a
-                  className="bouton bouton-primaire bouton-compact"
-                  href={urlArchiveAlbum(groupId, albumActif.id)}
-                  download
-                >
-                  {t('photos.telecharger_album')}
-                </a>
+              {menuAlbumOuvert && (
+                <div className="gp-menu" role="menu">
+                  {photos.length > 0 && (
+                    <a
+                      href={urlArchiveAlbum(groupId, albumActif.id)}
+                      download
+                      role="menuitem"
+                      onClick={() => setMenuAlbumOuvert(false)}
+                    >
+                      {t('photos.telecharger_album')}
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={synchro.enCours}
+                    onClick={() => {
+                      setMenuAlbumOuvert(false);
+                      synchro.lancer(() => chargerAlbum(albumActif.id, true)).catch((err: unknown) => setErreur(messageDe(err)));
+                    }}
+                  >
+                    {synchro.enCours ? t('commun.chargement') : t('photos.synchroniser')}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuAlbumOuvert(false);
+                      setAlbumADetacher(albumActif);
+                    }}
+                  >
+                    {t('photos.supprimer_album')}
+                  </button>
+                </div>
               )}
             </div>
-          ) : undefined
-        }
-      />
+          </div>
+        </header>
+      )}
 
       <Erreur message={erreur} />
 
@@ -559,78 +708,23 @@ export function Albums({ groupId, albumId }: { groupId: string; albumId?: string
           </>
         ) : (
           <>
-            {albums.length > 1 && (
-              <div className="pilules-albums" role="navigation" aria-label={t('photos.titre')}>
-                {albums.map((a) => (
-                  <button
-                    key={a.id}
-                    type="button"
-                    className="pilule-nav"
-                    aria-pressed={a.id === albumActif.id}
-                    disabled={envoiEnCours}
-                    onClick={() => ouvrirAlbum(a)}
-                  >
-                    {a.title}
-                  </button>
-                ))}
+            {envoi !== null && (
+              <div className="carte carte-module-progression">
+                <p role="status" className="discret ligne-meta">
+                  {t('photos.envoi_progression', { courant: String(Math.min(envoi.fait + 1, envoi.total)), total: String(envoi.total) })}
+                </p>
+                <div
+                  className="barre-progression"
+                  role="progressbar"
+                  aria-label={t('photos.envoi_en_cours')}
+                  aria-valuemin={0}
+                  aria-valuemax={envoi.total}
+                  aria-valuenow={envoi.fait}
+                >
+                  <div className="barre-progression-remplie" style={{ width: `${(envoi.fait / envoi.total) * 100}%` }} />
+                </div>
               </div>
             )}
-
-            <div
-              className={`carte zone-depot-photos${survolDepot ? ' zone-depot-active' : ''}`}
-              onDragOver={(e) => {
-                e.preventDefault();
-                setSurvolDepot(true);
-              }}
-              onDragLeave={(e) => {
-                if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return;
-                setSurvolDepot(false);
-              }}
-              onDrop={surDepot}
-            >
-              <p className="discret">{t('photos.zone_depot')}</p>
-              <div className="barre-compacte">
-                {envoi === null ? (
-                  <label className="bouton bouton-primaire bouton-fichier">
-                    <span>{t('photos.choisir_fichiers')}</span>
-                    <input
-                      type="file"
-                      accept="image/*,video/*"
-                      multiple
-                      disabled={envoiEnCours}
-                      className="champ-fichier-cache"
-                      onChange={(e) => {
-                        if (e.target.files !== null && e.target.files.length > 0) {
-                          void envoyerFichiers(e.target.files);
-                          e.target.value = '';
-                        }
-                      }}
-                    />
-                  </label>
-                ) : (
-                  <button type="button" className="bouton-compact" onClick={() => annulationEnvoi.current?.abort()}>
-                    {t('photos.envoi_annuler')}
-                  </button>
-                )}
-              </div>
-              {envoi !== null && (
-                <div className="carte-module-progression">
-                  <p role="status" className="discret ligne-meta">
-                    {t('photos.envoi_progression', { courant: String(Math.min(envoi.fait + 1, envoi.total)), total: String(envoi.total) })}
-                  </p>
-                  <div
-                    className="barre-progression"
-                    role="progressbar"
-                    aria-label={t('photos.envoi_en_cours')}
-                    aria-valuemin={0}
-                    aria-valuemax={envoi.total}
-                    aria-valuenow={envoi.fait}
-                  >
-                    <div className="barre-progression-remplie" style={{ width: `${(envoi.fait / envoi.total) * 100}%` }} />
-                  </div>
-                </div>
-              )}
-            </div>
 
             {(() => {
               const photosFiltrees =
@@ -690,9 +784,9 @@ export function Albums({ groupId, albumId }: { groupId: string; albumId?: string
                     </div>
                   )}
 
-                  <div className="carte">
+                  <div>
                     {photos.length > 0 && (
-                      <div className="pills-row" role="group" aria-label={t('photos.titre')} style={{ marginBottom: 'var(--espace-4)' }}>
+                      <div className="pills-row" role="group" aria-label={t('photos.titre')} style={{ marginBottom: 'var(--espace-3)' }}>
                         {(['all', 'image', 'video'] as const).map((f) => (
                           <button
                             key={f}
@@ -779,13 +873,18 @@ export function Albums({ groupId, albumId }: { groupId: string; albumId?: string
                       index >= 0 && index < photosFiltrees.length - 1
                         ? () => setPhotoSelectionnee(photosFiltrees[index + 1] ?? null)
                         : null;
+                    const peutRetirerCourante =
+                      groupe !== null &&
+                      (groupe.mon_role === 'admin' || photoSelectionnee.uploaded_by_membership_id === groupe.mon_appartenance_id);
                     return (
                       <Visionneuse
                         photo={photoSelectionnee}
                         photos={photosFiltrees}
                         index={Math.max(0, index)}
                         total={photosFiltrees.length}
+                        peutRetirer={peutRetirerCourante}
                         onAllerA={(p) => setPhotoSelectionnee(p)}
+                        onRetirer={(p) => setPhotoARetirer(p)}
                         onPrecedent={prec}
                         onSuivant={suiv}
                         onFermer={() => setPhotoSelectionnee(null)}

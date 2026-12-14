@@ -4230,12 +4230,48 @@ dialog.visionneuse::backdrop {
 }
 
 .visionneuse-barre {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 3;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  width: min(92vw, 72rem);
-  gap: var(--espace-2);
+  padding: var(--espace-3) var(--espace-4);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0.32) 60%, transparent 100%);
+  transition: opacity 0.2s ease;
+}
+
+.visionneuse-immersive .visionneuse-barre,
+.visionneuse-immersive .visionneuse-fleche {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.visionneuse-bouton-icone {
+  min-width: 40px;
+  min-height: 40px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: var(--rayon-pilule);
+  background: rgba(255, 255, 255, 0.12);
+  border: none;
+  color: var(--texte-sur-photo);
+  font-size: var(--taille-l);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.visionneuse-bouton-icone:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.visionneuse-meta {
+  display: grid;
+  color: var(--texte-sur-photo);
 }
 
 .visionneuse-compteur {
@@ -4243,6 +4279,57 @@ dialog.visionneuse::backdrop {
   font-size: var(--taille-s);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+.visionneuse-date-sous {
+  font-size: var(--taille-xs);
+  opacity: 0.75;
+}
+
+.visionneuse-menu-wrap {
+  position: relative;
+}
+
+.visionneuse-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.35rem);
+  min-width: 13rem;
+  padding: var(--espace-1) 0;
+  border-radius: var(--rayon-m);
+  background: rgba(20, 24, 34, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: var(--ombre-m);
+  backdrop-filter: blur(12px);
+  z-index: 10;
+  display: grid;
+}
+
+.visionneuse-menu a,
+.visionneuse-menu button {
+  width: 100%;
+  text-align: left;
+  padding: var(--espace-2) var(--espace-3);
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  color: var(--texte-sur-photo);
+  font-size: var(--taille-s);
+  font-weight: 500;
+  text-decoration: none;
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.visionneuse-menu a:hover,
+.visionneuse-menu button:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.visionneuse-menu-danger {
+  color: #fda4af !important;
 }
 
 .visionneuse-scene {
@@ -4528,9 +4615,121 @@ dialog.visionneuse::backdrop {
 }
 
 @media (max-width: 640px) {
-  .gp-tile {
-    height: 125px;
+  .gp-mosaic {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2px;
   }
+
+  .gp-mosaic::after {
+    display: none;
+  }
+
+  .gp-tile {
+    height: auto;
+    width: auto !important;
+    aspect-ratio: 1 / 1;
+    border-radius: 0;
+  }
+}
+
+.gp-page-dediee {
+  display: grid;
+  gap: var(--espace-4);
+  position: relative;
+}
+
+.gp-page-dediee.gp-survol-depot::after {
+  content: '';
+  position: fixed;
+  inset: var(--espace-3);
+  border: 2px dashed var(--primaire-trait);
+  border-radius: var(--rayon-l);
+  background: color-mix(in srgb, var(--primaire-clair) 55%, transparent);
+  pointer-events: none;
+  z-index: 30;
+}
+
+.gp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-3);
+  padding: var(--espace-1) 0;
+}
+
+.gp-header-gauche {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-2);
+  min-width: 0;
+}
+
+.gp-header-retour {
+  min-width: 38px;
+  min-height: 38px;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: var(--rayon-pilule);
+  flex-shrink: 0;
+}
+
+.gp-header-titre {
+  margin: 0;
+  font-size: var(--taille-xl);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gp-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-2);
+  flex-shrink: 0;
+}
+
+.gp-menu-wrap {
+  position: relative;
+}
+
+.gp-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.35rem);
+  min-width: 14rem;
+  padding: var(--espace-1) 0;
+  border-radius: var(--rayon-m);
+  background: var(--surface-carte);
+  border: 1px solid var(--bordure);
+  box-shadow: var(--ombre-m);
+  z-index: 25;
+  display: grid;
+}
+
+.gp-menu a,
+.gp-menu button {
+  width: 100%;
+  text-align: left;
+  padding: var(--espace-2) var(--espace-3);
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  color: var(--texte);
+  font-size: var(--taille-s);
+  font-weight: 500;
+  text-decoration: none;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.gp-menu a:hover,
+.gp-menu button:hover {
+  background: var(--surface-douce);
 }
 
 .gp-tile .vignette-photo-bouton {
