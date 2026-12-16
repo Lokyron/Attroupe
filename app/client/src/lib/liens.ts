@@ -19,3 +19,6 @@ export const lienCarte = (adresse: string): string =>
 
 export const lienSondage = (groupId: string, sondageId: string): string =>
   `#/groupe/${encodeURIComponent(groupId)}/sondage/${encodeURIComponent(sondageId)}`;
+
+export const lienAgendaPersonnel = (creneauId: string): string =>
+  `#/agenda/${encodeURIComponent(creneauId)}`;

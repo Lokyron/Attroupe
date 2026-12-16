@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { lireCreneauPersonnel, type CreneauPersonnel } from '../api/agenda-personnel';
 import {
   lireEvenement,
   lirePresences,
@@ -28,10 +29,16 @@ export type ApercuCible =
     }
   | {
       readonly sorte: 'perso';
+      readonly creneauId?: string | undefined;
+      readonly creneau?: CreneauPersonnel | undefined;
       readonly titre: string;
       readonly horaire: string;
       readonly lieu: string | null;
-      readonly lienComplet: string;
+      readonly description?: string | null | undefined;
+      readonly fuseau?: string | undefined;
+      readonly sourceImportee?: boolean | undefined;
+      readonly nomMembre?: string | undefined;
+      readonly lienComplet: string | null;
     };
 
 const REPONSES: readonly ReponsePresence[] = ['yes', 'maybe', 'no'];
@@ -55,6 +62,7 @@ export function ApercuEvenementDialog({
   const fermeParPopstate = useRef(false);
   const idTitre = useId();
   const [detail, setDetail] = useState<DetailEvenement | null>(null);
+  const [creneauPerso, setCreneauPerso] = useState<CreneauPersonnel | null>(null);
   const [presences, setPresences] = useState<Presences | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoiRsvp, setEnvoiRsvp] = useState(false);
@@ -98,12 +106,31 @@ export function ApercuEvenementDialog({
 
   useEffect(() => {
     setDetail(null);
+    setCreneauPerso(null);
     setPresences(null);
     setErreur(null);
     setExcuseOuverte(false);
     setExcuseEnregistree(false);
     setEdition(false);
-    if (cible === null || cible.sorte !== 'groupe') return;
+    if (cible === null) return;
+    if (cible.sorte === 'perso') {
+      if (cible.creneau !== undefined) {
+        setCreneauPerso(cible.creneau);
+        return;
+      }
+      if (cible.creneauId === undefined) return;
+      let abandonne = false;
+      lireCreneauPersonnel(cible.creneauId)
+        .then((c) => {
+          if (!abandonne) setCreneauPerso(c);
+        })
+        .catch((err: unknown) => {
+          if (!abandonne) setErreur(messageDe(err));
+        });
+      return () => {
+        abandonne = true;
+      };
+    }
     let abandonne = false;
     Promise.all([lireEvenement(cible.groupId, cible.eventId), lirePresences(cible.groupId, cible.eventId)])
       .then(([d, p]) => {
@@ -153,7 +180,7 @@ export function ApercuEvenementDialog({
   };
 
   const ouvrirPageComplete = (): void => {
-    if (cible === null) return;
+    if (cible === null || cible.lienComplet === null) return;
     // Navigation directe vers la page complète : on ne déclenche pas `history.back()`, sinon cela annulerait le changement de hash.
     entreeHistoriquePosee.current = false;
     const lien = cible.lienComplet;
@@ -161,12 +188,22 @@ export function ApercuEvenementDialog({
     window.location.hash = lien;
   };
 
-  const titre = detail?.title ?? cible?.titre ?? '';
-  const lieu = detail?.location_name ?? cible?.lieu ?? null;
+  const titre =
+    detail?.title ??
+    (creneauPerso !== null ? (creneauPerso.title === '' ? t('agenda_perso.sans_titre') : creneauPerso.title) : (cible?.titre ?? ''));
+  const lieu = detail?.location_name ?? creneauPerso?.location_name ?? cible?.lieu ?? null;
   const adresse = detail?.location_address ?? null;
   const arrivee = detail?.arrival_note ?? null;
   const capacite = detail?.capacity ?? null;
-  const description = detail?.description ?? null;
+  const description = detail?.description ?? creneauPerso?.description ?? (cible?.sorte === 'perso' ? (cible.description ?? null) : null);
+  const fuseauPerso =
+    creneauPerso !== null ? (creneauPerso.all_day ? undefined : creneauPerso.time_zone) : cible?.sorte === 'perso' ? cible.fuseau : undefined;
+  const sourceImportee =
+    creneauPerso !== null
+      ? creneauPerso.calendar_source_id !== null
+      : cible?.sorte === 'perso'
+        ? cible.sourceImportee
+        : undefined;
   const annule = detail?.status === 'cancelled';
   const monStatut = detail?.ma_presence?.status ?? null;
 
@@ -194,7 +231,7 @@ export function ApercuEvenementDialog({
               {cible.sorte === 'groupe' ? (
                 cible.nomGroupe !== undefined && <span className="pilule pilule-agenda">{cible.nomGroupe}</span>
               ) : (
-                <span className="pilule pilule-perso">{t('tableau.badge_perso')}</span>
+                <span className="pilule pilule-perso">{cible.nomMembre ?? t('tableau.badge_perso')}</span>
               )}
               {annule && <span className="pilule pilule-statut-no">{t('agenda.annule')}</span>}
             </div>
@@ -237,6 +274,7 @@ export function ApercuEvenementDialog({
                 <p className="apercu-evenement-ligne">
                   <IconeCalendrier className="icone-mini" />
                   <span>{cible.horaire}</span>
+                  {fuseauPerso !== undefined && <span className="discret ligne-meta">{t('agenda.heure_de', { fuseau: fuseauPerso })}</span>}
                 </p>
                 {lieu !== null && (
                   <p className="apercu-evenement-ligne">
@@ -251,9 +289,16 @@ export function ApercuEvenementDialog({
                 {capacite !== null && (
                   <p className="discret ligne-meta">{t(cleAccord('evenement.capacite', capacite), { n: String(capacite) })}</p>
                 )}
+                {sourceImportee !== undefined && (
+                  <p className="discret ligne-meta">
+                    <strong>{t('agenda_perso.source')}</strong>
+                    {t('commun.separateur_tiret')}
+                    {sourceImportee ? t('agenda_perso.source_importee') : t('agenda_perso.source_manuelle')}
+                  </p>
+                )}
               </div>
 
-              {description !== null && (
+              {description !== null && description !== '' && (
                 <p className="description apercu-evenement-desc">
                   <TexteAvecLiens texte={description} />
                 </p>
@@ -297,16 +342,18 @@ export function ApercuEvenementDialog({
               )}
 
               <div className="apercu-evenement-actions">
-                <a
-                  href={cible.lienComplet}
-                  className="bouton-secondaire"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    ouvrirPageComplete();
-                  }}
-                >
-                  {t('apercu.ouvrir_complet')}
-                </a>
+                {cible.lienComplet !== null && (
+                  <a
+                    href={cible.lienComplet}
+                    className="bouton-secondaire"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      ouvrirPageComplete();
+                    }}
+                  >
+                    {t('apercu.ouvrir_complet')}
+                  </a>
+                )}
                 <button type="button" className="bouton-primaire" onClick={onFermer}>
                   {t('apercu.fermer')}
                 </button>

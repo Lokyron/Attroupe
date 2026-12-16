@@ -116,6 +116,7 @@ export function WidgetAgenda({
     } else {
       setApercu({
         sorte: 'perso',
+        creneauId: el.id,
         titre: el.title,
         horaire,
         lieu: el.location_name,

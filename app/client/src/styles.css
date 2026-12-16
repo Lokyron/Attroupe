@@ -2865,6 +2865,10 @@ a.pilule {
 
 .grille-jour .evenement {
   display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  border: none;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2876,6 +2880,10 @@ a.pilule {
   color: var(--primaire-texte);
   text-decoration: none;
   border-left: 2px solid var(--primaire-trait);
+}
+
+button.evenement {
+  cursor: pointer;
 }
 
 /* Le conteneur est en `overflow: hidden` : l'anneau de focus doit rentrer à l'intérieur. */
@@ -2893,6 +2901,12 @@ a.pilule {
 .grille-jour .evenement.evenement-perso {
   background: var(--accent-perso-clair);
   color: var(--accent-perso-texte);
+}
+
+.grille-jour .evenement.evenement-dispo {
+  background: color-mix(in srgb, var(--texte-doux) 10%, transparent);
+  color: var(--texte-doux);
+  border-left: 2px dashed var(--texte-doux);
 }
 
 .grille-jour .evenement.bordure-indigo,
@@ -2929,12 +2943,25 @@ a.pilule {
 
 .jours .evenement {
   display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
   padding: var(--espace-3) var(--espace-3);
   border-radius: var(--rayon-m);
   background: var(--verre-fond);
   border: 1px solid var(--bordure);
   text-decoration: none;
   overflow-wrap: anywhere;
+}
+
+.jours .evenement.evenement-perso {
+  border-left: 3px solid var(--accent-perso);
+}
+
+.jours .evenement.evenement-dispo {
+  color: var(--texte-doux);
+  border-style: dashed;
+  background: color-mix(in srgb, var(--texte-doux) 8%, transparent);
 }
 
 /* Grille horaire de la semaine (components/GrilleSemaine.tsx). Une seule zone défile, dans les deux sens : la colonne des

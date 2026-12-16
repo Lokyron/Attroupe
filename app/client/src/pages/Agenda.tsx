@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { listerDisponibilitesGroupe, type DisponibiliteMembre } from '../api/agenda-personnel';
+import {
+  listerDisponibilitesGroupe,
+  listerMonAgenda,
+  type CreneauPersonnel,
+  type DisponibiliteMembre,
+} from '../api/agenda-personnel';
 import { listerEvenements, type Evenement } from '../api/evenements';
 import { ajouterJours, aujourdhui, grilleMois, jourDeDebut, joursDe, joursDeSemaine, moisVoisin } from '../agenda/dates';
 import { libelleHoraire, libelleJour, libelleJourCourt, libelleMois } from '../agenda/format';
@@ -15,7 +20,7 @@ import { remplacerFragment, useFragment } from '../hooks/useFragment';
 import { t } from '../i18n';
 import { JOURS_LISTE_DEFAUT, JOURS_LISTE_MAX, lireEtatAgenda, requeteAgenda, VUES_AGENDA, type EtatAgenda, type VueAgenda } from '../lib/etat-agenda';
 import { separerFragment } from '../lib/fragment-route';
-import { lienEvenement } from '../lib/liens';
+import { lienAgendaPersonnel, lienEvenement } from '../lib/liens';
 import { cleAccord } from '../lib/pluriel';
 
 type Vue = VueAgenda;
@@ -63,13 +68,55 @@ function LigneEvenement({
   );
 }
 
-function LigneDisponibilite({ d }: { d: DisponibiliteMembre }) {
-  const horaire = libelleHoraire(d);
-  const libelle =
-    d.visibility === 'details' && d.title !== null
-      ? t('disponibilites.ligne_details', { nom: d.display_name, titre: d.title, horaire })
-      : t('disponibilites.ligne_busy', { nom: d.display_name, horaire });
-  return <div className="discret ligne-meta">{libelle}</div>;
+function LigneDisponibilite({
+  d,
+  monCreneau,
+  onChoisirPerso,
+  onChoisirDispo,
+}: {
+  d: DisponibiliteMembre;
+  monCreneau: CreneauPersonnel | undefined;
+  onChoisirPerso: (c: CreneauPersonnel) => void;
+  onChoisirDispo: (d: DisponibiliteMembre) => void;
+}) {
+  if (monCreneau !== undefined) {
+    const titre = monCreneau.title === '' ? t('agenda_perso.sans_titre') : monCreneau.title;
+    return (
+      <a
+        className="evenement evenement-perso bordure-violet"
+        href={lienAgendaPersonnel(monCreneau.id)}
+        onClick={(evt) => {
+          if (!evt.metaKey && !evt.ctrlKey && !evt.shiftKey && !evt.altKey && evt.button === 0) {
+            evt.preventDefault();
+            onChoisirPerso(monCreneau);
+          }
+        }}
+      >
+        <time className="evenement-heure" dateTime={monCreneau.starts_at}>
+          {libelleHoraire(monCreneau)}
+        </time>{' '}
+        {titre}
+      </a>
+    );
+  }
+  if (d.visibility === 'details' && d.title !== null) {
+    return (
+      <button type="button" className="evenement evenement-dispo" onClick={() => onChoisirDispo(d)}>
+        <time className="evenement-heure" dateTime={d.starts_at}>
+          {libelleHoraire(d)}
+        </time>{' '}
+        {t('agenda.semaine_occupe_details', { nom: d.display_name, titre: d.title })}
+      </button>
+    );
+  }
+  return (
+    <div className="evenement evenement-dispo">
+      <time className="evenement-heure" dateTime={d.starts_at}>
+        {libelleHoraire(d)}
+      </time>{' '}
+      {t('agenda.semaine_occupe', { nom: d.display_name })}
+    </div>
+  );
 }
 
 /** L'agenda du groupe : liste, semaine, mois. La grille est calculée à la main (agenda/dates.ts), sans dépendance. */
@@ -93,9 +140,12 @@ export function Agenda({ groupId }: { groupId: string }) {
   const setAncre = (a: string): void => changerEtat({ ancre: a });
   const [evenements, setEvenements] = useState<Evenement[]>([]);
   const [disponibilites, setDisponibilites] = useState<DisponibiliteMembre[]>([]);
+  const [mesCreneaux, setMesCreneaux] = useState<CreneauPersonnel[]>([]);
   const [erreur, setErreur] = useState<string | null>(null);
   const [apercu, setApercu] = useState<ApercuCible | null>(null);
   const { erreur: erreurGroupe, nom: nomGroupe } = useGroupe();
+
+  const mesCreneauxParId = useMemo(() => new Map(mesCreneaux.map((c) => [c.id, c])), [mesCreneaux]);
 
   const ouvrirEvenement = (e: Evenement): void => {
     setApercu({
@@ -110,9 +160,39 @@ export function Agenda({ groupId }: { groupId: string }) {
     });
   };
 
+  const ouvrirCreneauPerso = (c: CreneauPersonnel): void => {
+    setApercu({
+      sorte: 'perso',
+      creneauId: c.id,
+      creneau: c,
+      titre: c.title === '' ? t('agenda_perso.sans_titre') : c.title,
+      horaire: `${libelleJour(jourDeDebut(c))} · ${libelleHoraire(c)}`,
+      lieu: c.location_name,
+      lienComplet: lienAgendaPersonnel(c.id),
+    });
+  };
+
+  const ouvrirDispoDetails = (d: DisponibiliteMembre): void => {
+    setApercu({
+      sorte: 'perso',
+      titre: d.title ?? t('agenda_perso.sans_titre'),
+      horaire: `${libelleJour(jourDeDebut(d))} · ${libelleHoraire(d)}`,
+      lieu: d.location_name,
+      description: d.description,
+      fuseau: d.all_day ? undefined : d.time_zone,
+      nomMembre: d.display_name,
+      lienComplet: null,
+    });
+  };
+
   const ouvrirEntreeGrille = (entree: EntreeGrille): void => {
     const trouve = evenements.find((e) => lienEvenement(groupId, e.id) === entree.lien);
-    if (trouve !== undefined) ouvrirEvenement(trouve);
+    if (trouve !== undefined) {
+      ouvrirEvenement(trouve);
+      return;
+    }
+    const perso = mesCreneaux.find((c) => lienAgendaPersonnel(c.id) === entree.lien);
+    if (perso !== undefined) ouvrirCreneauPerso(perso);
   };
 
   const ouvrirCreation = (debut: string, fin?: string, journee?: boolean): void => {
@@ -126,11 +206,12 @@ export function Agenda({ groupId }: { groupId: string }) {
     setErreur(null);
     let abandonne = false;
     const f = fenetre(vue, ancre, joursListe, modePasses);
-    Promise.all([listerEvenements(groupId, f), listerDisponibilitesGroupe(groupId, f)])
-      .then(([lus, dispos]) => {
+    Promise.all([listerEvenements(groupId, f), listerDisponibilitesGroupe(groupId, f), listerMonAgenda(f)])
+      .then(([lus, dispos, miens]) => {
         if (!abandonne) {
           setEvenements(lus);
           setDisponibilites(dispos);
+          setMesCreneaux(miens);
         }
       })
       .catch((err: unknown) => {
@@ -171,8 +252,11 @@ export function Agenda({ groupId }: { groupId: string }) {
         lienEvenement: (id) => lienEvenement(groupId, id),
         titreOccupe: (nom) => t('agenda.semaine_occupe', { nom }),
         titreDetails: (nom, titre) => t('agenda.semaine_occupe_details', { nom, titre }),
+        lienPerso: lienAgendaPersonnel,
+        creneauPersonnel: (id) => mesCreneauxParId.get(id),
+        titreSansTitre: t('agenda_perso.sans_titre'),
       }),
-    [evenements, disponibilites, groupId],
+    [evenements, disponibilites, groupId, mesCreneauxParId],
   );
 
   const precedent = (): void => setAncre(vue === 'mois' ? moisVoisin(ancre, -1) : ajouterJours(ancre, -7));
@@ -252,7 +336,7 @@ export function Agenda({ groupId }: { groupId: string }) {
                       role="cell"
                       className={`grille-jour grille-jour-creatable${jour.slice(0, 7) === ancre.slice(0, 7) ? '' : ' hors-mois'}${jour === aujourdhui() ? ' aujourdhui' : ''}`}
                       onClick={(e) => {
-                        if (e.target instanceof Element && e.target.closest('a') !== null) return;
+                        if (e.target instanceof Element && e.target.closest('a, button') !== null) return;
                         ouvrirCreation(jour, jour, true);
                       }}
                     >
@@ -263,7 +347,13 @@ export function Agenda({ groupId }: { groupId: string }) {
                         <LigneEvenement key={e.id} groupId={groupId} e={e} court onChoisir={ouvrirEvenement} />
                       ))}
                       {disposVisibles.map((d) => (
-                        <LigneDisponibilite key={`${d.id}-${d.membership_id}`} d={d} />
+                        <LigneDisponibilite
+                          key={`${d.id}-${d.membership_id}`}
+                          d={d}
+                          monCreneau={mesCreneauxParId.get(d.id)}
+                          onChoisirPerso={ouvrirCreneauPerso}
+                          onChoisirDispo={ouvrirDispoDetails}
+                        />
                       ))}
                       {resteDispos > 0 && (
                         <span className="discret ligne-meta">{t(cleAccord('agenda.plus_autres', resteDispos), { n: String(resteDispos) })}</span>
@@ -323,7 +413,13 @@ export function Agenda({ groupId }: { groupId: string }) {
                       <LigneEvenement key={e.id} groupId={groupId} e={e} onChoisir={ouvrirEvenement} />
                     ))}
                     {(disposParJour.get(jour) ?? []).map((d) => (
-                      <LigneDisponibilite key={`${d.id}-${d.membership_id}`} d={d} />
+                      <LigneDisponibilite
+                        key={`${d.id}-${d.membership_id}`}
+                        d={d}
+                        monCreneau={mesCreneauxParId.get(d.id)}
+                        onChoisirPerso={ouvrirCreneauPerso}
+                        onChoisirDispo={ouvrirDispoDetails}
+                      />
                     ))}
                   </li>
                 ))}

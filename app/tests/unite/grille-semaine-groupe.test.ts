@@ -67,4 +67,31 @@ describe('adaptateur de la page agenda du groupe', () => {
     const entrees = entreesDepuisGroupe([], [dispo(), dispo({ membership_id: 'm2' })], lien);
     expect(new Set(entrees.map((e) => e.cle)).size).toBe(2);
   });
+
+  it('un créneau personnel du compte connecté prend la forme d’un événement violet cliquable avec son titre déchiffré', () => {
+    const [d] = entreesDepuisGroupe([], [dispo({ id: 'p1', visibility: 'busy', title: null })], {
+      ...lien,
+      lienPerso: (id) => `#/agenda/${id}`,
+      creneauPersonnel: (id) => (id === 'p1' ? { title: 'Vol retour' } : undefined),
+      titreSansTitre: 'Occupé',
+    });
+    expect(d).toMatchObject({
+      cle: 'perso-p1-m1',
+      titre: 'Vol retour',
+      lien: '#/agenda/p1',
+      genre: 'evenement',
+      couleur: 'violet',
+    });
+  });
+
+  it('un créneau personnel du compte connecté sans titre retombe sur titreSansTitre', () => {
+    const [d] = entreesDepuisGroupe([], [dispo({ id: 'p2', visibility: 'busy', title: null })], {
+      ...lien,
+      lienPerso: (id) => `#/agenda/${id}`,
+      creneauPersonnel: (id) => (id === 'p2' ? { title: '' } : undefined),
+      titreSansTitre: 'Occupé',
+    });
+    expect(d?.titre).toBe('Occupé');
+    expect(d?.genre).toBe('evenement');
+  });
 });
