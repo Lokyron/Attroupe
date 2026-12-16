@@ -870,6 +870,36 @@
   align-content: start;
 }
 
+.d-carte-couverture,
+.d-carte-couverture h2 {
+  color: var(--texte-sur-photo);
+}
+
+.d-carte-couverture .text-muted,
+.d-carte-couverture .link-btn {
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.d-carte-couverture .badge:not(.badge-primary) {
+  background: rgba(255, 255, 255, 0.18);
+  color: var(--texte-sur-photo);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.d-carte-couverture .segmented {
+  background: rgba(15, 23, 42, 0.45);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.d-carte-couverture .seg-btn {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.d-carte-couverture .seg-btn.is-active {
+  background: rgba(255, 255, 255, 0.22);
+  color: var(--texte-sur-photo);
+}
+
 .d-carte-head {
   display: flex;
   align-items: center;

@@ -128,7 +128,7 @@ export function creerApp(options: OptionsApp): Express {
     app.use(
       '/api',
       declarerIntergiciel('transversal', (req: Request, res: Response, next: NextFunction) => {
-        if (req.method === 'PUT' && req.path === '/moi/avatar') {
+        if (req.method === 'PUT' && (req.path === '/moi/avatar' || /^\/groupes\/[^/]+\/couverture$/.test(req.path))) {
           jsonAvatar(req, res, next);
         } else {
           jsonStandard(req, res, next);

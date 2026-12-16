@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { decoderBase64Avatar, validerAvatar } from '../../db/queries/avatar.js';
 import { listerInvitationsEmises } from '../../db/queries/invitations.js';
 import { listerMembres } from '../../db/queries/membres.js';
 import { mesGroupes } from '../../db/queries/transverse.js';
@@ -8,7 +9,9 @@ import {
   changerRole,
   creerNouveauGroupe,
   detailGroupe,
+  enregistrerCouvertureGroupeService,
   inviter,
+  lireCouvertureGroupeService,
   modifierGroupe,
   obtenirQrInvitation,
   quitter,
@@ -17,16 +20,18 @@ import {
   retirerMembre,
   revoquerInvitation,
   revoquerQrInvitationService,
+  supprimerCouvertureGroupeService,
   supprimerGroupeService,
 } from '../../services/groupes.js';
 import type { Contexte } from '../contexte.js';
+import { ErreurHttp } from '../erreurs.js';
 import { exigerAdminGroupe, exigerAppartenance, scopeDe } from '../middleware/appartenance.js';
 import { cadence } from '../middleware/cadence.js';
 import { exigerSession, gardeSession } from '../middleware/session.js';
 import { monter } from '../montage.js';
 import { parametre } from '../parametres.js';
 import { schemaFenetre } from '../schemas/evenements.js';
-import { schemaChangementRole, schemaCreationGroupe, schemaInvitation, schemaModificationGroupe } from '../schemas/groupes.js';
+import { schemaChangementRole, schemaCreationGroupe, schemaImage, schemaInvitation, schemaModificationGroupe } from '../schemas/groupes.js';
 import { analyser } from '../schemas/valider.js';
 import { routesDepenses, routesRemboursements, routesSoldes } from './depenses.js';
 import { routesEvenements } from './evenements.js';
@@ -79,6 +84,30 @@ function routesDuGroupe(contexte: Contexte): Router {
 
   routeur.delete('/', exigerAdminGroupe, (req, res) => {
     supprimerGroupeService(contexte, scopeDe(req));
+    res.json({ ok: true });
+  });
+
+  routeur.get('/couverture', (req, res) => {
+    const couverture = lireCouvertureGroupeService(scopeDe(req));
+    if (couverture === null) throw new ErreurHttp(404, 'avatar.introuvable');
+    res.set('Content-Type', couverture.mime);
+    res.set('Cache-Control', 'private, max-age=3600');
+    res.send(couverture.data);
+  });
+
+  routeur.put('/couverture', (req, res) => {
+    const corps = analyser(schemaImage, req.body);
+    const data = decoderBase64Avatar(corps.data_base64);
+    if (data === null) throw new ErreurHttp(400, 'avatar.invalide');
+    const validation = validerAvatar(corps.mime, data);
+    if (validation === 'trop_volumineux') throw new ErreurHttp(400, 'avatar.trop_volumineux');
+    if (validation !== 'ok') throw new ErreurHttp(400, 'avatar.invalide');
+    const coverUrl = enregistrerCouvertureGroupeService(contexte, scopeDe(req), corps.mime, data);
+    res.json({ cover_url: coverUrl });
+  });
+
+  routeur.delete('/couverture', (req, res) => {
+    supprimerCouvertureGroupeService(contexte, scopeDe(req));
     res.json({ ok: true });
   });
 

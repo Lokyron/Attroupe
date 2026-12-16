@@ -35,6 +35,7 @@ const LIBELLES_PUSH = z
     settlement_created: z.string(),
     settlement_confirmed: z.string(),
     photos_added: z.string(),
+    group_cover_updated: z.string(),
   })
   .parse(fr.notifications_push);
 
@@ -109,6 +110,7 @@ export function libelleNotificationPush(kind: NotificationKind, payload: Readonl
   if (kind === 'settlement_created') return LIBELLES_PUSH.settlement_created;
   if (kind === 'settlement_confirmed') return LIBELLES_PUSH.settlement_confirmed;
   if (kind === 'photos_added') return LIBELLES_PUSH.photos_added;
+  if (kind === 'group_cover_updated') return LIBELLES_PUSH.group_cover_updated;
   return 'Nouvelle activité dans le groupe';
 }
 

@@ -316,6 +316,17 @@ export async function monde(): Promise<Monde> {
     data_base64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
   });
   if (avatarBob.statut !== 200) throw new Error(`Avatar Bob refusé : ${JSON.stringify(avatarBob.corps)}`);
+  // Couverture des deux groupes : sans elle, GET /couverture rendrait 404 faute de photo.
+  const couvA = await alice.client.put(`/api/groupes/${a.groupId}/couverture`, {
+    mime: 'image/png',
+    data_base64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+  });
+  if (couvA.statut !== 200) throw new Error(`Couverture A refusée : ${JSON.stringify(couvA.corps)}`);
+  const couvB = await bob.client.put(`/api/groupes/${b.groupId}/couverture`, {
+    mime: 'image/png',
+    data_base64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+  });
+  if (couvB.statut !== 200) throw new Error(`Couverture B refusée : ${JSON.stringify(couvB.corps)}`);
   // Flux iCal : un abonnement d'Alice et un de Bob (route de révocation), puis les jetons des simples membres.
   const abonnementAlice = await creerFlux(alice, {});
   const abonnementBob = await creerFlux(bob, {});

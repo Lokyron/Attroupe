@@ -80,7 +80,17 @@ export function EnteteGroupe({ ongletActif, titre, meta, actions, lienRetour }: 
           })}
         </nav>
         {afficherBandeau && (
-          <header className="d-carte" style={{ padding: 'var(--espace-3) var(--espace-4)' }}>
+          <header
+            className={`d-carte${groupe?.cover_url !== null && groupe?.cover_url !== undefined ? ' d-carte-couverture' : ''}`}
+            style={{
+              padding: 'var(--espace-3) var(--espace-4)',
+              ...(groupe?.cover_url !== null && groupe?.cover_url !== undefined
+                ? {
+                    background: `linear-gradient(180deg, rgba(15, 23, 42, 0.48) 0%, rgba(15, 23, 42, 0.76) 100%), url("${groupe.cover_url}") center / cover no-repeat`,
+                  }
+                : {}),
+            }}
+          >
             <div className="d-carte-head">
               <div className="stack-sm" style={{ gap: '0.25rem', minWidth: 0 }}>
                 {lienRetour !== undefined && (

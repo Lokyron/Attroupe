@@ -3,11 +3,17 @@ import { ErreurHttp } from '../http/erreurs.js';
 import type { Contexte } from '../http/contexte.js';
 import {
   creerGroupe,
+  enregistrerCouvertureGroupe,
+  lireCouvertureGroupe,
   lireGroupe,
   modifierGroupe as modifierGroupeEnBase,
+  supprimerCouvertureGroupe,
   supprimerGroupe as supprimerGroupeEnBase,
   type Groupe,
 } from '../db/queries/groupes.js';
+import type { AvatarUtilisateur, MimeAvatar } from '../db/queries/avatar.js';
+import { notifierMembresGroupe } from '../db/queries/notifications.js';
+import { libelleNotificationPush, pousserNotificationsWebPush } from './notifications.js';
 import {
   creerOuRemplacerQrInvitation,
   inviterParEmail,
@@ -54,6 +60,39 @@ export function detailGroupe(scope: GroupScope): DetailGroupe {
       photos: lireConfigImmich(scope) !== undefined,
     },
   };
+}
+
+export function lireCouvertureGroupeService(scope: GroupScope): AvatarUtilisateur | null {
+  return lireCouvertureGroupe(scope);
+}
+
+export function enregistrerCouvertureGroupeService(
+  contexte: Contexte,
+  scope: GroupScope,
+  mime: MimeAvatar,
+  data: Buffer,
+): string {
+  const maintenant = versInstant(contexte.horloge());
+  const nomActeur = listerMembres(scope).find((m) => m.id === scope.membershipId)?.display_name;
+  const { coverUrl, destinataires } = scope.transaction(() => {
+    const url = enregistrerCouvertureGroupe(scope, mime, data, maintenant);
+    const dests = notifierMembresGroupe(scope, {
+      kind: 'group_cover_updated',
+      subjectType: 'group',
+      subjectId: scope.groupId,
+      payload: nomActeur !== undefined && nomActeur !== '' ? { actor_name: nomActeur } : {},
+      baseUrl: contexte.env.ATTROUPE_BASE_URL,
+      lienChemin: `/#/groupe/${encodeURIComponent(scope.groupId)}`,
+      maintenant,
+    });
+    return { coverUrl: url, destinataires: dests };
+  });
+  pousserNotificationsWebPush(contexte, destinataires, libelleNotificationPush('group_cover_updated', {}));
+  return coverUrl;
+}
+
+export function supprimerCouvertureGroupeService(contexte: Contexte, scope: GroupScope): void {
+  supprimerCouvertureGroupe(scope, versInstant(contexte.horloge()));
 }
 
 export function modifierGroupe(

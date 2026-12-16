@@ -22,6 +22,7 @@ export const GENRES_NOTIFICATION = [
   'settlement_confirmed',
   'accounts_closed',
   'photos_added',
+  'group_cover_updated',
 ] as const;
 
 export type GenreNotification = (typeof GENRES_NOTIFICATION)[number];

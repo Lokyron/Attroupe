@@ -58,6 +58,7 @@ const CATEGORIES_PC: ReadonlyArray<{ readonly id: CategorieNotification; readonl
 const CLES_ACTIONS: Readonly<Record<string, CleTexte>> = {
   member_joined: 'notifications.action_member_joined',
   photos_added: 'notifications.action_photos_added',
+  group_cover_updated: 'notifications.action_group_cover_updated',
   event_created: 'notifications.action_event_created',
   event_updated: 'notifications.action_event_updated',
   event_cancelled: 'notifications.action_event_cancelled',
@@ -150,7 +151,7 @@ function metaNotification(kind: string): MetaNotification {
       icone: 'photos',
     };
   }
-  if (kind === 'invitation_received' || kind === 'member_joined') {
+  if (kind === 'invitation_received' || kind === 'member_joined' || kind === 'group_cover_updated') {
     return {
       categorie: 'autres',
       bg: 'var(--primaire-clair)',

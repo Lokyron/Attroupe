@@ -22,17 +22,20 @@ import {
 import { listerFils, type Fil } from '../api/fils';
 import {
   changerRole,
+  enregistrerCouvertureGroupe,
   inviter,
   listerInvitationsEmises,
   listerMembres,
   modifierGroupe,
   obtenirQrInvitation,
+  preparerImageCouverture,
   quitterGroupe,
   regenererQrInvitation,
   renvoyerInvitation,
   retirerMembre,
   revoquerInvitation,
   revoquerQrInvitation,
+  supprimerCouvertureGroupe,
   supprimerGroupe,
   type GroupeResume,
   type InvitationEmise,
@@ -288,6 +291,38 @@ export function Groupe({
   const [quitterOuvert, setQuitterOuvert] = useState(false);
   const [supprimerOuvert, setSupprimerOuvert] = useState(false);
   const [editionParametres, setEditionParametres] = useState(false);
+  const [couvertureEnCours, setCouvertureEnCours] = useState(false);
+  const champCouverture = useRef<HTMLInputElement>(null);
+
+  const surChoixCouverture = async (fichier: File | undefined): Promise<void> => {
+    if (fichier === undefined || couvertureEnCours) return;
+    setCouvertureEnCours(true);
+    setErreur(null);
+    try {
+      const { mime, data_base64 } = await preparerImageCouverture(fichier);
+      await enregistrerCouvertureGroupe(groupId, mime, data_base64);
+      rafraichirGroupe();
+    } catch (err: unknown) {
+      setErreur(messageDe(err));
+    } finally {
+      setCouvertureEnCours(false);
+      if (champCouverture.current !== null) champCouverture.current.value = '';
+    }
+  };
+
+  const retirerCouverture = async (): Promise<void> => {
+    if (couvertureEnCours) return;
+    setCouvertureEnCours(true);
+    setErreur(null);
+    try {
+      await supprimerCouvertureGroupe(groupId);
+      rafraichirGroupe();
+    } catch (err: unknown) {
+      setErreur(messageDe(err));
+    } finally {
+      setCouvertureEnCours(false);
+    }
+  };
   const [nomEdite, setNomEdite] = useState('');
   const [iconeEditee, setIconeEditee] = useState<string | null>(null);
   const [deviseEditee, setDeviseEditee] = useState('');
@@ -1386,9 +1421,23 @@ export function Groupe({
             </nav>
           )}
 
+          <input
+            ref={champCouverture}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            hidden
+            onChange={(e) => {
+              void surChoixCouverture(e.target.files?.[0]);
+            }}
+          />
           <div
             className="m-group-hero"
-            style={{ background: 'linear-gradient(135deg, var(--primaire) 0%, var(--teinte-ombre) 125%)' }}
+            style={{
+              background:
+                groupe.cover_url !== null
+                  ? `linear-gradient(180deg, rgba(15, 23, 42, 0.45) 0%, rgba(15, 23, 42, 0.72) 100%), url("${groupe.cover_url}") center / cover no-repeat`
+                  : 'linear-gradient(135deg, var(--primaire) 0%, var(--teinte-ombre) 125%)',
+            }}
           >
             <div className="m-row-between m-wrap">
               <span className="m-next-chip">
@@ -1397,19 +1446,43 @@ export function Groupe({
                   b: libelleMembres,
                 })}
               </span>
-              {admin && (
+              <div className="m-row m-wrap" style={{ gap: '0.35rem' }}>
                 <button
                   type="button"
                   className="m-group-hero-btn"
-                  onClick={() => {
-                    setModeGestion(true);
-                    setSousOngletGestion('membres');
-                  }}
+                  disabled={couvertureEnCours}
+                  onClick={() => champCouverture.current?.click()}
+                  aria-label={t(groupe.cover_url !== null ? 'groupe.couverture_changer' : 'groupe.couverture_ajouter')}
+                  title={t(groupe.cover_url !== null ? 'groupe.couverture_changer' : 'groupe.couverture_ajouter')}
                 >
-                  <IconeEnveloppe className="icone-sm" />
-                  <span>{t('invitations_emises.inviter')}</span>
+                  <IconeCamera className="icone-sm" />
                 </button>
-              )}
+                {groupe.cover_url !== null && (
+                  <button
+                    type="button"
+                    className="m-group-hero-btn"
+                    disabled={couvertureEnCours}
+                    onClick={() => void retirerCouverture()}
+                    aria-label={t('groupe.couverture_supprimer')}
+                    title={t('groupe.couverture_supprimer')}
+                  >
+                    <IconePoubelle className="icone-sm" />
+                  </button>
+                )}
+                {admin && (
+                  <button
+                    type="button"
+                    className="m-group-hero-btn"
+                    onClick={() => {
+                      setModeGestion(true);
+                      setSousOngletGestion('membres');
+                    }}
+                  >
+                    <IconeEnveloppe className="icone-sm" />
+                    <span>{t('invitations_emises.inviter')}</span>
+                  </button>
+                )}
+              </div>
             </div>
             <div>
               <h2 style={{ color: 'var(--texte-sur-photo)', fontSize: 'var(--taille-xl)' }}>{groupe.name}</h2>
@@ -1593,7 +1666,25 @@ export function Groupe({
             </button>
           </nav>
 
-          <header className="d-carte">
+          <input
+            ref={champCouverture}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            hidden
+            onChange={(e) => {
+              void surChoixCouverture(e.target.files?.[0]);
+            }}
+          />
+          <header
+            className={`d-carte${groupe.cover_url !== null ? ' d-carte-couverture' : ''}`}
+            style={
+              groupe.cover_url !== null
+                ? {
+                    background: `linear-gradient(180deg, rgba(15, 23, 42, 0.48) 0%, rgba(15, 23, 42, 0.76) 100%), url("${groupe.cover_url}") center / cover no-repeat`,
+                  }
+                : undefined
+            }
+          >
             <div className="d-carte-head">
               <div>
                 <div className="flex gap-2" style={{ flexWrap: 'wrap', marginBottom: '0.25rem' }}>
@@ -1606,6 +1697,31 @@ export function Groupe({
                 <h2 style={{ fontSize: '1.35rem', fontWeight: 700 }}>{groupe.name}</h2>
               </div>
               <div className="flex gap-2" style={{ flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={couvertureEnCours}
+                  onClick={() => champCouverture.current?.click()}
+                >
+                  <IconeCamera className="icone-sm" />
+                  <span>
+                    {couvertureEnCours
+                      ? t('groupe.couverture_envoi')
+                      : t(groupe.cover_url !== null ? 'groupe.couverture_changer' : 'groupe.couverture_ajouter')}
+                  </span>
+                </button>
+                {groupe.cover_url !== null && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={couvertureEnCours}
+                    onClick={() => void retirerCouverture()}
+                    aria-label={t('groupe.couverture_supprimer')}
+                    title={t('groupe.couverture_supprimer')}
+                  >
+                    <IconePoubelle className="icone-sm" />
+                  </button>
+                )}
                 <div className="segmented" role="tablist" aria-label={t('groupe.parametres_titre')}>
                   <button
                     type="button"

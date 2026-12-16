@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MIMES_AVATAR } from '../../db/queries/avatar.js';
 import { fuseauValide, schemaInscription } from './auth.js';
 
 // Entrées de /api/groupes. Objets STRICTS (comme schemas/auth.ts) : un champ inattendu est refusé, jamais ignoré,
@@ -40,4 +41,9 @@ export const schemaCreationGroupe = z.strictObject({
   icon: iconeGroupe.default(null),
   default_currency_code: devise.default('EUR'),
   time_zone: fuseau.default('Europe/Paris'),
+});
+
+export const schemaImage = z.strictObject({
+  mime: z.enum(MIMES_AVATAR),
+  data_base64: z.string().min(1),
 });

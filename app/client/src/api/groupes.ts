@@ -68,6 +68,7 @@ export interface DetailGroupe {
   id: string;
   name: string;
   icon: string | null;
+  cover_url: string | null;
   default_currency_code: string;
   time_zone: string;
   archived_at: string | null;
@@ -109,8 +110,21 @@ export async function lireMoi(): Promise<Moi> {
 
 export type MimeAvatar = 'image/webp' | 'image/jpeg' | 'image/png';
 
-/** Recadre un fichier image au centre en carré 256×256 et l'encode en base64 (WebP ou repli JPEG). */
-export async function preparerImageAvatar(fichier: File): Promise<{ mime: 'image/webp' | 'image/jpeg'; data_base64: string }> {
+function encoderCanvasImage(canvas: HTMLCanvasElement): { mime: 'image/webp' | 'image/jpeg'; data_base64: string } {
+  const webp = canvas.toDataURL('image/webp', 0.85);
+  const prefixeWebp = 'data:image/webp;base64,';
+  if (webp.startsWith(prefixeWebp)) {
+    return { mime: 'image/webp', data_base64: webp.slice(prefixeWebp.length) };
+  }
+  const jpeg = canvas.toDataURL('image/jpeg', 0.85);
+  const prefixeJpeg = 'data:image/jpeg;base64,';
+  if (jpeg.startsWith(prefixeJpeg)) {
+    return { mime: 'image/jpeg', data_base64: jpeg.slice(prefixeJpeg.length) };
+  }
+  throw new ErreurLocale('avatar.invalide');
+}
+
+async function chargerImage(fichier: File): Promise<{ img: HTMLImageElement; liberer: () => void }> {
   const url = URL.createObjectURL(fichier);
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -120,6 +134,17 @@ export async function preparerImageAvatar(fichier: File): Promise<{ mime: 'image
       element.src = url;
     });
     if (img.naturalWidth === 0 || img.naturalHeight === 0) throw new ErreurLocale('avatar.invalide');
+    return { img, liberer: () => URL.revokeObjectURL(url) };
+  } catch (err) {
+    URL.revokeObjectURL(url);
+    throw err;
+  }
+}
+
+/** Recadre un fichier image au centre en carré 256×256 et l'encode en base64 (WebP ou repli JPEG). */
+export async function preparerImageAvatar(fichier: File): Promise<{ mime: 'image/webp' | 'image/jpeg'; data_base64: string }> {
+  const { img, liberer } = await chargerImage(fichier);
+  try {
     const cote = Math.min(img.naturalWidth, img.naturalHeight);
     const sx = Math.floor((img.naturalWidth - cote) / 2);
     const sy = Math.floor((img.naturalHeight - cote) / 2);
@@ -129,21 +154,37 @@ export async function preparerImageAvatar(fichier: File): Promise<{ mime: 'image
     const ctx = canvas.getContext('2d');
     if (ctx === null) throw new ErreurLocale('avatar.invalide');
     ctx.drawImage(img, sx, sy, cote, cote, 0, 0, 256, 256);
-
-    const webp = canvas.toDataURL('image/webp', 0.85);
-    const prefixeWebp = 'data:image/webp;base64,';
-    if (webp.startsWith(prefixeWebp)) {
-      return { mime: 'image/webp', data_base64: webp.slice(prefixeWebp.length) };
-    }
-    const jpeg = canvas.toDataURL('image/jpeg', 0.85);
-    const prefixeJpeg = 'data:image/jpeg;base64,';
-    if (jpeg.startsWith(prefixeJpeg)) {
-      return { mime: 'image/jpeg', data_base64: jpeg.slice(prefixeJpeg.length) };
-    }
-    throw new ErreurLocale('avatar.invalide');
+    return encoderCanvasImage(canvas);
   } finally {
-    URL.revokeObjectURL(url);
+    liberer();
   }
+}
+
+/** Redimensionne une photo de couverture de groupe (max 1200 px de large) en gardant le ratio, encodée en base64. */
+export async function preparerImageCouverture(fichier: File): Promise<{ mime: 'image/webp' | 'image/jpeg'; data_base64: string }> {
+  const { img, liberer } = await chargerImage(fichier);
+  try {
+    const maxLargeur = 1200;
+    const echelle = img.naturalWidth > maxLargeur ? maxLargeur / img.naturalWidth : 1;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * echelle));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * echelle));
+    const ctx = canvas.getContext('2d');
+    if (ctx === null) throw new ErreurLocale('avatar.invalide');
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return encoderCanvasImage(canvas);
+  } finally {
+    liberer();
+  }
+}
+
+export async function enregistrerCouvertureGroupe(groupId: string, mime: MimeAvatar, dataBase64: string): Promise<string> {
+  const r = await appeler('PUT', `/api/groupes/${encodeURIComponent(groupId)}/couverture`, { mime, data_base64: dataBase64 });
+  return texte(champ(r, 'cover_url'));
+}
+
+export async function supprimerCouvertureGroupe(groupId: string): Promise<void> {
+  await appeler('DELETE', `/api/groupes/${encodeURIComponent(groupId)}/couverture`);
 }
 
 export async function enregistrerAvatar(mime: MimeAvatar, dataBase64: string): Promise<string> {
@@ -217,6 +258,7 @@ export async function lireGroupe(groupId: string): Promise<DetailGroupe> {
     id: texte(champ(r, 'id')),
     name: texte(champ(r, 'name')),
     icon: typeof r === 'object' && r !== null && 'icon' in r ? texteOuNul(champ(r, 'icon')) : null,
+    cover_url: typeof r === 'object' && r !== null && 'cover_url' in r ? texteOuNul(champ(r, 'cover_url')) : null,
     default_currency_code: texte(champ(r, 'default_currency_code')),
     time_zone: texte(champ(r, 'time_zone')),
     archived_at: typeof r === 'object' && r !== null && 'archived_at' in r ? texteOuNul(champ(r, 'archived_at')) : null,

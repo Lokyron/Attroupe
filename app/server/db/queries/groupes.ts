@@ -4,6 +4,7 @@ import { nouvelIdentifiant } from '../identifiant.js';
 import { baseDe, type PorteeUtilisateur } from '../portee-utilisateur.js';
 import { baseDeScope, type GroupScope } from '../scope.js';
 import { executerEnTransaction, preparer } from '../sql.js';
+import { MIMES_AVATAR, validerAvatar, type AvatarUtilisateur, type MimeAvatar } from './avatar.js';
 
 // Le groupe lui-même (lot 3). Toutes les fonctions prennent un `GroupScope` : le groupe visé est celui du scope,
 // jamais un identifiant passé en paramètre. Les écritures sur `groups` (hors du moteur du scope, qui ne couvre que
@@ -18,14 +19,79 @@ const ligneGroupe = z.object({
   created_at: z.string(),
   updated_at: z.string(),
   archived_at: z.string().nullable(),
+  cover_updated_at: z.string().nullable(),
 });
 
-export type Groupe = z.infer<typeof ligneGroupe>;
+export type Groupe = Omit<z.infer<typeof ligneGroupe>, 'cover_updated_at'> & {
+  readonly cover_url: string | null;
+};
+
+/** URL authentifiée de la photo de couverture d'un groupe, ou `null` s'il n'en a pas. */
+export function urlCouvertureGroupe(groupId: string, updatedAt: string | null): string | null {
+  if (updatedAt === null) return null;
+  return `/api/groupes/${encodeURIComponent(groupId)}/couverture?v=${encodeURIComponent(updatedAt)}`;
+}
 
 /** SON groupe (jamais celui d'un autre), sans l'identifiant du créateur. `undefined` si le groupe est supprimé. */
 export function lireGroupe(scope: GroupScope): Groupe | undefined {
-  const ligne = scope.groupe<unknown>();
-  return ligne === undefined ? undefined : ligneGroupe.parse(ligne);
+  const brut = scope.groupe<unknown>();
+  if (brut === undefined) return undefined;
+  const { cover_updated_at, ...reste } = ligneGroupe.parse(brut);
+  return {
+    ...reste,
+    cover_url: urlCouvertureGroupe(scope.groupId, cover_updated_at),
+  };
+}
+
+const ligneCouverture = z.object({
+  cover_mime: z.enum(MIMES_AVATAR).nullable(),
+  cover_data: z.instanceof(Uint8Array).nullable(),
+  cover_updated_at: z.string().nullable(),
+});
+
+/** Lit la photo de couverture du groupe, ou `null` s'il n'en a pas. */
+export function lireCouvertureGroupe(scope: GroupScope): AvatarUtilisateur | null {
+  const brut = preparer(
+    baseDeScope(scope),
+    'SELECT cover_mime, cover_data, cover_updated_at FROM groups AS g WHERE g.id = ? AND g.deleted_at IS NULL',
+  ).get(scope.groupId);
+  if (brut === undefined) return null;
+  const ligne = ligneCouverture.parse(brut);
+  if (ligne.cover_mime === null || ligne.cover_data === null || ligne.cover_updated_at === null) {
+    return null;
+  }
+  const data = Buffer.isBuffer(ligne.cover_data) ? ligne.cover_data : Buffer.from(ligne.cover_data);
+  return {
+    mime: ligne.cover_mime,
+    data,
+    updated_at: ligne.cover_updated_at,
+  };
+}
+
+/** Enregistre la photo de couverture du groupe et retourne son URL versionnée. */
+export function enregistrerCouvertureGroupe(
+  scope: GroupScope,
+  mime: MimeAvatar,
+  data: Buffer,
+  maintenant: string,
+): string {
+  const validation = validerAvatar(mime, data);
+  if (validation !== 'ok') {
+    throw new Error(`Couverture invalide : ${validation}`);
+  }
+  preparer(
+    baseDeScope(scope),
+    'UPDATE groups AS g SET cover_mime = ?, cover_data = ?, cover_updated_at = ?, updated_at = ? WHERE g.id = ? AND g.deleted_at IS NULL',
+  ).run(mime, data, maintenant, maintenant, scope.groupId);
+  return urlCouvertureGroupe(scope.groupId, maintenant) as string;
+}
+
+/** Supprime la photo de couverture du groupe. */
+export function supprimerCouvertureGroupe(scope: GroupScope, maintenant: string): void {
+  preparer(
+    baseDeScope(scope),
+    'UPDATE groups AS g SET cover_mime = NULL, cover_data = NULL, cover_updated_at = NULL, updated_at = ? WHERE g.id = ? AND g.deleted_at IS NULL',
+  ).run(maintenant, scope.groupId);
 }
 
 export interface ModificationGroupe {
