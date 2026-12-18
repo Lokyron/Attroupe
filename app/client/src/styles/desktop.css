@@ -445,6 +445,13 @@
   border-color: var(--primaire-bord-survol);
 }
 
+.d-sidebar-propulse {
+  margin: var(--espace-1) 0 0;
+  font-size: var(--taille-xxs);
+  color: var(--texte-doux);
+  text-align: center;
+}
+
 /* ===== 3. Zone principale (.d-main) & Barre supérieure (.d-topbar) ===== */
 .d-main {
   flex: 1;

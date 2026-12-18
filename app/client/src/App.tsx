@@ -1112,6 +1112,7 @@ export function App() {
                   </span>
                   <IconeChevronDroit />
                 </button>
+                <p className="m-menu-propulse">{t('pied.propulse')}</p>
               </div>
             </div>
           </div>
@@ -1404,6 +1405,7 @@ export function App() {
             <IconeDeconnexion className="icone-sm" />
             <span>{t('nav.deconnexion')}</span>
           </button>
+          <p className="d-sidebar-propulse">{t('pied.propulse')}</p>
         </div>
       </aside>
 

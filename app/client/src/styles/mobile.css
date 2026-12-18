@@ -2088,6 +2088,13 @@ a.m-notif-carte:active {
   transform: scale(0.985);
 }
 
+.m-menu-propulse {
+  margin: var(--espace-1) 0 0;
+  font-size: var(--taille-xs);
+  color: var(--texte-doux);
+  text-align: center;
+}
+
 /* ---------- 17. Compte, Interrupteurs & Corbeille / Journal ---------- */
 .m-switch {
   position: relative;

@@ -5583,6 +5583,14 @@ dialog.apercu-evenement-dialog::backdrop {
   color: var(--texte);
 }
 
+.exploitation-propulse {
+  margin-top: var(--espace-6);
+  padding-top: var(--espace-3);
+  border-top: 1px solid var(--bordure);
+  font-size: var(--taille-s);
+  color: var(--texte-doux);
+}
+
 .connexion-enveloppe {
   flex-direction: column;
   gap: var(--espace-6);
