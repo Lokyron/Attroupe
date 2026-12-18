@@ -5709,6 +5709,75 @@ dialog.apercu-evenement-dialog::backdrop {
   gap: var(--espace-1);
 }
 
+/* ---------- Documentation Immich ---------- */
+.doc-liste {
+  margin: 0;
+  padding-left: var(--espace-5);
+  display: grid;
+  gap: var(--espace-1);
+  color: var(--texte-doux);
+}
+
+.doc-liste code,
+.doc-permissions code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.9em;
+  padding: 0.1rem 0.35rem;
+  border-radius: var(--rayon-s);
+  background: var(--verre-fond);
+  border: 1px solid var(--bordure);
+  color: var(--texte);
+}
+
+.doc-encadre {
+  display: grid;
+  gap: var(--espace-2);
+  padding: var(--espace-3) var(--espace-4);
+  border-radius: var(--rayon-m);
+  border: 1px solid var(--bordure);
+  background: var(--verre-fond);
+}
+
+.doc-permissions {
+  list-style: none;
+  padding-left: 0 !important;
+  display: grid;
+  gap: var(--espace-2);
+}
+
+.doc-permissions li {
+  display: grid;
+  gap: 0.2rem;
+  padding: var(--espace-2) var(--espace-3);
+  border-radius: var(--rayon-s);
+  border: 1px solid var(--bordure);
+  background: var(--surface);
+}
+
+.doc-permissions li code {
+  justify-self: start;
+}
+
+.doc-figure {
+  margin: var(--espace-2) 0 0;
+  display: grid;
+  gap: var(--espace-2);
+}
+
+.doc-capture {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--rayon-m);
+  border: 1px solid var(--bordure);
+  box-shadow: var(--ombre-douce, 0 8px 24px rgba(0, 0, 0, 0.08));
+}
+
+.doc-figure figcaption {
+  font-size: var(--taille-s);
+  text-align: center;
+}
+
 /* ---------- Landing page publique ---------- */
 .landing-page {
   min-height: 100vh;

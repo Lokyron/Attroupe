@@ -25,6 +25,7 @@ export function PiedDePage({ connecte = false, infoVersion = null }: PropsPiedDe
       </div>
 
       <div className="pied-liens">
+        <a href="#/documentation">{t('doc.lien')}</a>
         <a href="#/mentions-legales">{t('legal.mentions_lien')}</a>
         <a href="#/confidentialite">{t('legal.confidentialite_lien')}</a>
         <a href="https://github.com/Lokyron/Attroupe" target="_blank" rel="noreferrer">

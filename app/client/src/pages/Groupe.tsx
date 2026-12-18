@@ -1162,6 +1162,11 @@ export function Groupe({
           </button>
         </form>
       )}
+      <p className="discret ligne-meta">
+        <a href="#/documentation" className="lien">
+          {t('immich.aide_documentation')}
+        </a>
+      </p>
     </div>
   );
 

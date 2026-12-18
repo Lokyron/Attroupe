@@ -223,6 +223,7 @@ export function Landing() {
             <a href="#fonctionnalites">{t('landing.nav_fonctions')}</a>
             <a href="#comment">{t('landing.nav_comment')}</a>
             <a href="#confiance">{t('landing.nav_confiance')}</a>
+            <a href="#/documentation">{t('doc.lien')}</a>
           </nav>
 
           <div className="landing-actions">

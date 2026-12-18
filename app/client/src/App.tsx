@@ -46,6 +46,7 @@ import { AgendaGlobal } from './pages/AgendaGlobal';
 import { Albums } from './pages/Albums';
 import { AlbumsGlobaux } from './pages/AlbumsGlobaux';
 import { Depenses } from './pages/Depenses';
+import { Documentation } from './pages/Documentation';
 import { Evenement, NouvelEvenement } from './pages/Evenement';
 import { EvenementPersonnel } from './pages/EvenementPersonnel';
 import { Exploitation } from './pages/Exploitation';
@@ -87,6 +88,7 @@ type Route =
   | { type: 'inscription' }
   | { type: 'mentions-legales' }
   | { type: 'confidentialite' }
+  | { type: 'documentation' }
   | { type: 'groupe'; id: string }
   | { type: 'agenda'; id: string }
   | { type: 'listes'; id: string }
@@ -128,6 +130,7 @@ function lireRoute(): Route {
   if (premier === 'inscription') return { type: 'inscription' };
   if (premier === 'mentions-legales') return { type: 'mentions-legales' };
   if (premier === 'confidentialite') return { type: 'confidentialite' };
+  if (premier === 'documentation') return { type: 'documentation' };
   if (premier === 'groupe' && second !== undefined && second !== '') {
     // Un `%` mal formé dans un segment n'est pas une route : `decoderSegment` rend `null` au lieu de lever.
     const id = decoderSegment(second);
@@ -184,6 +187,8 @@ function titreDeRoute(route: Route): string {
       return t('legal.mentions_titre');
     case 'confidentialite':
       return t('legal.confidentialite_titre');
+    case 'documentation':
+      return t('doc.lien');
     case 'groupe':
       return t('nav.groupe');
     case 'agenda':
@@ -507,6 +512,9 @@ export function App() {
     if (route.type === 'confidentialite') {
       return <MentionsLegales onglet="confidentialite" />;
     }
+    if (route.type === 'documentation') {
+      return <Documentation />;
+    }
     const afficherFormulaireConnexion =
       invitationOuverte || route.type === 'connexion' || route.type === 'inscription';
     return (
@@ -776,6 +784,7 @@ export function App() {
         <EvenementPersonnel key={route.creneauId} creneauId={route.creneauId} />
       )}
       {!invitationOuverte && route.type === 'exploitation' && <Exploitation serviceEmail={moi.service_email} />}
+      {!invitationOuverte && route.type === 'documentation' && <Documentation connecte />}
       {!invitationOuverte && route.type === 'introuvable' && (
         <section className={estTelephone ? 'm-carte' : 'd-carte'}>
           <h2>{t('introuvable.titre')}</h2>
