@@ -9159,8 +9159,9 @@ dialog.scanner-qr-dialog::backdrop {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  gap: var(--espace-1-5);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
   max-height: 20rem;
   overflow-y: auto;
 }
@@ -9169,8 +9170,10 @@ dialog.scanner-qr-dialog::backdrop {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: var(--espace-2-5);
-  padding: var(--espace-2) var(--espace-2-5);
+  justify-content: flex-start;
+  gap: var(--espace-2);
+  padding: 0.45rem 0.65rem;
+  min-height: 2.75rem;
   border-radius: var(--rayon-m);
   border: 1px solid var(--bordure);
   background: var(--verre-carte);
@@ -9180,15 +9183,29 @@ dialog.scanner-qr-dialog::backdrop {
   cursor: pointer;
 }
 
+.chat-contact-item > .avatar {
+  flex-shrink: 0;
+}
+
 .chat-contact-item:hover {
   background: var(--verre-survol);
   border-color: var(--primaire-bord-survol);
 }
 
 .chat-contact-meta {
-  display: grid;
-  gap: 0.1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.05rem;
   min-width: 0;
+  flex: 1 1 auto;
+}
+
+.chat-contact-meta > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ==================== Sélecteur mensuel & Création d'événement unifiée ==================== */

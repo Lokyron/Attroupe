@@ -128,11 +128,16 @@ function DialogueNouveauMessage({
       setErreur(null);
       setChargement(true);
       el.showModal();
+      if (window.innerWidth < 1024) {
+        el.focus();
+      }
       listerContactsMessagerie()
         .then((liste) => {
           setContacts(liste);
           setChargement(false);
-          requestAnimationFrame(() => rechercheRef.current?.focus());
+          if (window.innerWidth >= 1024) {
+            requestAnimationFrame(() => rechercheRef.current?.focus());
+          }
         })
         .catch((err: unknown) => {
           setErreur(messageDe(err));
@@ -175,6 +180,7 @@ function DialogueNouveauMessage({
   return (
     <dialog
       ref={dialogueRef}
+      tabIndex={-1}
       aria-labelledby={idTitre}
       className="dialogue-confirmation"
       onCancel={(e) => {
