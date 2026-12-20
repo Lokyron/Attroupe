@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { marquerConversationLue } from '../api/conversations';
 import {
   listerMessages,
   modifierMessage,
@@ -7,80 +8,52 @@ import {
   type Message,
 } from '../api/fils';
 import { useRechargement } from '../api/rechargement';
-import { useGroupe, useTempsReelGroupe } from './FournisseurGroupe';
 import { premiereErreur } from '../hooks/etatsLecture';
-import { useSoumission } from '../hooks/useSoumission';
-import { DialogueConfirmation } from './DialogueConfirmation';
-import { Erreur, messageDe } from './Erreur';
-import { IconePoubelle } from './Icones';
-import { t } from '../i18n';
-
-function horodatage(iso: string): string {
-  return new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(iso));
-}
+import { messageDe } from './Erreur';
+import { useGroupe, useTempsReelGroupe } from './FournisseurGroupe';
+import { fusionnerMessages, VueMessagerie } from './VueMessagerie';
 
 /** Longueur maximale d'un message, alignée sur le schéma du serveur. */
 const LONGUEUR_MAX = 8000;
 
 /**
- * Fusionne la première page relue (les plus récents) dans les messages déjà affichés, par `id`.
- * Les messages plus anciens que la page, chargés par « Charger les messages précédents », sont conservés ;
- * ceux que la page couvre sont remplacés par elle, ce qui retire aussi un message supprimé entre-temps.
- */
-function fusionner(
-  courants: readonly Message[],
-  page: readonly Message[],
-  pageSuivante: string | null,
-): { messages: Message[]; ancienConserve: boolean } {
-  const debutPage = page[0];
-  if (debutPage === undefined) return { messages: [...page], ancienConserve: false };
-
-  // Trou d'historique : après une longue coupure, il a pu se poster plus de messages que n'en tient
-  // une page. Ce qui est encore affiché est alors séparé de la page relue par des messages que
-  // « Charger les précédents » ne pourrait plus atteindre, puisqu'on garderait l'ancien curseur.
-  // On le reconnaît à l'absence totale de recouvrement : on repart alors de la page et de SON curseur.
-  const seRecouvrent = courants.some((m) => page.some((p) => p.id === m.id));
-  if (!seRecouvrent && pageSuivante !== null && courants.length > 0) {
-    return { messages: [...page], ancienConserve: false };
-  }
-
-  const anciens = courants.filter(
-    (m) => Date.parse(m.created_at) < Date.parse(debutPage.created_at) && !page.some((p) => p.id === m.id),
-  );
-  return { messages: [...anciens, ...page], ancienConserve: anciens.length > 0 };
-}
-
-/**
  * Fil de discussion réutilisable (fil libre ou fil d'événement), abonné au flux temps réel du groupe.
  * À monter avec une `key` propre au couple groupe / fil : l'état n'est pas réinitialisé si les propriétés changent.
  */
-export function FilDiscussion({ groupId, filId }: { groupId: string; filId: string }) {
+export function FilDiscussion({
+  groupId,
+  filId,
+  pleinEcran = false,
+  onLecture,
+}: {
+  groupId: string;
+  filId: string;
+  pleinEcran?: boolean | undefined;
+  onLecture?: (() => void) | undefined;
+}) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [suivant, setSuivant] = useState<string | null>(null);
+  const [lastReadMessageId, setLastReadMessageId] = useState<string | null>(null);
+  const [lastReadAt, setLastReadAt] = useState<string | null>(null);
   const { groupe, erreur: erreurGroupe } = useGroupe();
   const monMembreId = groupe?.mon_appartenance_id ?? null;
   const admin = groupe?.mon_role === 'admin';
-  const [nouveau, setNouveau] = useState('');
-  const [editionId, setEditionId] = useState<string | null>(null);
-  const [editionCorps, setEditionCorps] = useState('');
   const [erreur, setErreur] = useState<string | null>(null);
   const [pret, setPret] = useState(false);
-  const [aSupprimer, setASupprimer] = useState<string | null>(null);
-  const envoi = useSoumission();
-  const edition = useSoumission();
-  const suppression = useSoumission();
-  // Les messages courants, lisibles par la fusion sans la rendre dépendante d'un rendu précis.
+
   const courants = useRef<readonly Message[]>(messages);
   courants.current = messages;
+  const onLectureRef = useRef(onLecture);
+  onLectureRef.current = onLecture;
 
-  // Les messages sont rechargés (regroupés, réponses obsolètes ignorées) ; le groupe, lui, vient du contexte (lu une fois par entrée dans le groupe).
   const { recharger, planifier } = useRechargement(
     () => listerMessages(groupId, filId),
     (page) => {
-      const { messages: fusionnes, ancienConserve } = fusionner(courants.current, page.messages, page.suivant);
+      const { messages: fusionnes, ancienConserve } = fusionnerMessages(courants.current, page.messages, page.suivant);
       setMessages(fusionnes);
-      // Tant que de l'historique ancien est affiché, c'est SON curseur qui fait foi : la relecture ne remet pas la pagination au début.
       if (!ancienConserve) setSuivant(page.suivant);
+      setLastReadMessageId(page.last_read_message_id);
+      setLastReadAt(page.last_read_at);
       setPret(true);
     },
     (err) => setErreur(messageDe(err)),
@@ -94,164 +67,85 @@ export function FilDiscussion({ groupId, filId }: { groupId: string; filId: stri
     onOuvert: recharger,
     onEvenement: (e) => {
       if (e.ressource === 'message' && e.parent_id === filId) {
-        // Une suppression se traite ICI, localement : un message sorti de la première page n'est
-        // plus jamais relu, donc la relecture seule ne le ferait jamais disparaître de l'écran.
         if (e.type === 'message.supprime') setMessages((liste) => liste.filter((m) => m.id !== e.id));
         planifier();
       }
     },
   });
 
-  const chargerPrecedents = (): void => {
+  const chargerPrecedents = useCallback((): void => {
     if (suivant === null) return;
     setErreur(null);
     listerMessages(groupId, filId, suivant)
       .then((page) => {
-        setMessages((courants) => [...page.messages, ...courants]);
+        setMessages((deja) => [...page.messages, ...deja]);
         setSuivant(page.suivant);
       })
       .catch((err: unknown) => setErreur(messageDe(err)));
-  };
+  }, [groupId, filId, suivant]);
 
-  const envoyer = (e: FormEvent): void => {
-    e.preventDefault();
-    if (nouveau.trim() === '') return;
-    setErreur(null);
-    envoi
-      .lancer(() =>
-        posterMessage(groupId, filId, nouveau.trim()).then((m) => {
-          setMessages((deja) => (deja.some((c) => c.id === m.id) ? deja : [...deja, m]));
-          setNouveau('');
-        }),
-      )
-      .catch((err: unknown) => setErreur(messageDe(err)));
-  };
+  const envoyer = useCallback(
+    async (body: string): Promise<void> => {
+      const m = await posterMessage(groupId, filId, body);
+      setMessages((deja) => (deja.some((c) => c.id === m.id) ? deja : [...deja, m]));
+    },
+    [groupId, filId],
+  );
 
-  const enregistrerEdition = (e: FormEvent): void => {
-    e.preventDefault();
-    if (editionId === null || editionCorps.trim() === '') return;
-    setErreur(null);
-    edition
-      .lancer(() =>
-        modifierMessage(groupId, filId, editionId, editionCorps.trim()).then((modifie) => {
-          setMessages((deja) => deja.map((m) => (m.id === modifie.id ? modifie : m)));
-          setEditionId(null);
-          setEditionCorps('');
-        }),
-      )
-      .catch((err: unknown) => setErreur(messageDe(err)));
-  };
+  const modifier = useCallback(
+    async (messageId: string, body: string): Promise<void> => {
+      const modifie = await modifierMessage(groupId, filId, messageId, body);
+      setMessages((deja) => deja.map((m) => (m.id === modifie.id ? modifie : m)));
+    },
+    [groupId, filId],
+  );
 
-  const supprimer = (messageId: string): void => {
-    setErreur(null);
-    suppression
-      .lancer(() =>
-        supprimerMessage(groupId, filId, messageId).then(() => {
-          setMessages((deja) => deja.filter((m) => m.id !== messageId));
-        }),
-      )
-      .catch((err: unknown) => setErreur(messageDe(err)));
-  };
+  const supprimer = useCallback(
+    async (messageId: string): Promise<void> => {
+      await supprimerMessage(groupId, filId, messageId);
+      setMessages((deja) => deja.filter((m) => m.id !== messageId));
+    },
+    [groupId, filId],
+  );
+
+  const marquerLu = useCallback(
+    (dernierMessageId?: string): void => {
+      marquerConversationLue('thread', filId, dernierMessageId)
+        .then(() => onLectureRef.current?.())
+        .catch((err: unknown) => console.error(err));
+    },
+    [filId],
+  );
+
+  const estMien = useCallback(
+    (m: Message): boolean => monMembreId !== null && m.author_membership_id === monMembreId,
+    [monMembreId],
+  );
+
+  const peutGerer = useCallback(
+    (m: Message): boolean => admin || m.author_membership_id === monMembreId,
+    [admin, monMembreId],
+  );
 
   return (
-    <div className="fil-discussion">
-      <Erreur message={premiereErreur(erreur, erreurGroupe)} />
-      {suivant !== null && (
-        <div className="fil-precedents">
-          <button type="button" className="bouton-compact" onClick={chargerPrecedents}>
-            {t('fil.charger_precedents')}
-          </button>
-        </div>
-      )}
-      {!pret ? (
-        erreur === null && <p className="discret">{t('commun.chargement')}</p>
-      ) : messages.length === 0 ? (
-        <p className="discret">{t('fil.aucun_message')}</p>
-      ) : (
-        <ul className="fil-messages" role="log" aria-live="polite" aria-relevant="additions">
-          {messages.map((m) => {
-            const peutGerer = admin || m.author_membership_id === monMembreId;
-            const estMien = monMembreId !== null && m.author_membership_id === monMembreId;
-            return (
-              <li key={m.id} className={`fil-message${estMien ? ' fil-message-mien' : ''}`}>
-                <div className="fil-message-entete">
-                  <strong className="fil-message-auteur">{m.author_name}</strong>
-                  <span className="fil-message-heure">
-                    <time dateTime={m.created_at}>{horodatage(m.created_at)}</time>
-                    {m.edited_at !== null && ` ${t('fil.modifie')}`}
-                  </span>
-                </div>
-                {editionId === m.id ? (
-                  <form onSubmit={enregistrerEdition} className="formulaire">
-                    <textarea value={editionCorps} aria-label={t('fil.modifier')} maxLength={LONGUEUR_MAX} onChange={(e) => setEditionCorps(e.target.value)} required />
-                    <div className="barre-compacte">
-                      <button type="submit" className="bouton-compact" disabled={edition.enCours}>
-                        {edition.enCours ? t('commun.enregistrement') : t('fil.enregistrer')}
-                      </button>
-                      <button type="button" className="bouton-compact" onClick={() => setEditionId(null)}>
-                        {t('commun.annuler')}
-                      </button>
-                    </div>
-                  </form>
-                ) : (
-                  <p className="fil-message-corps">{m.body}</p>
-                )}
-                {peutGerer && editionId !== m.id && (
-                  <div className="fil-message-actions">
-                    <button
-                      type="button"
-                      className="bouton-lien"
-                      onClick={() => {
-                        setEditionId(m.id);
-                        setEditionCorps(m.body);
-                      }}
-                    >
-                      {t('fil.modifier')}
-                    </button>
-                    <button
-                      type="button"
-                      className="bouton-icone-discret"
-                      aria-label={`${t('fil.supprimer')} ${m.author_name}`}
-                      disabled={suppression.enCours}
-                      onClick={() => setASupprimer(m.id)}
-                    >
-                      <IconePoubelle className="icone-mini" />
-                    </button>
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      <form onSubmit={envoyer} className="fil-compositeur">
-        <textarea
-          value={nouveau}
-          rows={2}
-          maxLength={LONGUEUR_MAX}
-          aria-label={t('fil.nouveau_message')}
-          placeholder={t('fil.nouveau_message')}
-          onChange={(e) => setNouveau(e.target.value)}
-          required
-        />
-        <button type="submit" disabled={nouveau.trim() === '' || envoi.enCours}>
-          {envoi.enCours ? t('commun.envoi') : t('fil.envoyer')}
-        </button>
-      </form>
-      <DialogueConfirmation
-        ouvert={aSupprimer !== null}
-        titre={t('confirm.fil.supprimer.titre')}
-        consequence={t('confirm.fil.supprimer.consequence')}
-        reversible={false}
-        libelleConfirmer={t('confirm.fil.supprimer.action')}
-        danger
-        onConfirmer={() => {
-          const cible = aSupprimer;
-          setASupprimer(null);
-          if (cible !== null) supprimer(cible);
-        }}
-        onAnnuler={() => setASupprimer(null)}
-      />
-    </div>
+    <VueMessagerie
+      messages={messages}
+      suivant={suivant}
+      pret={pret}
+      erreur={premiereErreur(erreur, erreurGroupe)}
+      lastReadMessageId={lastReadMessageId}
+      lastReadAt={lastReadAt}
+      longueurMax={LONGUEUR_MAX}
+      pleinEcran={pleinEcran}
+      estMien={estMien}
+      peutGerer={peutGerer}
+      onChargerPrecedents={chargerPrecedents}
+      onEnvoyer={envoyer}
+      onModifier={modifier}
+      onSupprimer={supprimer}
+      onMarquerLu={marquerLu}
+      onEffacerErreur={() => setErreur(null)}
+      onDefinirErreur={setErreur}
+    />
   );
 }

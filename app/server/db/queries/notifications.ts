@@ -26,6 +26,7 @@ export type SubjectType =
   | 'event_task'
   | 'thread'
   | 'message'
+  | 'direct_message'
   | 'expense'
   | 'settlement'
   | 'album';
@@ -201,6 +202,93 @@ export function listerMesNotifications(
     a_suite: lues.length > options.limite,
     curseur_suivant: lues.length > options.limite && derniere !== undefined ? `${derniere.created_at}|${derniere.id}` : null,
   };
+}
+
+export interface CibleMarquageLecture {
+  readonly kinds?: readonly NotificationKind[];
+  readonly subjectType?: SubjectType;
+  readonly subjectIds?: readonly string[];
+  readonly groupId?: string;
+  readonly threadId?: string;
+  readonly conversationId?: string;
+  readonly eventId?: string;
+  readonly listeId?: string;
+  readonly sondageId?: string;
+  readonly albumId?: string;
+}
+
+/**
+ * Marque comme lues (`read_at = maintenant`) les notifications non lues du compte courant correspondant au sujet consulté.
+ * Toutes les requêtes passent par `portee.userId` et `preparer`.
+ */
+export function marquerNotificationsParSujetLues(
+  portee: PorteeUtilisateur,
+  cible: CibleMarquageLecture,
+  maintenant: string,
+): number {
+  const base = baseDe(portee);
+  return portee.transaction(() => {
+    let total = 0;
+    if (cible.threadId !== undefined) {
+      total += preparer(
+        base,
+        "UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL AND kind = 'message_posted' AND json_extract(payload_json, '$.thread_id') = ?",
+      ).run(maintenant, portee.userId, cible.threadId).changes;
+      total += preparer(
+        base,
+        "UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL AND subject_type = 'thread' AND subject_id = ?",
+      ).run(maintenant, portee.userId, cible.threadId).changes;
+    }
+    if (cible.conversationId !== undefined) {
+      total += preparer(
+        base,
+        "UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL AND kind = 'direct_message_posted' AND json_extract(payload_json, '$.conversation_id') = ?",
+      ).run(maintenant, portee.userId, cible.conversationId).changes;
+    }
+    if (cible.eventId !== undefined) {
+      total += preparer(
+        base,
+        "UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL AND subject_type = 'event' AND subject_id = ?",
+      ).run(maintenant, portee.userId, cible.eventId).changes;
+    }
+    if (cible.listeId !== undefined) {
+      total += preparer(
+        base,
+        "UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL AND subject_type = 'shopping_item' AND json_extract(payload_json, '$.list_id') = ?",
+      ).run(maintenant, portee.userId, cible.listeId).changes;
+    }
+    if (cible.sondageId !== undefined) {
+      total += preparer(
+        base,
+        "UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL AND subject_type = 'date_poll' AND subject_id = ?",
+      ).run(maintenant, portee.userId, cible.sondageId).changes;
+    }
+    if (cible.albumId !== undefined) {
+      total += preparer(
+        base,
+        "UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL AND subject_type = 'album' AND subject_id = ?",
+      ).run(maintenant, portee.userId, cible.albumId).changes;
+    }
+    if (cible.groupId !== undefined && cible.kinds !== undefined && cible.kinds.length > 0) {
+      const maj = preparer(
+        base,
+        'UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL AND group_id = ? AND kind = ?',
+      );
+      for (const k of cible.kinds) {
+        total += maj.run(maintenant, portee.userId, cible.groupId, k).changes;
+      }
+    }
+    if (cible.subjectType !== undefined && cible.subjectIds !== undefined && cible.subjectIds.length > 0) {
+      const maj = preparer(
+        base,
+        'UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL AND subject_type = ? AND subject_id = ?',
+      );
+      for (const id of cible.subjectIds) {
+        total += maj.run(maintenant, portee.userId, cible.subjectType, id).changes;
+      }
+    }
+    return total;
+  });
 }
 
 /** Marque les notifications demandées (ou toutes les non-lues si `ids` est absent) comme lues. */

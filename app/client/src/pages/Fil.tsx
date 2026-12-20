@@ -7,7 +7,15 @@ import { useLecture } from '../hooks/useLecture';
 import { t, texteErreur } from '../i18n';
 
 /** Page dédiée à un fil de discussion libre. */
-export function Fil({ groupId, filId }: { groupId: string; filId: string }) {
+export function Fil({
+  groupId,
+  filId,
+  onNotificationsLues,
+}: {
+  groupId: string;
+  filId: string;
+  onNotificationsLues?: (() => void) | undefined;
+}) {
   // Il n'existe pas de route « un seul fil » : on lit la liste du groupe (déjà cloisonnée) et on y cherche le fil.
   // `null` = lecture réussie mais fil absent, distinct de l'état `chargement` / `erreur`.
   const { donnees: trouve, etat, erreur, recharger } = useLecture<FilType | null>(
@@ -33,7 +41,7 @@ export function Fil({ groupId, filId }: { groupId: string; filId: string }) {
           </div>
         ) : (
           <div className="carte">
-            <FilDiscussion key={`${groupId}/${filId}`} groupId={groupId} filId={filId} />
+            <FilDiscussion key={`${groupId}/${filId}`} groupId={groupId} filId={filId} onLecture={onNotificationsLues} />
           </div>
         )}
       </ChargementPage>

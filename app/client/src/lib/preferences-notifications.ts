@@ -22,6 +22,7 @@ export const GENRES_NOTIFICATION = [
   'item_added',
   'task_assigned',
   'message_posted',
+  'direct_message_posted',
   'expense_added',
   'expense_updated',
   'expense_deleted',
@@ -48,7 +49,7 @@ export const THEMES_NOTIFICATION: readonly { readonly cle: ThemeNotification; re
   { cle: 'organisation', genres: ['item_claimed', 'item_unclaimed', 'item_added', 'task_assigned'] },
   { cle: 'evenements', genres: ['rsvp_going', 'rsvp_declined_maybe', 'event_created', 'event_updated', 'event_cancelled'] },
   { cle: 'sondages', genres: ['poll_opened', 'poll_closing'] },
-  { cle: 'messages', genres: ['message_posted'] },
+  { cle: 'messages', genres: ['message_posted', 'direct_message_posted'] },
   {
     cle: 'depenses',
     genres: ['expense_added', 'expense_updated', 'expense_deleted', 'settlement_created', 'settlement_confirmed', 'accounts_closed'],

@@ -7,7 +7,9 @@ import {
   lirePreferencesNotifications,
   listerMesNotifications,
   marquerNotificationsLues,
+  marquerNotificationsParSujetLues,
   reprendreReglageGlobal,
+  type CibleMarquageLecture,
   type DestinatairePush,
   type EmailMode,
   type NotificationKind,
@@ -52,6 +54,10 @@ export function marquerLues(contexte: Contexte, portee: PorteeUtilisateur, ids?:
   return marquerNotificationsLues(portee, ids, versInstant(contexte.horloge()));
 }
 
+export function marquerSujetLu(contexte: Contexte, portee: PorteeUtilisateur, cible: CibleMarquageLecture): number {
+  return marquerNotificationsParSujetLues(portee, cible, versInstant(contexte.horloge()));
+}
+
 export function mesPreferencesNotifications(portee: PorteeUtilisateur): PreferenceNotificationVue[] {
   return lirePreferencesNotifications(portee);
 }
@@ -79,6 +85,10 @@ export function libelleNotificationPush(kind: NotificationKind, payload: Readonl
   const filTitre = payload['thread_title'];
   if (kind === 'message_posted') {
     return filTitre !== undefined && filTitre !== '' ? `Nouveau message dans « ${filTitre} »` : 'Nouveau message dans le groupe';
+  }
+  if (kind === 'direct_message_posted') {
+    const auteur = payload['author_name'];
+    return auteur !== undefined && auteur !== '' ? `Nouveau message privé de ${auteur}` : 'Nouveau message privé';
   }
   const acteur = payload['actor_name'];
   const titre = payload['title'];

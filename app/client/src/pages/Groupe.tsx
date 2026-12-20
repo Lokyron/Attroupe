@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { SelecteurIconeGroupe } from '../components/SelecteurIconeGroupe';
 import { ajouterJours, aujourdhui } from '../agenda/dates';
 import {
@@ -239,12 +239,16 @@ export function Groupe({
   groupId,
   groupes = [],
   serviceEmail,
+  versionAgenda = 0,
+  onOuvrirCreationEvenement,
   onQuitte,
   onGroupeModifie,
 }: {
   groupId: string;
   groupes?: readonly GroupeResume[];
   serviceEmail?: 'actif' | 'non_configure';
+  versionAgenda?: number | undefined;
+  onOuvrirCreationEvenement?: ((options?: { readonly groupeInitial?: string | undefined }) => void) | undefined;
   onQuitte: () => void;
   onGroupeModifie?: () => void;
 }) {
@@ -356,6 +360,10 @@ export function Groupe({
       if (role !== null && donnees !== null) planifier();
     },
   });
+
+  useEffect(() => {
+    if (versionAgenda > 0 && role !== null) planifier();
+  }, [versionAgenda, role, planifier]);
   const relire = (): void => {
     setFraiches(null);
     rechargerGroupe();
@@ -1516,10 +1524,14 @@ export function Groupe({
                   ),
                 )}
               </div>
-              <a href={`${base}/evenement-nouveau`} className="m-group-hero-btn" style={{ textDecoration: 'none' }}>
+              <button
+                type="button"
+                className="m-group-hero-btn"
+                onClick={() => onOuvrirCreationEvenement?.({ groupeInitial: groupId })}
+              >
                 <IconePlus className="icone-sm" />
                 <span>{t('groupe.action_evenement')}</span>
-              </a>
+              </button>
             </div>
           </div>
 
@@ -1593,9 +1605,13 @@ export function Groupe({
                 {evenements.length === 0 ? (
                   <div className="m-empty">
                     <p className="text-xs m-muted">{t('agenda.aucun')}</p>
-                    <a href={`${base}/evenement-nouveau`} className="m-btn m-btn--primary m-btn--compact" style={{ textDecoration: 'none' }}>
+                    <button
+                      type="button"
+                      className="m-btn m-btn--primary m-btn--compact"
+                      onClick={() => onOuvrirCreationEvenement?.({ groupeInitial: groupId })}
+                    >
                       {t('groupe.action_evenement')}
-                    </a>
+                    </button>
                   </div>
                 ) : (
                   <div className="m-stack">
@@ -1760,10 +1776,14 @@ export function Groupe({
                     <span>{t('invitations_emises.inviter')}</span>
                   </button>
                 )}
-                <a href={`${base}/evenement-nouveau`} className="btn btn-primary btn-sm" style={{ textDecoration: 'none' }}>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => onOuvrirCreationEvenement?.({ groupeInitial: groupId })}
+                >
                   <IconePlus className="icone-sm" />
                   <span>{t('agenda.nouvel_evenement')}</span>
-                </a>
+                </button>
               </div>
             </div>
           </header>

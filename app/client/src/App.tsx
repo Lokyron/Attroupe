@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ErreurApi, SESSION_EXPIREE } from './api/client';
+import { listerConversations } from './api/conversations';
 import { deconnecter, lireMoi, type Moi } from './api/groupes';
 import { lireVersion, type InfoVersion } from './api/version';
 import {
@@ -22,6 +23,7 @@ import {
 import { Erreur, messageDe } from './components/Erreur';
 import { BanniereInstallation } from './components/BanniereInstallation';
 import { BanniereNotificationsPush } from './components/BanniereNotificationsPush';
+import { CreationEvenementModal, type ResultatCreationEvenement } from './components/CreationEvenementModal';
 import { FeuilleCreation } from './components/FeuilleCreation';
 import { FournisseurGroupe } from './components/FournisseurGroupe';
 import { ScannerQrDialog } from './components/ScannerQrDialog';
@@ -39,6 +41,7 @@ import { pageDuLien } from './lien';
 import { Compte } from './pages/Compte';
 import { Connaissances } from './pages/Connaissances';
 import { Connexion } from './pages/Connexion';
+import { Conversations, type SelectionConversation } from './pages/Conversations';
 import { Landing } from './pages/Landing';
 import { MentionsLegales } from './pages/MentionsLegales';
 import { Agenda } from './pages/Agenda';
@@ -80,6 +83,7 @@ type Route =
   | { type: 'nouveau' }
   | { type: 'invitations' }
   | { type: 'notifications' }
+  | { type: 'conversations'; selection?: SelectionConversation | undefined }
   | { type: 'connaissances' }
   | { type: 'compte' }
   | { type: 'agenda-perso'; creneauId: string }
@@ -117,6 +121,23 @@ function lireRoute(): Route {
   if (premier === 'nouveau') return { type: 'nouveau' };
   if (premier === 'invitations') return { type: 'invitations' };
   if (premier === 'notifications') return { type: 'notifications' };
+  if (premier === 'conversations') {
+    if (second === undefined || second === '') return { type: 'conversations' };
+    if (second === 'fil' && troisieme !== undefined && troisieme !== '' && quatrieme !== undefined && quatrieme !== '') {
+      const groupId = decoderSegment(troisieme);
+      const filId = decoderSegment(quatrieme);
+      if (groupId !== null && filId !== null) {
+        return { type: 'conversations', selection: { type: 'thread', groupId, filId } };
+      }
+    }
+    if (second === 'direct' && troisieme !== undefined && troisieme !== '' && (quatrieme === undefined || quatrieme === '')) {
+      const conversationId = decoderSegment(troisieme);
+      if (conversationId !== null) {
+        return { type: 'conversations', selection: { type: 'direct', conversationId } };
+      }
+    }
+    return { type: 'introuvable' };
+  }
   if (premier === 'connaissances') return { type: 'connaissances' };
   if (premier === 'compte') return { type: 'compte' };
   if (premier === 'agenda') {
@@ -171,6 +192,8 @@ function titreDeRoute(route: Route): string {
       return t('nav.invitations');
     case 'notifications':
       return t('nav.notifications');
+    case 'conversations':
+      return t('conversations.titre');
     case 'connaissances':
       return t('connaissances.titre');
     case 'compte':
@@ -223,7 +246,7 @@ function estPageRacineMobile(route: Route): boolean {
     route.type === 'accueil' ||
     route.type === 'agenda-global' ||
     route.type === 'groupes' ||
-    route.type === 'notifications' ||
+    (route.type === 'conversations' && route.selection === undefined) ||
     route.type === 'connexion' ||
     route.type === 'inscription'
   );
@@ -255,6 +278,8 @@ function lienRetourMobile(route: Route): string {
       return `#/groupe/${encodeURIComponent(route.id)}/agenda`;
     case 'agenda-perso':
       return '#/agenda';
+    case 'conversations':
+      return '#/conversations';
     default:
       return '#/';
   }
@@ -339,6 +364,34 @@ export function App() {
     resoudreThemeEffectif(lirePreferenceTheme()),
   );
   const [avis, setAvis] = useState<string | null>(null);
+  const [badgeConversations, setBadgeConversations] = useState(0);
+  const [creationEvtOptions, setCreationEvtOptions] = useState<{
+    readonly groupeInitial?: string | undefined;
+    readonly dateInitiale?: string | undefined;
+    readonly heureInitiale?: string | undefined;
+    readonly finInitiale?: string | undefined;
+    readonly journeeInitiale?: boolean | undefined;
+  } | null>(null);
+  const [versionAgenda, setVersionAgenda] = useState(0);
+
+  const ouvrirCreationEvenement = useCallback(
+    (options?: {
+      readonly groupeInitial?: string | undefined;
+      readonly dateInitiale?: string | undefined;
+      readonly heureInitiale?: string | undefined;
+      readonly finInitiale?: string | undefined;
+      readonly journeeInitiale?: boolean | undefined;
+    }): void => {
+      setCreationEvtOptions(options ?? {});
+    },
+    [],
+  );
+
+  const rafraichirBadgeConversations = useCallback((): void => {
+    listerConversations()
+      .then((convs) => setBadgeConversations(convs.reduce((acc, c) => acc + c.unread_count, 0)))
+      .catch(() => undefined);
+  }, []);
 
   const basculerTheme = (): void => {
     const suivant = themeEffectif === 'sombre' ? 'clair' : 'sombre';
@@ -389,7 +442,8 @@ export function App() {
         if (erreur instanceof ErreurApi && erreur.statut === 401) setEtat({ type: 'anonyme' });
         else console.error(erreur);
       });
-  }, []);
+    rafraichirBadgeConversations();
+  }, [rafraichirBadgeConversations]);
 
   const recharger = useCallback((): void => {
     // Depuis l'écran d'erreur, « Réessayer » repasse par le chargement ; ailleurs on ne démonte rien.
@@ -397,6 +451,7 @@ export function App() {
     lireMoi()
       .then((moi) => {
         setEtat({ type: 'connecte', moi });
+        rafraichirBadgeConversations();
       })
       .catch((erreur: unknown) => {
         if (erreur instanceof ErreurApi && erreur.statut === 401) setEtat({ type: 'anonyme' });
@@ -414,7 +469,7 @@ export function App() {
           );
         }
       });
-  }, []);
+  }, [rafraichirBadgeConversations]);
 
   useEffect(recharger, [recharger]);
 
@@ -567,7 +622,7 @@ export function App() {
 
   // Le serveur compte les non lues et les invitations en attente sans notification (jamais deux fois la même) ; `#/invitations` (lien des e-mails) en dépend aussi.
   const badgeNotifications = moi.notifications_a_voir;
-  const enNotifications = route.type === 'notifications' || route.type === 'invitations';
+  const enConversations = route.type === 'conversations';
 
   const groupeActifObj = moi.groupes.find((g) => g.group_id === groupeCourant);
   const couleurGroupeActif =
@@ -621,7 +676,13 @@ export function App() {
         (route.type === 'accueil' || route.type === 'connexion' || route.type === 'inscription') && (
           <TableauDeBord moi={moi} />
         )}
-      {!invitationOuverte && route.type === 'agenda-global' && <AgendaGlobal moi={moi} />}
+      {!invitationOuverte && route.type === 'agenda-global' && (
+        <AgendaGlobal
+          moi={moi}
+          versionAgenda={versionAgenda}
+          onOuvrirCreationEvenement={ouvrirCreationEvenement}
+        />
+      )}
       {!invitationOuverte && route.type === 'albums-globaux' && <AlbumsGlobaux />}
       {!invitationOuverte &&
         route.type === 'groupes' &&
@@ -770,6 +831,9 @@ export function App() {
       {!invitationOuverte && route.type === 'notifications' && (
         <Notifications groupes={moi.groupes} onChange={rafraichirNotifications} onInvitationRepondue={recharger} />
       )}
+      {!invitationOuverte && route.type === 'conversations' && (
+        <Conversations selection={route.selection} onLecture={rafraichirNotifications} />
+      )}
       {!invitationOuverte && route.type === 'connaissances' && <Connaissances />}
       {!invitationOuverte && route.type === 'compte' && (
         <Compte
@@ -804,6 +868,8 @@ export function App() {
               groupId={route.id}
               groupes={moi.groupes}
               serviceEmail={moi.service_email}
+              versionAgenda={versionAgenda}
+              onOuvrirCreationEvenement={ouvrirCreationEvenement}
               onQuitte={() => {
                 recharger();
                 aller('#/');
@@ -811,25 +877,62 @@ export function App() {
               onGroupeModifie={recharger}
             />
           )}
-          {route.type === 'agenda' && <Agenda key={route.id} groupId={route.id} />}
+          {route.type === 'agenda' && (
+            <Agenda
+              key={route.id}
+              groupId={route.id}
+              versionAgenda={versionAgenda}
+              onOuvrirCreationEvenement={ouvrirCreationEvenement}
+            />
+          )}
           {route.type === 'listes' && <Listes key={route.id} groupId={route.id} />}
-          {route.type === 'liste' && <Liste key={route.listeId} groupId={route.id} listeId={route.listeId} />}
+          {route.type === 'liste' && (
+            <Liste key={route.listeId} groupId={route.id} listeId={route.listeId} onNotificationsLues={rafraichirNotifications} />
+          )}
           {route.type === 'sondages' && <Sondages key={route.id} groupId={route.id} />}
           {route.type === 'sondage' && (
-            <Sondage key={route.sondageId} groupId={route.id} sondageId={route.sondageId} />
+            <Sondage
+              key={route.sondageId}
+              groupId={route.id}
+              sondageId={route.sondageId}
+              onNotificationsLues={rafraichirNotifications}
+            />
           )}
-          {route.type === 'depenses' && <Depenses key={route.id} groupId={route.id} />}
-          {route.type === 'fils' && <Fils key={route.id} groupId={route.id} />}
-          {route.type === 'fil' && <Fil key={route.filId} groupId={route.id} filId={route.filId} />}
-          {route.type === 'albums' && <Albums key={route.id} groupId={route.id} albumId={route.albumId} />}
+          {route.type === 'depenses' && (
+            <Depenses key={route.id} groupId={route.id} onNotificationsLues={rafraichirNotifications} />
+          )}
+          {route.type === 'fils' && <Fils key={route.id} groupId={route.id} onNotificationsLues={rafraichirNotifications} />}
+          {route.type === 'fil' && (
+            <Fil key={route.filId} groupId={route.id} filId={route.filId} onNotificationsLues={rafraichirNotifications} />
+          )}
+          {route.type === 'albums' && (
+            <Albums key={route.id} groupId={route.id} albumId={route.albumId} onNotificationsLues={rafraichirNotifications} />
+          )}
           {route.type === 'evenement-nouveau' && <NouvelEvenement key={route.id} groupId={route.id} />}
           {route.type === 'evenement' && (
-            <Evenement key={route.evenementId} groupId={route.id} evenementId={route.evenementId} />
+            <Evenement
+              key={route.evenementId}
+              groupId={route.id}
+              evenementId={route.evenementId}
+              onNotificationsLues={rafraichirNotifications}
+            />
           )}
         </FournisseurGroupe>
       )}
     </>
   );
+
+  const gererEvenementCree = (resultat: ResultatCreationEvenement): void => {
+    setCreationEvtOptions(null);
+    setVersionAgenda((v) => v + 1);
+    if (route.type !== 'agenda-global' && route.type !== 'agenda' && route.type !== 'groupe') {
+      if (resultat.sorte === 'group' && resultat.groupId !== undefined) {
+        aller(`#/groupe/${encodeURIComponent(resultat.groupId)}/evenement/${encodeURIComponent(resultat.id)}`);
+      } else {
+        aller(`#/agenda/${encodeURIComponent(resultat.id)}`);
+      }
+    }
+  };
 
   const dialoguesGlobaux = (
     <>
@@ -839,6 +942,22 @@ export function App() {
         groupeInitial={groupeCourant}
         boutonsOuvrants={boutonsOuvrants}
         onFermer={() => setFeuilleOuverte(false)}
+        onOuvrirCreationEvenement={(groupeCibleId) =>
+          ouvrirCreationEvenement(groupeCibleId !== undefined ? { groupeInitial: groupeCibleId } : undefined)
+        }
+      />
+      <CreationEvenementModal
+        ouvert={creationEvtOptions !== null}
+        groupes={moi.groupes}
+        groupeInitial={creationEvtOptions?.groupeInitial}
+        dateInitiale={creationEvtOptions?.dateInitiale}
+        heureInitiale={creationEvtOptions?.heureInitiale}
+        finInitiale={creationEvtOptions?.finInitiale}
+        journeeInitiale={creationEvtOptions?.journeeInitiale}
+        fuseauDefaut={moi.time_zone}
+        estTelephone={estTelephone}
+        onFermer={() => setCreationEvtOptions(null)}
+        onCree={gererEvenementCree}
       />
       <ScannerQrDialog ouvert={scannerOuvert} onFermer={() => setScannerOuvert(false)} />
       <BanniereInstallation />
@@ -939,14 +1058,18 @@ export function App() {
                   {initiales}
                 </span>
               )}
-              {moi.invitations_en_attente > 0 && (
-                <span className="m-avatar-trigger-dot" aria-label={t('nav.invitations')} />
+              {(moi.invitations_en_attente > 0 || badgeNotifications > 0) && (
+                <span className="m-avatar-trigger-dot" aria-label={t('nav.notifications')} />
               )}
             </button>
           </div>
         </header>
 
-        <main id="contenu-principal" tabIndex={-1} className="m-main">
+        <main
+          id="contenu-principal"
+          tabIndex={-1}
+          className={`m-main${route.type === 'conversations' && route.selection !== undefined ? ' m-main--chat' : ''}`}
+        >
           <h1 className="sr-only">{titreDeRoute(route)}</h1>
           <div key={cleTransition} className="m-page m-page--enter">
             <BanniereNotificationsPush />
@@ -999,17 +1122,17 @@ export function App() {
             <span>{t('nav.groupes_mobile')}</span>
           </a>
           <a
-            href="#/notifications"
-            className={`m-tab${enNotifications ? ' m-is-active' : ''}`}
-            aria-current={enNotifications ? 'page' : undefined}
+            href="#/conversations"
+            className={`m-tab${enConversations ? ' m-is-active' : ''}`}
+            aria-current={enConversations ? 'page' : undefined}
           >
             <span className="m-tab-icon-wrap">
-              <IconeCloche />
-              {badgeNotifications > 0 && (
-                <span className="m-tab-badge">{badgeNotifications > 99 ? '99+' : badgeNotifications}</span>
+              <IconeMessage />
+              {badgeConversations > 0 && (
+                <span className="m-tab-badge">{badgeConversations > 99 ? '99+' : badgeConversations}</span>
               )}
             </span>
-            <span>{t('nav.notifs_court')}</span>
+            <span>{t('nav.conversations_court')}</span>
           </a>
         </nav>
 
@@ -1056,6 +1179,17 @@ export function App() {
                 </button>
               </div>
               <div className="m-stack-sm">
+                <a href="#/notifications" className="m-menu-item" style={{ textDecoration: 'none' }} onClick={() => setTiroirCompteOuvert(false)}>
+                  <span className="m-row">
+                    <IconeCloche />
+                    <span>{t('nav.notifications')}</span>
+                  </span>
+                  {badgeNotifications > 0 ? (
+                    <span className="count-badge">{badgeNotifications}</span>
+                  ) : (
+                    <IconeChevronDroit />
+                  )}
+                </a>
                 <a href="#/albums" className="m-menu-item" style={{ textDecoration: 'none' }} onClick={() => setTiroirCompteOuvert(false)}>
                   <span className="m-row">
                     <IconeCamera />
@@ -1213,6 +1347,18 @@ export function App() {
                 <IconeCamera />
                 <span>{t('nav.albums')}</span>
               </span>
+            </a>
+            <a
+              href="#/conversations"
+              className={`d-nav-item${route.type === 'conversations' ? ' is-active' : ''}`}
+              style={{ textDecoration: 'none' }}
+              aria-current={route.type === 'conversations' ? 'page' : undefined}
+            >
+              <span className="d-nav-item-main">
+                <IconeMessage />
+                <span>{t('nav.conversations')}</span>
+              </span>
+              {badgeConversations > 0 && <span className="count-badge">{badgeConversations}</span>}
             </a>
             <a
               href="#/notifications"
@@ -1480,15 +1626,17 @@ export function App() {
               <IconeQrCode className="icone-sm" />
               <span>{t('scanner_qr.ouvrir')}</span>
             </button>
-            {groupeCourant !== '' && (
-              <a
-                href={`#/groupe/${encodeURIComponent(groupeCourant)}/evenement-nouveau`}
+            {(groupeCourant !== '' || route.type === 'agenda-global') && (
+              <button
+                type="button"
                 className="btn btn-primary btn-sm"
-                style={{ textDecoration: 'none' }}
+                onClick={() =>
+                  ouvrirCreationEvenement(groupeCourant !== '' ? { groupeInitial: groupeCourant } : undefined)
+                }
               >
                 <IconePlus className="icone-sm" />
                 <span>{t('agenda.nouvel_evenement')}</span>
-              </a>
+              </button>
             )}
           </div>
         </header>

@@ -20,11 +20,22 @@ import { mesConnaissances, mesConnexionsCroisees, mesGroupes } from '../../db/qu
 import { normaliserUrlSource, publierSource, synchroniserSource, type BilanSynchro } from '../../services/agenda-externe.js';
 import {
   creerDansMonAgenda,
+  detecterConflitsHoraires,
   listerMonAgenda,
   modifierDansMonAgenda,
   modifierMonProfil,
   supprimerDeMonAgenda,
 } from '../../services/agenda-personnel.js';
+import {
+  listerMesContactsMessagerie,
+  listerMesConversations,
+  listerMessagesConversationDirecte,
+  marquerConversationLue,
+  modifierMessageConversationDirecte,
+  ouvrirConversationDirecte,
+  posterMessageConversationDirecte,
+  supprimerMessageConversationDirecte,
+} from '../../services/conversations.js';
 import { lireMonCreneau } from '../../services/agenda-personnel-lecture.js';
 import { accepter, mesInvitations, refuser } from '../../services/invitations.js';
 import { listerSessions, lireProfil, revoquerAutresSessions, revoquerSession } from '../../db/queries/comptes.js';
@@ -55,11 +66,18 @@ import { exigerSession, gardeSession, poserCookieSession } from '../middleware/s
 import { parametre } from '../parametres.js';
 import { schemaModificationSource, schemaNouvelleSource } from '../schemas/agenda-externe.js';
 import {
+  schemaConflitsAgenda,
   schemaFenetreAgendaPersonnel,
   schemaIdentifiantCreneau,
   schemaModificationCreneauPersonnel,
   schemaNouveauCreneauPersonnel,
 } from '../schemas/agenda-personnel.js';
+import {
+  schemaLectureConversation,
+  schemaMessageDirect,
+  schemaNouvelleConversationDirecte,
+  schemaRequeteMessagesDirects,
+} from '../schemas/conversations.js';
 import { schemaChangementMotDePasse, schemaProfil } from '../schemas/auth.js';
 import { schemaCreationFlux } from '../schemas/flux.js';
 import { schemaLectureNotifications, schemaListeNotifications, schemaPreferenceNotification } from '../schemas/notifications.js';
@@ -345,6 +363,21 @@ export function routesMoi(contexte: Contexte): Router {
     res.json({ creneaux: listerMonAgenda(portee, fenetre, contexte.env.ATTROUPE_ENCRYPTION_KEY, contexte.journal) });
   });
 
+  // Détection de conflits d'horaire (créneaux personnels + événements des groupes actifs). Doit précéder `/agenda/:creneauId`.
+  routeur.get('/agenda/conflits', (req, res) => {
+    const { portee } = exigerSession(req);
+    const q = analyser(schemaConflitsAgenda, req.query);
+    const allDay = q.all_day === '1' || q.all_day === 'true';
+    res.json({
+      conflits: detecterConflitsHoraires(
+        portee,
+        { starts_at: q.starts_at, ends_at: q.ends_at, all_day: allDay, exclude_id: q.exclude_id },
+        contexte.env.ATTROUPE_ENCRYPTION_KEY,
+        contexte.journal,
+      ),
+    });
+  });
+
   // Un seul créneau, porté sur le compte connecté : celui d'un autre compte (ou supprimé) est un 404, identifiant forgé ou non.
   routeur.get('/agenda/:creneauId', (req, res) => {
     const { portee } = exigerSession(req);
@@ -502,6 +535,63 @@ export function routesMoi(contexte: Contexte): Router {
   routeur.get('/albums', (req, res) => {
     const { portee } = exigerSession(req);
     res.json({ albums: listerTousMesAlbums(contexte, portee) });
+  });
+
+  // Messagerie globale (fils de groupes + conversations privées 1-à-1) et suivi de lecture.
+  routeur.get('/conversations', (req, res) => {
+    const { portee } = exigerSession(req);
+    res.json({ conversations: listerMesConversations(portee) });
+  });
+
+  routeur.get('/conversations/contacts', (req, res) => {
+    const { portee } = exigerSession(req);
+    res.json({ contacts: listerMesContactsMessagerie(portee) });
+  });
+
+  routeur.post('/conversations/direct', (req, res) => {
+    const { portee } = exigerSession(req);
+    const { recipient_user_id } = analyser(schemaNouvelleConversationDirecte, req.body);
+    const { conversation, creee } = ouvrirConversationDirecte(contexte, portee, recipient_user_id);
+    res.status(creee ? 201 : 200).json(conversation);
+  });
+
+  routeur.get('/conversations/direct/:conversationId/messages', (req, res) => {
+    const { portee } = exigerSession(req);
+    const { avant, limite } = analyser(schemaRequeteMessagesDirects, req.query);
+    res.json(listerMessagesConversationDirecte(contexte, portee, parametre(req, 'conversationId'), avant, limite));
+  });
+
+  routeur.post('/conversations/direct/:conversationId/messages', (req, res) => {
+    const { portee } = exigerSession(req);
+    const { body } = analyser(schemaMessageDirect, req.body);
+    res.status(201).json(posterMessageConversationDirecte(contexte, portee, parametre(req, 'conversationId'), body));
+  });
+
+  routeur.patch('/conversations/direct/:conversationId/messages/:messageId', (req, res) => {
+    const { portee } = exigerSession(req);
+    const { body } = analyser(schemaMessageDirect, req.body);
+    res.json(
+      modifierMessageConversationDirecte(
+        contexte,
+        portee,
+        parametre(req, 'conversationId'),
+        parametre(req, 'messageId'),
+        body,
+      ),
+    );
+  });
+
+  routeur.delete('/conversations/direct/:conversationId/messages/:messageId', (req, res) => {
+    const { portee } = exigerSession(req);
+    supprimerMessageConversationDirecte(contexte, portee, parametre(req, 'conversationId'), parametre(req, 'messageId'));
+    res.json({ ok: true });
+  });
+
+  routeur.post('/conversations/lecture', (req, res) => {
+    const { portee } = exigerSession(req);
+    const { target_type, target_id, last_read_message_id } = analyser(schemaLectureConversation, req.body);
+    const etat = marquerConversationLue(contexte, portee, target_type, target_id, last_read_message_id);
+    res.json({ ok: true, ...etat });
   });
 
   return routeur;

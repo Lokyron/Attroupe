@@ -1,10 +1,9 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type RefObject } from 'react';
 import {
   ajouterJours,
   aujourdhui,
   debutSemaine,
   heureLocaleDepuisInstant,
-  instantDepuisHeureLocale,
   jourDeDebut,
   joursDe,
   joursDeSemaine,
@@ -20,7 +19,6 @@ import {
   type StatutSource,
 } from '../api/agenda-externe';
 import {
-  creerCreneauPersonnel,
   listerMonAgenda,
   supprimerCreneauPersonnel,
   type CreneauPersonnel,
@@ -43,14 +41,11 @@ import {
 import { lireTableauDeBord } from '../api/tableau-de-bord';
 import type { Moi } from '../api/groupes';
 import { lienGoogleAgenda } from '../api/lien-google';
-import { ChampFuseau } from '../components/ChampFuseau';
-import { ChampsPeriode } from '../components/ChampsPeriode';
 import { ChargementPage, SqueletteCarte } from '../components/ChargementPage';
 import { DialogueConfirmation } from '../components/DialogueConfirmation';
 import { Erreur, messageDe } from '../components/Erreur';
 import {
   IconeCalendrier,
-  IconeCalendrierPlus,
   IconeCoche,
   IconeCopier,
   IconeLieu,
@@ -137,23 +132,6 @@ function IconeChevronDroit({ className = 'icone' }: { className?: string }) {
       className={className}
     >
       <path d="m9 18 6-6-6-6" />
-    </svg>
-  );
-}
-
-function IconeFermer({ className = 'icone' }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.8}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className={className}
-    >
-      <path d="M18 6 6 18M6 6l12 12" />
     </svg>
   );
 }
@@ -287,141 +265,6 @@ function classeBadgePresence(statut: ElementCalendrier extends never ? never : '
   if (statut === 'maybe') return 'badge badge-photos';
   if (statut === 'no') return 'badge badge-negatif';
   return 'badge';
-}
-
-function FormulaireCreneauPerso({
-  fuseauDefaut,
-  dateInitiale,
-  estTelephone,
-  enCours,
-  erreur,
-  onSoumettre,
-  onAnnuler,
-}: {
-  fuseauDefaut: string;
-  dateInitiale: string;
-  estTelephone: boolean;
-  enCours: boolean;
-  erreur: string | null;
-  onSoumettre: (valeurs: {
-    title: string;
-    description: string | null;
-    location_name: string | null;
-    all_day: boolean;
-    starts_at: string;
-    ends_at: string | null;
-    time_zone: string;
-  }) => void;
-  onAnnuler: () => void;
-}) {
-  const [titre, setTitre] = useState('');
-  const [journeeEntiere, setJourneeEntiere] = useState(false);
-  const [debut, setDebut] = useState(() => `${dateInitiale}T19:00`);
-  const [fin, setFin] = useState('');
-  const [fuseau, setFuseau] = useState(fuseauDefaut);
-  const [lieu, setLieu] = useState('');
-  const [description, setDescription] = useState('');
-  const [erreurLocale, setErreurLocale] = useState<string | null>(null);
-
-  const gererSoumission = (e: FormEvent): void => {
-    e.preventDefault();
-    setErreurLocale(null);
-    const fuseauNet = fuseau.trim();
-    let startsAt: string;
-    let endsAt: string | null = null;
-    try {
-      startsAt = journeeEntiere ? debut : instantDepuisHeureLocale(debut, fuseauNet);
-      if (fin !== '') endsAt = journeeEntiere ? fin : instantDepuisHeureLocale(fin, fuseauNet);
-    } catch {
-      setErreurLocale(t('evenement_form.fuseau_invalide'));
-      return;
-    }
-    onSoumettre({
-      title: titre.trim(),
-      description: description.trim() === '' ? null : description.trim(),
-      location_name: lieu.trim() === '' ? null : lieu.trim(),
-      all_day: journeeEntiere,
-      starts_at: startsAt,
-      ends_at: endsAt,
-      time_zone: fuseauNet,
-    });
-  };
-
-  return (
-    <form onSubmit={gererSoumission} className={estTelephone ? 'm-stack' : 'form-stack'}>
-      <label className="form-field">
-        <span className="form-label">{t('agenda_perso.champ_titre')}</span>
-        <input
-          type="text"
-          value={titre}
-          maxLength={140}
-          onChange={(e) => setTitre(e.target.value)}
-          required
-        />
-      </label>
-      <label className="checkbox-line">
-        <input
-          type="checkbox"
-          checked={journeeEntiere}
-          onChange={(e) => {
-            setJourneeEntiere(e.target.checked);
-            const versJournee = e.target.checked;
-            const convertir = (v: string): string =>
-              v === '' ? v : versJournee ? v.slice(0, 10) : v.length === 10 ? `${v}T00:00` : v;
-            setDebut(convertir);
-            setFin(convertir);
-          }}
-        />
-        <span>{t('agenda_perso.champ_journee')}</span>
-      </label>
-      <ChampsPeriode
-        journee={journeeEntiere}
-        debut={debut}
-        fin={fin}
-        onDebut={setDebut}
-        onFin={setFin}
-        cleLibelleDebut="agenda_perso.champ_debut"
-        cleLibelleFin="agenda_perso.champ_fin"
-      />
-      <div className="grille-champs-2">
-        <label className="form-field">
-          <span className="form-label">{t('agenda_perso.champ_fuseau')}</span>
-          <ChampFuseau value={fuseau} onChange={setFuseau} />
-        </label>
-        <label className="form-field">
-          <span className="form-label">{t('agenda_perso.champ_lieu')}</span>
-          <input type="text" value={lieu} maxLength={140} onChange={(e) => setLieu(e.target.value)} />
-        </label>
-      </div>
-      <label className="form-field">
-        <span className="form-label">{t('agenda_perso.champ_description')}</span>
-        <textarea
-          value={description}
-          maxLength={5000}
-          rows={2}
-          onChange={(e) => setDescription(e.target.value)}
-        />
-      </label>
-      <Erreur message={erreurLocale ?? erreur} />
-      <div className={estTelephone ? 'm-row' : 'flex-between gap-2'}>
-        <button
-          type="button"
-          className={estTelephone ? 'm-btn m-grow' : 'btn btn-secondary btn-sm'}
-          disabled={enCours}
-          onClick={onAnnuler}
-        >
-          {t('commun.annuler')}
-        </button>
-        <button
-          type="submit"
-          className={estTelephone ? 'm-btn m-btn--primary m-grow' : 'btn btn-primary btn-sm'}
-          disabled={enCours || titre.trim() === '' || debut === ''}
-        >
-          {enCours ? t('commun.creation') : t('agenda_perso.ajouter')}
-        </button>
-      </div>
-    </form>
-  );
 }
 
 function FormulaireAjoutSourceIcal({
@@ -736,7 +579,17 @@ function PanneauCreationAbonnement({
 }
 
 /** Agenda global multi-groupes + créneaux personnels + sources iCal externes, adapté téléphone et PC. */
-export function AgendaGlobal({ moi }: { moi: Moi }) {
+export function AgendaGlobal({
+  moi,
+  versionAgenda = 0,
+  onOuvrirCreationEvenement,
+}: {
+  moi: Moi;
+  versionAgenda?: number | undefined;
+  onOuvrirCreationEvenement?:
+    | ((options?: { readonly dateInitiale?: string | undefined }) => void)
+    | undefined;
+}) {
   const modeInterface = useModeInterface();
   const estTelephone = modeInterface === 'telephone';
   const jourActuel = aujourdhui();
@@ -749,8 +602,6 @@ export function AgendaGlobal({ moi }: { moi: Moi }) {
   const [jourSelectionne, setJourSelectionne] = useState<string>(jourActuel);
   const [selectionPc, setSelectionPc] = useState<SelectionAgenda | null>(null);
 
-  const [creationPersoOuverte, setCreationPersoOuverte] = useState(false);
-  const [choixGroupeEvtOuvert, setChoixGroupeEvtOuvert] = useState(false);
   const [ajoutSourceOuvert, setAjoutSourceOuvert] = useState(false);
   const [ajoutFluxOuvert, setAjoutFluxOuvert] = useState(false);
   const [adresseFluxVisible, setAdresseFluxVisible] = useState(false);
@@ -785,11 +636,6 @@ export function AgendaGlobal({ moi }: { moi: Moi }) {
   const soumissionSource = useSoumission();
   const soumissionFlux = useSoumission();
 
-  const dialogPersoRef = useRef<HTMLDialogElement>(null);
-  const dialogGroupeRef = useRef<HTMLDialogElement>(null);
-  const titreChoixGroupeId = useId();
-  const titreCreneauPersoId = useId();
-
   const fragment = useFragment();
   const demandeCreationPerso = useMemo(
     () => new URLSearchParams(separerFragment(fragment).requete).get('creer') === '1',
@@ -799,25 +645,9 @@ export function AgendaGlobal({ moi }: { moi: Moi }) {
   useEffect(() => {
     if (!demandeCreationPerso) return;
     setErreurAction(null);
-    setCreationPersoOuverte(true);
+    onOuvrirCreationEvenement?.();
     remplacerFragment('#/agenda');
-  }, [demandeCreationPerso]);
-
-  useEffect(() => {
-    if (estTelephone) return;
-    const dialog = dialogPersoRef.current;
-    if (dialog === null) return;
-    if (creationPersoOuverte && !dialog.open) dialog.showModal();
-    if (!creationPersoOuverte && dialog.open) dialog.close();
-  }, [creationPersoOuverte, estTelephone]);
-
-  useEffect(() => {
-    if (estTelephone) return;
-    const dialog = dialogGroupeRef.current;
-    if (dialog === null) return;
-    if (choixGroupeEvtOuvert && !dialog.open) dialog.showModal();
-    if (!choixGroupeEvtOuvert && dialog.open) dialog.close();
-  }, [choixGroupeEvtOuvert, estTelephone]);
+  }, [demandeCreationPerso, onOuvrirCreationEvenement]);
 
   const donneesTableau = tableau.donnees;
   const donneesFenetre = fenetre.donnees;
@@ -902,14 +732,18 @@ export function AgendaGlobal({ moi }: { moi: Moi }) {
     };
   }, [estTelephone, groupeSelectionneId, evtSelectionneId]);
 
-  const toutRafraichirCalendrier = async (): Promise<void> => {
+  const toutRafraichirCalendrier = useCallback(async (): Promise<void> => {
     await Promise.all([
       tableau.rafraichir(),
       fenetre.recharger(),
       lecturePerso.rafraichir(),
       ...(afficherPasses ? [lecturePasses.rafraichir()] : []),
     ]);
-  };
+  }, [tableau, fenetre, lecturePerso, afficherPasses, lecturePasses]);
+
+  useEffect(() => {
+    if (versionAgenda > 0) void toutRafraichirCalendrier();
+  }, [versionAgenda, toutRafraichirCalendrier]);
 
   const naviguerSemaineMobile = (delta: -1 | 0 | 1): void => {
     if (delta === 0) {
@@ -939,14 +773,7 @@ export function AgendaGlobal({ moi }: { moi: Moi }) {
   };
 
   const ouvrirCreationEvenement = (dateOptionnelle?: string): void => {
-    if (moi.groupes.length === 0) return;
-    const seul = moi.groupes.length === 1 ? moi.groupes[0] : undefined;
-    if (seul !== undefined) {
-      const qs = dateOptionnelle !== undefined ? `?debut=${encodeURIComponent(`${dateOptionnelle}T19:00`)}` : '';
-      window.location.hash = `#/groupe/${encodeURIComponent(seul.group_id)}/evenement-nouveau${qs}`;
-      return;
-    }
-    setChoixGroupeEvtOuvert(true);
+    onOuvrirCreationEvenement?.(dateOptionnelle !== undefined ? { dateInitiale: dateOptionnelle } : undefined);
   };
 
   const repondreEvenement = async (
@@ -971,26 +798,6 @@ export function AgendaGlobal({ moi }: { moi: Moi }) {
     } finally {
       setEnvoiRsvpId(null);
     }
-  };
-
-  const soumettreCreneauPerso = (champs: {
-    title: string;
-    description: string | null;
-    location_name: string | null;
-    all_day: boolean;
-    starts_at: string;
-    ends_at: string | null;
-    time_zone: string;
-  }): void => {
-    setErreurAction(null);
-    soumissionCreneau
-      .lancer(async () => {
-        const cree = await creerCreneauPersonnel(champs);
-        setCreationPersoOuverte(false);
-        setSelectionPc({ sorte: 'perso', id: cree.id });
-        await toutRafraichirCalendrier();
-      })
-      .catch((err: unknown) => setErreurAction(messageDe(err)));
   };
 
   const confirmerSuppressionCreneau = (): void => {
@@ -1210,13 +1017,10 @@ export function AgendaGlobal({ moi }: { moi: Moi }) {
         <button
           type="button"
           className="m-btn m-btn--primary m-btn--compact"
-          onClick={() => {
-            setErreurAction(null);
-            setCreationPersoOuverte(true);
-          }}
+          onClick={() => ouvrirCreationEvenement(ongletMobile === 'week' ? jourSelectionne : undefined)}
         >
           <IconePlus className="icone-sm" />
-          <span>{t('tableau.badge_perso')}</span>
+          <span>{t('groupe.action_evenement')}</span>
         </button>
       </div>
     );
@@ -1451,22 +1255,32 @@ export function AgendaGlobal({ moi }: { moi: Moi }) {
 
             {ongletMobile === 'upcoming' ? (
               <>
-                <div className="m-pills-row" role="group" aria-label={t('agenda.vues')}>
+                <div className="m-row-between m-wrap">
+                  <div className="m-pills-row" role="group" aria-label={t('agenda.vues')}>
+                    <button
+                      type="button"
+                      className={`m-pill${!afficherPasses ? ' m-is-active' : ''}`}
+                      aria-pressed={!afficherPasses}
+                      onClick={() => setAfficherPasses(false)}
+                    >
+                      {t('agenda.a_venir')}
+                    </button>
+                    <button
+                      type="button"
+                      className={`m-pill${afficherPasses ? ' m-is-active' : ''}`}
+                      aria-pressed={afficherPasses}
+                      onClick={() => setAfficherPasses(true)}
+                    >
+                      {t('agenda.passes')}
+                    </button>
+                  </div>
                   <button
                     type="button"
-                    className={`m-pill${!afficherPasses ? ' m-is-active' : ''}`}
-                    aria-pressed={!afficherPasses}
-                    onClick={() => setAfficherPasses(false)}
+                    className="m-btn m-btn--primary m-btn--compact"
+                    onClick={() => ouvrirCreationEvenement()}
                   >
-                    {t('agenda.a_venir')}
-                  </button>
-                  <button
-                    type="button"
-                    className={`m-pill${afficherPasses ? ' m-is-active' : ''}`}
-                    aria-pressed={afficherPasses}
-                    onClick={() => setAfficherPasses(true)}
-                  >
-                    {t('agenda.passes')}
+                    <IconePlus className="icone-sm" />
+                    <span>{t('groupe.action_evenement')}</span>
                   </button>
                 </div>
 
@@ -1519,15 +1333,13 @@ export function AgendaGlobal({ moi }: { moi: Moi }) {
                     ) : (
                       <div className="m-empty">
                         <p>{t('tableau.calendrier_vide')}</p>
-                        {moi.groupes.length > 0 && (
-                          <button
-                            type="button"
-                            className="m-btn m-btn--primary"
-                            onClick={() => ouvrirCreationEvenement()}
-                          >
-                            {t('agenda.nouvel_evenement')}
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          className="m-btn m-btn--primary"
+                          onClick={() => ouvrirCreationEvenement()}
+                        >
+                          {t('agenda.nouvel_evenement')}
+                        </button>
                       </div>
                     )}
                   </ChargementPage>
@@ -1607,15 +1419,13 @@ export function AgendaGlobal({ moi }: { moi: Moi }) {
                   <div className="m-day-group">
                     <div className="m-row-between">
                       <div className="m-day-label">{libelleEnteteJour(jourSelectionne, jourActuel)}</div>
-                      {moi.groupes.length > 0 && (
-                        <button
-                          type="button"
-                          className="m-link-action"
-                          onClick={() => ouvrirCreationEvenement(jourSelectionne)}
-                        >
-                          {t('groupe.action_evenement')}
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        className="m-link-action"
+                        onClick={() => ouvrirCreationEvenement(jourSelectionne)}
+                      >
+                        {t('groupe.action_evenement')}
+                      </button>
                     </div>
                     {elementsDuJourMobile.length > 0 ? (
                       elementsDuJourMobile.map(rendreLigneAgendaMobile)
@@ -1624,13 +1434,10 @@ export function AgendaGlobal({ moi }: { moi: Moi }) {
                         <p className="text-xs">{t('agenda.rien')}</p>
                         <button
                           type="button"
-                          className="m-btn m-btn--compact"
-                          onClick={() => {
-                            setErreurAction(null);
-                            setCreationPersoOuverte(true);
-                          }}
+                          className="m-btn m-btn--primary m-btn--compact"
+                          onClick={() => ouvrirCreationEvenement(jourSelectionne)}
                         >
-                          {t('agenda_perso.nouveau')}
+                          {t('groupe.action_evenement')}
                         </button>
                       </div>
                     )}
@@ -1639,89 +1446,6 @@ export function AgendaGlobal({ moi }: { moi: Moi }) {
               </>
             )}
           </>
-        )}
-
-        {creationPersoOuverte && (
-          <div
-            className="m-sheet-backdrop"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={titreCreneauPersoId}
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setCreationPersoOuverte(false);
-            }}
-          >
-            <div className="m-sheet">
-              <div className="m-sheet-handle" aria-hidden="true" />
-              <div className="m-row-between">
-                <h2 id={titreCreneauPersoId} className="m-section-title">
-                  {t('agenda_perso.nouveau')}
-                </h2>
-                <button
-                  type="button"
-                  className="m-header-back"
-                  style={{ margin: 0 }}
-                  aria-label={t('creation.fermer')}
-                  onClick={() => setCreationPersoOuverte(false)}
-                >
-                  <IconeFermer />
-                </button>
-              </div>
-              <FormulaireCreneauPerso
-                fuseauDefaut={moi.time_zone}
-                dateInitiale={ongletMobile === 'week' ? jourSelectionne : jourActuel}
-                estTelephone
-                enCours={soumissionCreneau.enCours}
-                erreur={erreurAction}
-                onSoumettre={soumettreCreneauPerso}
-                onAnnuler={() => setCreationPersoOuverte(false)}
-              />
-            </div>
-          </div>
-        )}
-
-        {choixGroupeEvtOuvert && (
-          <div
-            className="m-sheet-backdrop"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={titreChoixGroupeId}
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setChoixGroupeEvtOuvert(false);
-            }}
-          >
-            <div className="m-sheet">
-              <div className="m-sheet-handle" aria-hidden="true" />
-              <div className="m-row-between">
-                <h2 id={titreChoixGroupeId} className="m-section-title">
-                  {t('creation.groupe_pour')}
-                </h2>
-                <button
-                  type="button"
-                  className="m-header-back"
-                  style={{ margin: 0 }}
-                  aria-label={t('creation.fermer')}
-                  onClick={() => setChoixGroupeEvtOuvert(false)}
-                >
-                  <IconeFermer />
-                </button>
-              </div>
-              <div className="m-stack-sm">
-                {moi.groupes.map((g) => (
-                  <a
-                    key={g.group_id}
-                    href={`#/groupe/${encodeURIComponent(g.group_id)}/evenement-nouveau`}
-                    className="m-menu-item"
-                    style={{ textDecoration: 'none' }}
-                    onClick={() => setChoixGroupeEvtOuvert(false)}
-                  >
-                    <span>{g.name}</span>
-                    <IconeChevronDroit className="icone-sm" />
-                  </a>
-                ))}
-              </div>
-            </div>
-          </div>
         )}
 
         {dialoguesConfirmation}
@@ -1800,25 +1524,12 @@ export function AgendaGlobal({ moi }: { moi: Moi }) {
                 </div>
                 <button
                   type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => {
-                    setErreurAction(null);
-                    setCreationPersoOuverte(true);
-                  }}
+                  className="btn btn-primary btn-sm"
+                  onClick={() => ouvrirCreationEvenement()}
                 >
-                  <IconeCalendrierPlus className="icone-sm" />
-                  <span>{t('tableau.badge_perso')}</span>
+                  <IconePlus className="icone-sm" />
+                  <span>{t('agenda.nouvel_evenement')}</span>
                 </button>
-                {moi.groupes.length > 0 && (
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={() => ouvrirCreationEvenement()}
-                  >
-                    <IconePlus className="icone-sm" />
-                    <span>{t('agenda.nouvel_evenement')}</span>
-                  </button>
-                )}
               </div>
             </div>
 
@@ -2368,75 +2079,6 @@ export function AgendaGlobal({ moi }: { moi: Moi }) {
           )}
         </aside>
       </div>
-
-      <dialog
-        ref={dialogPersoRef}
-        className="dialogue-confirmation"
-        aria-labelledby={titreCreneauPersoId}
-        onCancel={(e) => {
-          e.preventDefault();
-          setCreationPersoOuverte(false);
-        }}
-        onClick={(e) => {
-          if (e.target === dialogPersoRef.current) setCreationPersoOuverte(false);
-        }}
-      >
-        {creationPersoOuverte && (
-          <div className="dialogue-corps">
-            <h3 id={titreCreneauPersoId}>{t('agenda_perso.nouveau')}</h3>
-            <FormulaireCreneauPerso
-              fuseauDefaut={moi.time_zone}
-              dateInitiale={jourActuel}
-              estTelephone={false}
-              enCours={soumissionCreneau.enCours}
-              erreur={erreurAction}
-              onSoumettre={soumettreCreneauPerso}
-              onAnnuler={() => setCreationPersoOuverte(false)}
-            />
-          </div>
-        )}
-      </dialog>
-
-      <dialog
-        ref={dialogGroupeRef}
-        className="dialogue-confirmation"
-        aria-labelledby={titreChoixGroupeId}
-        onCancel={(e) => {
-          e.preventDefault();
-          setChoixGroupeEvtOuvert(false);
-        }}
-        onClick={(e) => {
-          if (e.target === dialogGroupeRef.current) setChoixGroupeEvtOuvert(false);
-        }}
-      >
-        {choixGroupeEvtOuvert && (
-          <div className="dialogue-corps">
-            <h3 id={titreChoixGroupeId}>{t('creation.groupe_pour')}</h3>
-            <ul className="liste-elements">
-              {moi.groupes.map((g) => (
-                <li key={g.group_id}>
-                  <a
-                    className="bouton"
-                    href={`#/groupe/${encodeURIComponent(g.group_id)}/evenement-nouveau`}
-                    onClick={() => setChoixGroupeEvtOuvert(false)}
-                  >
-                    {g.name}
-                  </a>
-                </li>
-              ))}
-            </ul>
-            <div className="barre-compacte">
-              <button
-                type="button"
-                className="bouton-secondaire"
-                onClick={() => setChoixGroupeEvtOuvert(false)}
-              >
-                {t('creation.fermer')}
-              </button>
-            </div>
-          </div>
-        )}
-      </dialog>
 
       {dialoguesConfirmation}
     </section>

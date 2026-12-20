@@ -13,6 +13,8 @@ import {
 } from '../../services/depenses.js';
 import type { Contexte } from '../contexte.js';
 import { scopeDe } from '../middleware/appartenance.js';
+import { exigerSession } from '../middleware/session.js';
+import { marquerSujetLu } from '../../services/notifications.js';
 import { parametre } from '../parametres.js';
 import {
   schemaFiltreDepenses,
@@ -32,7 +34,13 @@ export function routesDepenses(contexte: Contexte): Router {
 
   routeur.get('/', (req, res) => {
     const filtres = analyser(schemaFiltreDepenses, req.query);
-    res.json({ depenses: listerDepensesService(scopeDe(req), filtres) });
+    const scope = scopeDe(req);
+    const depenses = listerDepensesService(scope, filtres);
+    marquerSujetLu(contexte, exigerSession(req).portee, {
+      groupId: scope.groupId,
+      kinds: ['expense_added', 'expense_updated', 'expense_deleted', 'settlement_created', 'settlement_confirmed', 'accounts_closed'],
+    });
+    res.json({ depenses });
   });
 
   routeur.post('/', (req, res) => {

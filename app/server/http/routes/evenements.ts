@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { cloturerEvenementService, reouvrirEvenementService } from '../../services/depenses.js';
 import type { Contexte } from '../contexte.js';
 import { scopeDe } from '../middleware/appartenance.js';
+import { exigerSession } from '../middleware/session.js';
+import { marquerSujetLu } from '../../services/notifications.js';
 import { parametre } from '../parametres.js';
 import { schemaFenetre, schemaModificationEvenement, schemaNouvelEvenement, schemaPresence } from '../schemas/evenements.js';
 import { analyser } from '../schemas/valider.js';
@@ -35,7 +37,10 @@ export function routesEvenements(contexte: Contexte): Router {
   });
 
   routeur.get('/:evenementId', (req, res) => {
-    res.json(detailEvenement(scopeDe(req), parametre(req, 'evenementId')));
+    const evenementId = parametre(req, 'evenementId');
+    const detail = detailEvenement(scopeDe(req), evenementId);
+    marquerSujetLu(contexte, exigerSession(req).portee, { eventId: evenementId });
+    res.json(detail);
   });
 
   routeur.patch('/:evenementId', (req, res) => {

@@ -27,6 +27,8 @@ export interface Message {
 export interface PageMessages {
   messages: Message[];
   suivant: string | null;
+  last_read_message_id: string | null;
+  last_read_at: string | null;
 }
 
 function fil(f: unknown): Fil {
@@ -75,6 +77,8 @@ export async function listerMessages(groupId: string, filId: string, avant?: str
   return {
     messages: liste(champ(r, 'messages')).map(message),
     suivant: texteOuNul(champ(r, 'suivant')),
+    last_read_message_id: texteOuNul(champ(r, 'last_read_message_id')),
+    last_read_at: texteOuNul(champ(r, 'last_read_at')),
   };
 }
 

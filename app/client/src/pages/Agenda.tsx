@@ -120,7 +120,23 @@ function LigneDisponibilite({
 }
 
 /** L'agenda du groupe : liste, semaine, mois. La grille est calculée à la main (agenda/dates.ts), sans dépendance. */
-export function Agenda({ groupId }: { groupId: string }) {
+export function Agenda({
+  groupId,
+  versionAgenda = 0,
+  onOuvrirCreationEvenement,
+}: {
+  groupId: string;
+  versionAgenda?: number | undefined;
+  onOuvrirCreationEvenement?:
+    | ((options?: {
+        readonly groupeInitial?: string | undefined;
+        readonly dateInitiale?: string | undefined;
+        readonly heureInitiale?: string | undefined;
+        readonly finInitiale?: string | undefined;
+        readonly journeeInitiale?: boolean | undefined;
+      }) => void)
+    | undefined;
+}) {
   // Vue, ancre et horizon de la liste vivent dans le fragment d'URL (`?vue=…&date=…&jours=…`) : un lien collé rouvre la même
   // vue, et le rechargement ne perd pas la position. Une valeur absente ou invalide retombe sur le défaut.
   const fragment = useFragment();
@@ -195,11 +211,23 @@ export function Agenda({ groupId }: { groupId: string }) {
     if (perso !== undefined) ouvrirCreneauPerso(perso);
   };
 
-  const ouvrirCreation = (debut: string, fin?: string, journee?: boolean): void => {
-    const params = new URLSearchParams({ debut });
+  const ouvrirCreation = (debut?: string, fin?: string, journee?: boolean): void => {
+    if (onOuvrirCreationEvenement !== undefined) {
+      onOuvrirCreationEvenement({
+        groupeInitial: groupId,
+        ...(debut !== undefined ? { dateInitiale: debut.slice(0, 10) } : {}),
+        ...(debut !== undefined && debut.length >= 16 && journee !== true ? { heureInitiale: debut.slice(11, 16) } : {}),
+        ...(fin !== undefined ? { finInitiale: fin } : {}),
+        ...(journee === true ? { journeeInitiale: true } : {}),
+      });
+      return;
+    }
+    const params = new URLSearchParams();
+    if (debut !== undefined) params.set('debut', debut);
     if (fin !== undefined) params.set('fin', fin);
     if (journee === true) params.set('journee', '1');
-    window.location.hash = `#/groupe/${encodeURIComponent(groupId)}/evenement-nouveau?${params.toString()}`;
+    const qs = params.toString();
+    window.location.hash = `#/groupe/${encodeURIComponent(groupId)}/evenement-nouveau${qs === '' ? '' : `?${qs}`}`;
   };
 
   useEffect(() => {
@@ -220,7 +248,7 @@ export function Agenda({ groupId }: { groupId: string }) {
     return () => {
       abandonne = true;
     };
-  }, [groupId, vue, ancre, joursListe, modePasses]);
+  }, [groupId, vue, ancre, joursListe, modePasses, versionAgenda]);
 
   const parJour = useMemo(() => {
     const regroupes = new Map<string, Evenement[]>();
@@ -277,9 +305,9 @@ export function Agenda({ groupId }: { groupId: string }) {
         ongletActif="agenda"
         titre={t('agenda.titre')}
         actions={
-          <a className="bouton bouton-primaire" href={`#/groupe/${encodeURIComponent(groupId)}/evenement-nouveau`}>
+          <button type="button" className="bouton bouton-primaire" onClick={() => ouvrirCreation()}>
             {t('groupe.action_evenement')}
-          </a>
+          </button>
         }
       />
 

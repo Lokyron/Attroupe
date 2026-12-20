@@ -54,6 +54,7 @@ export interface PropsContenuSondage {
   readonly sondageId: string;
   readonly embarque?: boolean | undefined;
   readonly onSondageChange?: ((sondage: DetailSondage) => void) | undefined;
+  readonly onNotificationsLues?: (() => void) | undefined;
 }
 
 /** Détail d'un sondage (dates ou choix libres) : jauge visuelle des votes, boutons segmentés tactiles et conversion en événement. */
@@ -62,6 +63,7 @@ export function ContenuSondage({
   sondageId,
   embarque = false,
   onSondageChange,
+  onNotificationsLues,
 }: PropsContenuSondage) {
   // Lecture initiale (trois états) ; `sondage` en est la copie locale, rafraîchie par le temps réel sans repasser par le squelette.
   const lecture = useLecture(() => lireSondage(groupId, sondageId), [groupId, sondageId]);
@@ -96,6 +98,12 @@ export function ContenuSondage({
     },
     (err) => setErreur(messageDe(err)),
   );
+
+  const surLues = useRef(onNotificationsLues);
+  surLues.current = onNotificationsLues;
+  useEffect(() => {
+    if (lecture.etat === 'pret' && lecture.donnees !== null) surLues.current?.();
+  }, [lecture.etat, lecture.donnees]);
 
   useTempsReelGroupe({
     onOuvert: recharger,
@@ -566,6 +574,14 @@ export function ContenuSondage({
 }
 
 /** Page dédiée d'un sondage (`#/groupe/:g/sondage/:id`). */
-export function Sondage({ groupId, sondageId }: { groupId: string; sondageId: string }) {
-  return <ContenuSondage groupId={groupId} sondageId={sondageId} />;
+export function Sondage({
+  groupId,
+  sondageId,
+  onNotificationsLues,
+}: {
+  groupId: string;
+  sondageId: string;
+  onNotificationsLues?: (() => void) | undefined;
+}) {
+  return <ContenuSondage groupId={groupId} sondageId={sondageId} onNotificationsLues={onNotificationsLues} />;
 }

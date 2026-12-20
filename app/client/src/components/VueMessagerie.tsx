@@ -1,0 +1,337 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useSoumission } from '../hooks/useSoumission';
+import { t } from '../i18n';
+import { DialogueConfirmation } from './DialogueConfirmation';
+import { Erreur, messageDe } from './Erreur';
+import { IconePoubelle } from './Icones';
+
+export interface MessageChat {
+  readonly id: string;
+  readonly author_name: string;
+  readonly body: string;
+  readonly created_at: string;
+  readonly edited_at: string | null;
+}
+
+function horodatage(iso: string): string {
+  return new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(iso));
+}
+
+/**
+ * Fusionne la première page relue (les plus récents) dans les messages déjà affichés, par `id`.
+ * Les messages plus anciens chargés par « Charger les messages précédents » sont conservés.
+ */
+export function fusionnerMessages<T extends MessageChat>(
+  courants: readonly T[],
+  page: readonly T[],
+  pageSuivante: string | null,
+): { messages: T[]; ancienConserve: boolean } {
+  const debutPage = page[0];
+  if (debutPage === undefined) return { messages: [...page], ancienConserve: false };
+
+  const seRecouvrent = courants.some((m) => page.some((p) => p.id === m.id));
+  if (!seRecouvrent && pageSuivante !== null && courants.length > 0) {
+    return { messages: [...page], ancienConserve: false };
+  }
+
+  const anciens = courants.filter(
+    (m) => Date.parse(m.created_at) < Date.parse(debutPage.created_at) && !page.some((p) => p.id === m.id),
+  );
+  return { messages: [...anciens, ...page], ancienConserve: anciens.length > 0 };
+}
+
+function trouverPremierNonLuId<T extends MessageChat>(
+  messages: readonly T[],
+  lastReadMessageId: string | null,
+  lastReadAt: string | null,
+  estMien: (m: T) => boolean,
+): string | null {
+  if (messages.length === 0) return null;
+  if (lastReadMessageId === null && lastReadAt === null) return null;
+
+  if (lastReadMessageId !== null) {
+    const idx = messages.findIndex((m) => m.id === lastReadMessageId);
+    if (idx !== -1) {
+      for (let i = idx + 1; i < messages.length; i += 1) {
+        const msg = messages[i];
+        if (msg !== undefined && !estMien(msg)) return msg.id;
+      }
+      return null;
+    }
+  }
+
+  if (lastReadAt !== null) {
+    const seuil = Date.parse(lastReadAt);
+    if (!Number.isNaN(seuil)) {
+      const trouve = messages.find((m) => Date.parse(m.created_at) > seuil && !estMien(m));
+      return trouve?.id ?? null;
+    }
+  }
+
+  return null;
+}
+
+export interface PropsVueMessagerie<T extends MessageChat> {
+  readonly messages: readonly T[];
+  readonly suivant: string | null;
+  readonly pret: boolean;
+  readonly erreur: string | null;
+  readonly lastReadMessageId: string | null;
+  readonly lastReadAt: string | null;
+  readonly longueurMax: number;
+  readonly pleinEcran?: boolean | undefined;
+  readonly estMien: (m: T) => boolean;
+  readonly peutGerer: (m: T) => boolean;
+  readonly onChargerPrecedents: () => void;
+  readonly onEnvoyer: (body: string) => Promise<void>;
+  readonly onModifier: (messageId: string, body: string) => Promise<void>;
+  readonly onSupprimer: (messageId: string) => Promise<void>;
+  readonly onMarquerLu: (dernierMessageId?: string) => void;
+  readonly onEffacerErreur: () => void;
+  readonly onDefinirErreur: (message: string) => void;
+}
+
+/**
+ * Interface de messagerie réutilisable (fils de groupe et conversations privées 1-à-1) :
+ * conteneur scrollable dédié, compositeur collé en bas, séparateur « Nouveaux messages » et scroll intelligent.
+ */
+export function VueMessagerie<T extends MessageChat>({
+  messages,
+  suivant,
+  pret,
+  erreur,
+  lastReadMessageId,
+  lastReadAt,
+  longueurMax,
+  pleinEcran = false,
+  estMien,
+  peutGerer,
+  onChargerPrecedents,
+  onEnvoyer,
+  onModifier,
+  onSupprimer,
+  onMarquerLu,
+  onEffacerErreur,
+  onDefinirErreur,
+}: PropsVueMessagerie<T>) {
+  const [nouveau, setNouveau] = useState('');
+  const [editionId, setEditionId] = useState<string | null>(null);
+  const [editionCorps, setEditionCorps] = useState('');
+  const [aSupprimer, setASupprimer] = useState<string | null>(null);
+  const [premierNonLuId, setPremierNonLuId] = useState<string | null>(null);
+
+  const envoi = useSoumission();
+  const edition = useSoumission();
+  const suppression = useSoumission();
+
+  const zoneScrollRef = useRef<HTMLDivElement>(null);
+  const separateurRef = useRef<HTMLDivElement>(null);
+  const basRef = useRef<HTMLDivElement>(null);
+
+  const scrollInitialFait = useRef(false);
+  const dernierMarqueId = useRef<string | null | undefined>(undefined);
+  const nbPrecedent = useRef(0);
+  const etaitEnBas = useRef(true);
+
+  const mettreAJourPositionScroll = (): void => {
+    const el = zoneScrollRef.current;
+    if (el === null) return;
+    etaitEnBas.current = el.scrollHeight - el.scrollTop - el.clientHeight < 72;
+  };
+
+  // Calcul du séparateur « Nouveaux messages » et scroll initial à l'ouverture.
+  useEffect(() => {
+    if (!pret || scrollInitialFait.current) return;
+    scrollInitialFait.current = true;
+    const cibleNonLu = trouverPremierNonLuId(messages, lastReadMessageId, lastReadAt, estMien);
+    setPremierNonLuId(cibleNonLu);
+    nbPrecedent.current = messages.length;
+
+    requestAnimationFrame(() => {
+      if (cibleNonLu !== null && separateurRef.current !== null) {
+        separateurRef.current.scrollIntoView({ block: 'center' });
+      } else {
+        basRef.current?.scrollIntoView({ block: 'end' });
+      }
+    });
+  }, [pret, messages, lastReadMessageId, lastReadAt, estMien]);
+
+  // Scroll en bas lors de l'arrivée d'un nouveau message si l'utilisateur était déjà en bas.
+  useEffect(() => {
+    if (!scrollInitialFait.current) return;
+    if (messages.length > nbPrecedent.current && etaitEnBas.current) {
+      requestAnimationFrame(() => {
+        basRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
+      });
+    }
+    nbPrecedent.current = messages.length;
+  }, [messages.length]);
+
+  // Marquage lu automatique à l'ouverture et à chaque nouveau message reçu.
+  const dernierId = messages.length > 0 ? messages[messages.length - 1]?.id ?? null : null;
+  useEffect(() => {
+    if (!pret) return;
+    if (dernierMarqueId.current === dernierId) return;
+    dernierMarqueId.current = dernierId;
+    onMarquerLu(dernierId ?? undefined);
+  }, [pret, dernierId, onMarquerLu]);
+
+  const envoyer = (e: FormEvent): void => {
+    e.preventDefault();
+    if (nouveau.trim() === '') return;
+    onEffacerErreur();
+    etaitEnBas.current = true;
+    envoi
+      .lancer(() =>
+        onEnvoyer(nouveau.trim()).then(() => {
+          setNouveau('');
+          requestAnimationFrame(() => {
+            basRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
+          });
+        }),
+      )
+      .catch((err: unknown) => onDefinirErreur(messageDe(err)));
+  };
+
+  const enregistrerEdition = (e: FormEvent): void => {
+    e.preventDefault();
+    if (editionId === null || editionCorps.trim() === '') return;
+    onEffacerErreur();
+    edition
+      .lancer(() =>
+        onModifier(editionId, editionCorps.trim()).then(() => {
+          setEditionId(null);
+          setEditionCorps('');
+        }),
+      )
+      .catch((err: unknown) => onDefinirErreur(messageDe(err)));
+  };
+
+  const supprimer = (messageId: string): void => {
+    onEffacerErreur();
+    suppression
+      .lancer(() => onSupprimer(messageId))
+      .catch((err: unknown) => onDefinirErreur(messageDe(err)));
+  };
+
+  return (
+    <div className={`fil-discussion${pleinEcran ? ' fil-discussion--plein' : ''}`}>
+      <Erreur message={erreur} />
+      <div ref={zoneScrollRef} className="fil-zone-scroll" onScroll={mettreAJourPositionScroll}>
+        {suivant !== null && (
+          <div className="fil-precedents">
+            <button type="button" className="bouton-compact" onClick={onChargerPrecedents}>
+              {t('fil.charger_precedents')}
+            </button>
+          </div>
+        )}
+        {!pret ? (
+          erreur === null && <p className="discret">{t('commun.chargement')}</p>
+        ) : messages.length === 0 ? (
+          <p className="discret">{t('fil.aucun_message')}</p>
+        ) : (
+          <ul className="fil-messages" role="log" aria-live="polite" aria-relevant="additions">
+            {messages.map((m) => {
+              const estAuteur = estMien(m);
+              const autorise = peutGerer(m);
+              const afficherSeparateur = premierNonLuId === m.id;
+              return (
+                <li key={m.id} className="fil-item-enveloppe">
+                  {afficherSeparateur && (
+                    <div ref={separateurRef} className="fil-separateur-nouveaux" role="separator">
+                      <span>{t('fil.nouveaux_messages')}</span>
+                    </div>
+                  )}
+                  <div className={`fil-message${estAuteur ? ' fil-message-mien' : ''}`}>
+                    <div className="fil-message-entete">
+                      <strong className="fil-message-auteur">{m.author_name}</strong>
+                      <span className="fil-message-heure">
+                        <time dateTime={m.created_at}>{horodatage(m.created_at)}</time>
+                        {m.edited_at !== null && ` ${t('fil.modifie')}`}
+                      </span>
+                    </div>
+                    {editionId === m.id ? (
+                      <form onSubmit={enregistrerEdition} className="formulaire">
+                        <textarea
+                          value={editionCorps}
+                          aria-label={t('fil.modifier')}
+                          maxLength={longueurMax}
+                          onChange={(e) => setEditionCorps(e.target.value)}
+                          required
+                        />
+                        <div className="barre-compacte">
+                          <button type="submit" className="bouton-compact" disabled={edition.enCours}>
+                            {edition.enCours ? t('commun.enregistrement') : t('fil.enregistrer')}
+                          </button>
+                          <button type="button" className="bouton-compact" onClick={() => setEditionId(null)}>
+                            {t('commun.annuler')}
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <p className="fil-message-corps">{m.body}</p>
+                    )}
+                    {autorise && editionId !== m.id && (
+                      <div className="fil-message-actions">
+                        <button
+                          type="button"
+                          className="bouton-lien"
+                          onClick={() => {
+                            setEditionId(m.id);
+                            setEditionCorps(m.body);
+                          }}
+                        >
+                          {t('fil.modifier')}
+                        </button>
+                        <button
+                          type="button"
+                          className="bouton-icone-discret"
+                          aria-label={`${t('fil.supprimer')} ${m.author_name}`}
+                          disabled={suppression.enCours}
+                          onClick={() => setASupprimer(m.id)}
+                        >
+                          <IconePoubelle className="icone-mini" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <div ref={basRef} aria-hidden="true" />
+      </div>
+
+      <form onSubmit={envoyer} className="fil-compositeur">
+        <textarea
+          value={nouveau}
+          rows={2}
+          maxLength={longueurMax}
+          aria-label={t('fil.nouveau_message')}
+          placeholder={t('fil.nouveau_message')}
+          onChange={(e) => setNouveau(e.target.value)}
+          required
+        />
+        <button type="submit" disabled={nouveau.trim() === '' || envoi.enCours}>
+          {envoi.enCours ? t('commun.envoi') : t('fil.envoyer')}
+        </button>
+      </form>
+
+      <DialogueConfirmation
+        ouvert={aSupprimer !== null}
+        titre={t('confirm.fil.supprimer.titre')}
+        consequence={t('confirm.fil.supprimer.consequence')}
+        reversible={false}
+        libelleConfirmer={t('confirm.fil.supprimer.action')}
+        danger
+        onConfirmer={() => {
+          const cible = aSupprimer;
+          setASupprimer(null);
+          if (cible !== null) supprimer(cible);
+        }}
+        onAnnuler={() => setASupprimer(null)}
+      />
+    </div>
+  );
+}

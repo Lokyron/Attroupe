@@ -76,6 +76,7 @@ const CLES_ACTIONS: Readonly<Record<string, CleTexte>> = {
   accounts_closed: 'notifications.action_accounts_closed',
   message_posted: 'notifications.action_message_posted',
   message_created: 'notifications.action_message_posted',
+  direct_message_posted: 'notifications.action_direct_message_posted',
   poll_opened: 'notifications.action_poll_opened',
   poll_created: 'notifications.action_poll_opened',
   poll_closing: 'notifications.action_poll_closing',
@@ -86,6 +87,10 @@ function horodatage(iso: string): string {
 }
 
 function lienNotification(n: Notification): string | null {
+  if (n.kind === 'direct_message_posted') {
+    const convId = typeof n.payload['conversation_id'] === 'string' ? n.payload['conversation_id'] : null;
+    return convId !== null ? `#/conversations/direct/${encodeURIComponent(convId)}` : '#/conversations';
+  }
   if (n.group_id === null) return null;
   const g = encodeURIComponent(n.group_id);
   const eventId = typeof n.payload['event_id'] === 'string' ? n.payload['event_id'] : null;
@@ -119,7 +124,7 @@ function metaNotification(kind: string): MetaNotification {
       icone: 'reglement',
     };
   }
-  if (kind.startsWith('message_')) {
+  if (kind.startsWith('message_') || kind === 'direct_message_posted') {
     return {
       categorie: 'messages',
       bg: 'var(--accent-cyan-clair)',
@@ -196,7 +201,10 @@ function lireChampTexte(payload: Readonly<Record<string, unknown>>, cle: string)
 }
 
 function decrireNotification(n: Notification): DescriptionNotification {
-  const nomGroupe = lireChampTexte(n.payload, 'group_name') ?? n.group_name ?? t('notifications.groupe_inconnu');
+  const nomGroupe =
+    n.kind === 'direct_message_posted'
+      ? t('notifications.conversation_privee')
+      : (lireChampTexte(n.payload, 'group_name') ?? n.group_name ?? t('notifications.groupe_inconnu'));
 
   if (n.kind === 'invitation_received') {
     const detail = detailInvitation(n);
@@ -214,7 +222,7 @@ function decrireNotification(n: Notification): DescriptionNotification {
     };
   }
 
-  const acteur = lireChampTexte(n.payload, 'actor_name');
+  const acteur = lireChampTexte(n.payload, 'actor_name') ?? lireChampTexte(n.payload, 'author_name');
   const cible =
     lireChampTexte(n.payload, 'title') ??
     lireChampTexte(n.payload, 'label') ??

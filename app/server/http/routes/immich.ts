@@ -23,6 +23,8 @@ import {
 import type { Contexte } from '../contexte.js';
 import { ErreurHttp } from '../erreurs.js';
 import { exigerAdminGroupe, scopeDe } from '../middleware/appartenance.js';
+import { exigerSession } from '../middleware/session.js';
+import { marquerSujetLu } from '../../services/notifications.js';
 import { parametre } from '../parametres.js';
 import {
   schemaArchiveSelection,
@@ -139,7 +141,10 @@ export function routesAlbums(contexte: Contexte): Router {
   });
 
   routeur.get('/:albumId', (req, res) => {
-    res.json(lireDetailAlbumGroupe(contexte, scopeDe(req), parametre(req, 'albumId')));
+    const albumId = parametre(req, 'albumId');
+    const detail = lireDetailAlbumGroupe(contexte, scopeDe(req), albumId);
+    marquerSujetLu(contexte, exigerSession(req).portee, { albumId });
+    res.json(detail);
   });
 
   routeur.patch('/:albumId', (req, res) => {

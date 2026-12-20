@@ -39,8 +39,10 @@ remontés depuis la V2, parce qu'ils portent une grande part de la valeur réell
   [`ADR-0004`](../docs/decisions/ADR-0004-depenses-devises.md)). Aucun flux bancaire : les
   remboursements se font hors de l'application.
 - **C7 Tâches de l'événement** — ce qui ne s'achète pas (réserver, apporter l'enceinte, les clés).
-- **Fils de discussion** — un fil par événement, plus des fils libres dans le groupe, pour ne
-  pas tout mélanger dans une seule conversation.
+- **Fils de discussion et conversations** — un fil par événement, des fils libres dans le groupe,
+  des conversations privées 1-à-1 entre co-membres de groupes actifs et une vue globale unifiée
+  « Conversations » avec suivi de lecture, pour ne pas tout mélanger dans une seule conversation
+  (voir [`ADR-0020`](../docs/decisions/ADR-0020-messagerie-globale-et-conflits.md)).
 
 ### Les photos
 - **D1 Albums par événement** et albums libres.

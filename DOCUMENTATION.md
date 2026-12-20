@@ -48,9 +48,9 @@ verrous dont deux font échouer la compilation et un l'écriture en base
 **Client (`app/client/src/`)**, modules ajoutés depuis la phase 2 :
 - `lib/` : `montants.ts`, `initiales.ts`, `liens.ts`, `liens-texte.ts` (détection des liens dans un texte libre, rendue en nœuds React), `fuseaux.ts`, `pluriel.ts`, `etat-agenda.ts`, `fragment-route.ts`, `preferences-notifications.ts`, `actions-creation.ts` (les quatre entrées de la feuille « Créer »), `notifications-vue.ts`, `retour-focus.ts` (`premierVisible` : le déclencheur visible où rendre le focus).
 - `hooks/useFragment.ts` : le fragment d'URL courant, relu à chaque changement.
-- `components/` : `BarreAjout.tsx`, `ChampsPeriode.tsx`, `GrilleCartes.tsx`, `TexteAvecLiens.tsx`, `ChampFuseau.tsx`, `PreferencesNotifications.tsx`, `FeuilleCreation.tsx`, `ReponseInvitation.tsx`, `GrilleSemaine.tsx`.
+- `components/` : `BarreAjout.tsx`, `CalendrierMensuelSelecteur.tsx`, `ChampsPeriode.tsx`, `CreationEvenementModal.tsx`, `GrilleCartes.tsx`, `TexteAvecLiens.tsx`, `ChampFuseau.tsx`, `PreferencesNotifications.tsx`, `FeuilleCreation.tsx`, `FilDiscussion.tsx`, `MessagerieDirecte.tsx`, `VueMessagerie.tsx`, `ReponseInvitation.tsx`, `GrilleSemaine.tsx`.
 - `agenda/` : `grille-semaine.ts` (géométrie de la grille horaire, `DUREE_MINIMALE_MIN`), `grille-semaine-groupe.ts`.
-- `pages/` : `EvenementPersonnel.tsx` (route `#/agenda/:creneauId`) ; `pages/tableau/` : `CarteProchain.tsx`, `BlocAFaire.tsx`, `BlocSolde.tsx`, `Pli.tsx`, `formats.ts`, et les blocs de l'accueil.
+- `pages/` : `Conversations.tsx` (route `#/conversations`, `#/conversations/fil/:groupId/:filId`, `#/conversations/direct/:conversationId`), `EvenementPersonnel.tsx` (route `#/agenda/:creneauId`) ; `pages/tableau/` : `CarteProchain.tsx`, `BlocAFaire.tsx`, `BlocSolde.tsx`, `Pli.tsx`, `formats.ts`, et les blocs de l'accueil.
 
 **Routage par fragment et couleurs (client)** :
 - Le fragment porte l'état de consultation en **requête** : `#/groupe/:id/agenda?vue=semaine&date=2027-03-12`, ou `?vue=liste&jours=60`. L'album ouvert est une **route** : `#/groupe/:id/albums/:albumId`.
@@ -61,7 +61,8 @@ verrous dont deux font échouer la compilation et un l'écriture en base
 **Interface mobile d'abord (chantier du 2026-11-21, à lire avant de toucher à l'accueil ou à l'agenda)** :
 - **Accueil** (`pages/TableauDeBord.tsx`, blocs dans `pages/tableau/`) : grande carte du prochain événement avec son action probable, bloc « À faire » (absent quand il est vide), « Ma semaine » (ruban des sept jours), solde net par groupe, puis photos et groupes repliés. Le détail d'un solde est un lien vers la page dépenses du groupe (`pages/tableau/BlocSolde.tsx`). Les tuiles de KPI, la grille « bento » et les actions rapides de l'en-tête ont disparu.
 - **Grille semaine** (`components/GrilleSemaine.tsx`) : une vraie grille horaire, partagée par la page agenda d'un groupe et le widget de l'accueil. **Le seuil « un jour à la fois » n'existe qu'en CSS** (`@container semaine`, 45 rem, `app/client/src/styles.css`) : le JavaScript lit `scroll-snap-type` (`unSeulJour`) et ne répète pas le seuil (règle dans `AGENTS.md` §4).
-- **Création** : le bouton « Créer » du bandeau du bas et celui de la barre latérale ouvrent la même `FeuilleCreation`, avec le choix du groupe cible quand il y en a plusieurs. Deux déclencheurs, une instance : `boutonsOuvrants` (`App.tsx`) rend le focus au déclencheur d'origine.
+- **Création** : le bouton « Créer » du bandeau du bas et celui de la barre latérale ouvrent la même `FeuilleCreation`, avec le choix du groupe cible quand il y en a plusieurs. Deux déclencheurs, une instance : `boutonsOuvrants` (`App.tsx`) rend le focus au déclencheur d'origine. La création d'événement (personnel ou groupe) passe par la modale/feuille unifiée `CreationEvenementModal` avec sélecteur mensuel (`CalendrierMensuelSelecteur`) et détection non bloquante des conflits (`GET /api/moi/agenda/conflits`, [`ADR-0020`](docs/decisions/ADR-0020-messagerie-globale-et-conflits.md)).
+- **Navigation mobile et messagerie** : la barre inférieure porte cinq entrées (`Accueil`, `Agenda`, `Créer`, `Groupes`, `Conversations`), tandis que `Notifications`, `Albums`, `Compte`, `Invitations`, `Connaissances` et `Exploitation` sont regroupés dans le tiroir profil sur l'avatar. La vue `#/conversations` unifie fils de groupe et conversations privées 1-à-1 avec suivi de lecture (`VueMessagerie`, [`ADR-0020`](docs/decisions/ADR-0020-messagerie-globale-et-conflits.md)).
 - **Mon compte** (`pages/Compte.tsx`) : la visibilité de l'agenda personnel est un seul contrôle, qui s'applique à tout l'agenda. Les réglages par créneau et par groupe ont disparu.
 
 ## 3 bis. Hébergement
@@ -422,10 +423,25 @@ Routes ajoutées depuis la phase 2 (notifications, dépenses). Même préfixe `/
 | PUT | `/api/moi/preferences-notifications` | `{group_id, email_mode?, muted_kinds?}` : au moins un des deux champs, sinon 400 `requete.invalide`. `email_mode` est optionnel. Un champ absent n'est pas modifié ; `muted_kinds: []` est un choix explicite (aucun genre coupé), distinct d'un champ absent. `muted_kinds` est une liste fermée de genres, définie dans `app/server/domain/notifications.ts`. `group_id` `'*'` désigne le réglage global ; 404 `groupe.introuvable` si l'appartenance n'est pas active. |
 | DELETE | `/api/moi/preferences-notifications/:groupeId` | Supprime la ligne de préférence du groupe : le groupe revient à l'héritage du réglage global, champ par champ. Idempotent. 404 `groupe.introuvable` si l'appartenance n'est pas active, ou pour `'*'`. |
 
+Messagerie globale, conversations privées 1-à-1 et suivi de lecture ([`ADR-0020`](docs/decisions/ADR-0020-messagerie-globale-et-conflits.md), migration `0019_messagerie_et_lecture.sql`) :
+
+| Méthode | Chemin | Rôle |
+|---|---|---|
+| GET | `/api/moi/conversations` | Toutes mes conversations (fils de groupes actifs et conversations directes 1-à-1), avec `unread_count`, aperçu et `last_read_*`, triées par activité décroissante. |
+| GET | `/api/moi/conversations/contacts` | Co-membres actifs partageant au moins un groupe actif avec le compte courant, dédupliqués par utilisateur. |
+| POST | `/api/moi/conversations/direct` | `{recipient_user_id}` → 201 (créée) ou 200 (existante). Exige un groupe actif commun (404 sinon) et refuse soi-même (400). |
+| GET / POST | `/api/moi/conversations/direct/:conversationId/messages` | Lire (paginé par `avant`, `limite`) ou envoyer un message direct. Réservé aux deux participants (`404` sinon). La lecture sans `avant` marque les notifications de la conversation comme lues. |
+| PATCH / DELETE | `/api/moi/conversations/direct/:conversationId/messages/:messageId` | Modifier ou supprimer logiquement un message direct (auteur uniquement, `403` sinon). |
+| POST | `/api/moi/conversations/lecture` | `{target_type: 'thread'\|'direct', target_id, last_read_message_id?}` : met à jour `conversation_reads` et marque comme lues les notifications du fil ou de la conversation. |
+
+Note : `GET /api/groupes/:groupId/fils/:filId/messages` retourne également `last_read_message_id` et `last_read_at`, et la consultation des ressources (`GET` sur un fil sans `avant`, événement, liste, dépenses, sondage ou album) marque automatiquement les notifications associées comme lues (`marquerSujetLu`).
+
 Chantier interface du 2026-11-21 (visibilité de l'agenda personnel, notifications d'invitation). Ce qui change dans la surface de l'API :
 
 | Méthode | Chemin | Changement |
 |---|---|---|
+| GET | `/api/moi/agenda` | Mon agenda personnel. |
+| GET | `/api/moi/agenda/conflits` | Détection non bloquante des conflits d'horaire (`starts_at`, `ends_at?`, `all_day?`, `exclude_id?`) sur mes créneaux personnels et les événements non annulés de mes groupes actifs ([`ADR-0020`](docs/decisions/ADR-0020-messagerie-globale-et-conflits.md)). |
 | GET | `/api/moi/agenda/:creneauId` | **Ajouté.** Un créneau de mon agenda personnel. 404 `agenda.introuvable` s'il n'appartient pas au compte, n'existe pas ou est supprimé. Les textes d'un créneau importé ne sont déchiffrés que pour leur propriétaire. |
 | GET | `/api/moi/notifications` | **Paramètres ajoutés** : `filtre` (`non_lues` ou `toutes`), `limite` (1 à 200, défaut 50), `avant` (curseur `<created_at>\|<id>`, facultatif). Réponse : `{ notifications, non_lues, a_suite, curseur_suivant }`, `curseur_suivant` valant `null` s'il n'y a plus de suite. Curseur malformé : 400. Chaque notification porte `invitation_statut` quand son sujet est une invitation. |
 | GET / PATCH | `/api/moi` | **Champ `notifications_a_voir`** (entier) : la pastille de « Notifs ». Non lues hors invitations en attente, plus les invitations en attente (chacune compte une fois). **Champ `personal_agenda_visibility`** (`none`, `busy`, `details`), lu et modifiable ; le `PATCH` réaligne les partages dans la même transaction. |

@@ -48,3 +48,10 @@ export const schemaFenetreAgendaPersonnel = z
 
 /** Identifiant d'un créneau personnel dans l'URL (`/api/moi/agenda/:creneauId`) : jamais interprété, seulement borné. */
 export const schemaIdentifiantCreneau = z.strictObject({ creneauId: z.string().min(1).max(64) });
+
+export const schemaConflitsAgenda = z.strictObject({
+  starts_at: z.string().min(10).max(32),
+  ends_at: z.string().min(10).max(32).optional(),
+  all_day: z.enum(['1', 'true', '0', 'false']).optional(),
+  exclude_id: z.string().min(1).max(128).optional(),
+});

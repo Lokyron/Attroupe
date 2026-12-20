@@ -58,7 +58,10 @@ export type Ressource =
   | 'utilisateur'
   | 'groupe'
   | 'tacheSupprimee'
-  | 'groupeSupprime';
+  | 'groupeSupprime'
+  | 'destinataire'
+  | 'conversationDirecte'
+  | 'messageDirect';
 
 export interface EntreeRoute {
   readonly methode: Methode;
@@ -114,6 +117,9 @@ export const INTROUVABLE: Readonly<Record<Ressource, string>> = {
   groupe: 'groupe.introuvable',
   tacheSupprimee: 'tache.introuvable',
   groupeSupprime: 'groupe.introuvable',
+  destinataire: 'utilisateur.introuvable',
+  conversationDirecte: 'conversation.introuvable',
+  messageDirect: 'message.introuvable',
 };
 
 export const PREFIXE_GROUPE = '/api/groupes/:groupId';
@@ -137,6 +143,48 @@ export const REGISTRE: readonly EntreeRoute[] = [
   { methode: 'GET', chemin: '/api/moi', exige: 'session' },
   { methode: 'GET', chemin: '/api/moi/tableau-de-bord', exige: 'session' },
   { methode: 'GET', chemin: '/api/moi/albums', exige: 'session' },
+  { methode: 'GET', chemin: '/api/moi/conversations', exige: 'session' },
+  { methode: 'GET', chemin: '/api/moi/conversations/contacts', exige: 'session' },
+  {
+    methode: 'POST',
+    chemin: '/api/moi/conversations/direct',
+    exige: 'session',
+    corps: { recipient_user_id: '' },
+    ressourcesCorps: { recipient_user_id: 'destinataire' },
+  },
+  {
+    methode: 'GET',
+    chemin: '/api/moi/conversations/direct/:conversationId/messages',
+    exige: 'session',
+    ressources: { conversationId: 'conversationDirecte' },
+  },
+  {
+    methode: 'POST',
+    chemin: '/api/moi/conversations/direct/:conversationId/messages',
+    exige: 'session',
+    ressources: { conversationId: 'conversationDirecte' },
+    corps: { body: 'Salut' },
+  },
+  {
+    methode: 'PATCH',
+    chemin: '/api/moi/conversations/direct/:conversationId/messages/:messageId',
+    exige: 'session',
+    ressources: { conversationId: 'conversationDirecte', messageId: 'messageDirect' },
+    corps: { body: 'Modifié' },
+  },
+  {
+    methode: 'DELETE',
+    chemin: '/api/moi/conversations/direct/:conversationId/messages/:messageId',
+    exige: 'session',
+    ressources: { conversationId: 'conversationDirecte', messageId: 'messageDirect' },
+  },
+  {
+    methode: 'POST',
+    chemin: '/api/moi/conversations/lecture',
+    exige: 'session',
+    corps: { target_type: 'thread', target_id: '' },
+    ressourcesCorps: { target_id: 'fil' },
+  },
   { methode: 'GET', chemin: '/api/moi/connaissances', exige: 'session' },
   { methode: 'PATCH', chemin: '/api/moi', exige: 'session', corps: { display_name: 'Nouveau nom' } },
   { methode: 'POST', chemin: '/api/moi/mot-de-passe', exige: 'session', corps: { current_password: 'incorrect-mais-valide-en-forme', new_password: 'un-tout-nouveau-mot-de-passe' } },
@@ -153,6 +201,7 @@ export const REGISTRE: readonly EntreeRoute[] = [
   // Agenda personnel (lot 8) : relève du COMPTE. Il n'y a plus de route d'écriture des partages (ADR-0017) : le réglage de
   // visibilité est un champ de profil (`PATCH /api/moi`), et le plafond est attaqué dans tests/cloisonnement/agenda-personnel-plafond.test.ts.
   { methode: 'GET', chemin: '/api/moi/agenda', exige: 'session' },
+  { methode: 'GET', chemin: '/api/moi/agenda/conflits', exige: 'session', requete: { starts_at: '2027-03-21T10:00:00Z' } },
   { methode: 'GET', chemin: '/api/moi/agenda/:creneauId', exige: 'session', ressources: { creneauId: 'creneauPerso' } },
   { methode: 'POST', chemin: '/api/moi/agenda', exige: 'session', corps: { title: 'Dentiste', starts_at: '2027-03-21T10:00:00Z', time_zone: 'Europe/Paris' } },
   { methode: 'PATCH', chemin: '/api/moi/agenda/:id', exige: 'session', ressources: { id: 'creneauPerso' }, corps: { title: 'Modifié' } },

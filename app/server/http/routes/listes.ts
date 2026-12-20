@@ -13,6 +13,8 @@ import {
 } from '../../services/listes.js';
 import type { Contexte } from '../contexte.js';
 import { scopeDe } from '../middleware/appartenance.js';
+import { exigerSession } from '../middleware/session.js';
+import { marquerSujetLu } from '../../services/notifications.js';
 import { parametre } from '../parametres.js';
 import { schemaFait, schemaFiltreListes, schemaModificationArticle, schemaNouvelArticle, schemaNouvelleListe, schemaPreneur, schemaRenommageListe } from '../schemas/listes.js';
 import { analyser } from '../schemas/valider.js';
@@ -33,7 +35,10 @@ export function routesListes(contexte: Contexte): Router {
   });
 
   routeur.get('/:listeId', (req, res) => {
-    res.json(detailListe(scopeDe(req), parametre(req, 'listeId')));
+    const listeId = parametre(req, 'listeId');
+    const detail = detailListe(scopeDe(req), listeId);
+    marquerSujetLu(contexte, exigerSession(req).portee, { listeId });
+    res.json(detail);
   });
 
   routeur.patch('/:listeId', (req, res) => {

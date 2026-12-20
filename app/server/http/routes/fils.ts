@@ -9,6 +9,9 @@ import {
 } from '../../services/fils.js';
 import type { Contexte } from '../contexte.js';
 import { scopeDe } from '../middleware/appartenance.js';
+import { exigerSession } from '../middleware/session.js';
+import { lireLectureConversation } from '../../db/queries/conversations.js';
+import { marquerSujetLu } from '../../services/notifications.js';
 import { parametre } from '../parametres.js';
 import { schemaCreationFil, schemaMessage, schemaRequeteMessages } from '../schemas/fils.js';
 import { analyser } from '../schemas/valider.js';
@@ -29,7 +32,18 @@ export function routesFils(contexte: Contexte): Router {
 
   routeur.get('/:filId/messages', (req, res) => {
     const { avant, limite } = analyser(schemaRequeteMessages, req.query);
-    res.json(listerMessagesDuFil(scopeDe(req), parametre(req, 'filId'), avant, limite));
+    const filId = parametre(req, 'filId');
+    const page = listerMessagesDuFil(scopeDe(req), filId, avant, limite);
+    const { portee } = exigerSession(req);
+    const lecture = lireLectureConversation(portee, 'thread', filId);
+    if (avant === undefined) {
+      marquerSujetLu(contexte, portee, { threadId: filId });
+    }
+    res.json({
+      ...page,
+      last_read_message_id: lecture.last_read_message_id,
+      last_read_at: lecture.last_read_at,
+    });
   });
 
   routeur.post('/:filId/messages', (req, res) => {

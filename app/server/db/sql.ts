@@ -39,6 +39,7 @@ export const PORTEE_TABLES: Readonly<Record<string, ColonnePortee>> = {
   albums: 'group_id',
   calendar_feed_tokens: 'user_id',
   calendar_sources: 'user_id',
+  conversation_reads: 'user_id',
   date_poll_options: 'group_id',
   date_poll_votes: 'group_id',
   date_polls: 'group_id',

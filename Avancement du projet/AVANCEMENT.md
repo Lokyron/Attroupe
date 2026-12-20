@@ -3,6 +3,17 @@
 > Un bloc par jalon. Le plus récent en haut. On y note ce qui est **fait et vérifié**,
 > pas ce qui est prévu (le prévu vit dans le dossier de conception).
 
+## 2026-12-20 — Messagerie globale unifiée, suivi de lecture et création d'événement unifiée
+
+Décision : [`ADR-0020`](../docs/decisions/ADR-0020-messagerie-globale-et-conflits.md). Migration : `0019_messagerie_et_lecture.sql` (passage du schéma à 42 tables).
+
+- **Messagerie globale et conversations privées 1-à-1** : ajout de la vue unifiée `#/conversations` (`pages/Conversations.tsx`) regroupant fils d'événements, fils libres de groupe et discussions privées entre co-membres de groupes actifs (`direct_conversations`, `direct_messages`, `app/server/services/conversations.ts`, `MessagerieDirecte.tsx`). Routes `/api/moi/conversations`, `/api/moi/conversations/contacts`, `/api/moi/conversations/direct*` et `/api/moi/conversations/lecture` enregistrées dans `app/tests/cloisonnement/registre.ts`, avec notification `direct_message_posted` et Web Push dédié.
+- **Scroll intelligent et suivi de lecture** : composant partagé `VueMessagerie.tsx` avec conteneur scrollable dédié, compositeur collé en bas, séparateur « Nouveaux messages » calé sur `conversation_reads` (`last_read_message_id` / `last_read_at`), défilement automatique en bas uniquement si l'utilisateur y était déjà, et marquage automatique à l'ouverture et à l'arrivée de nouveaux messages.
+- **Synchronisation lecture / notifications** : `marquerSujetLu` (`marquerNotificationsParSujetLues`) marque automatiquement comme lues les notifications correspondantes lors de la consultation des fils et conversations directes (hors pagination `avant`), ainsi que sur `GET` d'un événement, d'une liste, des dépenses, d'un sondage et d'un album.
+- **Réorganisation barre mobile et menu profil (`App.tsx`)** : la barre inférieure conserve cinq entrées (`Accueil`, `Agenda`, `Créer`, `Groupes`, `Conversations` avec pastille de non-lus), et le tiroir profil sur l'avatar regroupe `Notifications`, `Albums`, `Compte`, `Invitations`, `Connaissances` et `Exploitation`.
+- **Création d'événement unifiée et détection de conflits** : `CreationEvenementModal.tsx` remplace les parcours séparés pour créer un événement personnel ou de groupe depuis une seule modale/feuille, avec sélecteur visuel mensuel (`CalendrierMensuelSelecteur.tsx`) et alerte non bloquante via `GET /api/moi/agenda/conflits` (`detecterConflitsHoraires`).
+- **Tests ajoutés** : `app/tests/integration/conversations-et-conflits.test.ts` (messagerie directe, suivi de lecture, marquage auto des notifications, conflits d'horaire) et complétion des suites schéma/cloisonnement. *(Suites complètes `lint`, `typecheck`, `test` et `build` à vérifier avant publication.)*
+
 ## 2026-12-13 — Point de restauration `main` avant refonte UI
 
 - **Commit `main` figé avant merge de `beta`** : `f4f7159` (*Afficher le fil dans l'événement et le prénom dans les notifs RSVP*).

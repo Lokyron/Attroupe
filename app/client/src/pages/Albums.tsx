@@ -435,7 +435,15 @@ function Visionneuse({
 }
 
 /** Page Photos / Albums Immich d'un groupe (lot 11). L'album ouvert est dans la route (`…/albums/:albumId`) : « retour » le referme. */
-export function Albums({ groupId, albumId }: { groupId: string; albumId?: string | undefined }) {
+export function Albums({
+  groupId,
+  albumId,
+  onNotificationsLues,
+}: {
+  groupId: string;
+  albumId?: string | undefined;
+  onNotificationsLues?: (() => void) | undefined;
+}) {
   const { groupe, etat: etatGroupe, erreur: erreurGroupe, rechargerGroupe } = useGroupe();
   // `null` = fonctionnalité encore inconnue : les albums ne sont lus qu'une fois le groupe connu.
   const photosActives = groupe?.fonctionnalites.photos ?? null;
@@ -452,6 +460,11 @@ export function Albums({ groupId, albumId }: { groupId: string; albumId?: string
   const etatAlbums = photosActives !== null && donnees === null && etatLecture === 'pret' ? 'chargement' : etatLecture;
   const etat = fusionnerEtats(etatGroupe, etatAlbums);
   const erreurEcran = premiereErreur(erreurGroupe, erreurLecture);
+  const surLues = useRef(onNotificationsLues);
+  surLues.current = onNotificationsLues;
+  useEffect(() => {
+    if (etat === 'pret' && donnees !== null) surLues.current?.();
+  }, [etat, donnees]);
   // Albums modifiés depuis la lecture (création, synchronisation, retrait) : prennent le pas sur ceux lus.
   const [albumsLocaux, setAlbumsLocaux] = useState<Album[] | null>(null);
   const [albumActif, setAlbumActif] = useState<Album | null>(null);

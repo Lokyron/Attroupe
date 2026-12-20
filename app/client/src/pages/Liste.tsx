@@ -34,6 +34,7 @@ export interface PropsContenuListe {
   readonly embarque?: boolean | undefined;
   readonly onSupprimee?: ((listeId: string) => void) | undefined;
   readonly onListeChangee?: ((liste: DetailListe) => void) | undefined;
+  readonly onNotificationsLues?: (() => void) | undefined;
 }
 
 /**
@@ -46,6 +47,7 @@ export function ContenuListe({
   embarque = false,
   onSupprimee,
   onListeChangee,
+  onNotificationsLues,
 }: PropsContenuListe) {
   // Lecture initiale (trois états) ; `liste` en est la copie locale, que le temps réel et les actions optimistes modifient
   // sans repasser par le squelette.
@@ -110,6 +112,12 @@ export function ContenuListe({
   useEffect(() => {
     if (liste !== null) surListeChangee.current?.(liste);
   }, [liste]);
+
+  const surLues = useRef(onNotificationsLues);
+  surLues.current = onNotificationsLues;
+  useEffect(() => {
+    if (lecture.etat === 'pret' && lecture.donnees !== null) surLues.current?.();
+  }, [lecture.etat, lecture.donnees]);
 
   useTempsReelGroupe({
     onOuvert: recharger,
@@ -554,6 +562,14 @@ export function ContenuListe({
 }
 
 /** Page dédiée d'une liste de courses ou de tâches (`#/groupe/:g/liste/:id`). */
-export function Liste({ groupId, listeId }: { groupId: string; listeId: string }) {
-  return <ContenuListe groupId={groupId} listeId={listeId} />;
+export function Liste({
+  groupId,
+  listeId,
+  onNotificationsLues,
+}: {
+  groupId: string;
+  listeId: string;
+  onNotificationsLues?: (() => void) | undefined;
+}) {
+  return <ContenuListe groupId={groupId} listeId={listeId} onNotificationsLues={onNotificationsLues} />;
 }

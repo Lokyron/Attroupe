@@ -382,9 +382,21 @@ export async function monde(): Promise<Monde> {
     { personne: manon, role: 'member' },
   ]);
 
+  // Messagerie directe 1-à-1 : Alice↔Carole dans A, Bob↔Dave dans B.
+  const convDirecte = async (auteur: Personne, destinataire: Personne, texte: string): Promise<{ conversationDirecte: string; messageDirect: string }> => {
+    const conv = await auteur.client.post('/api/moi/conversations/direct', { recipient_user_id: destinataire.userId });
+    if (conv.statut !== 200 && conv.statut !== 201) throw new Error(`Conversation directe refusée : ${JSON.stringify(conv.corps)}`);
+    const convId = conv.corps['id'] as string;
+    const msg = await auteur.client.post(`/api/moi/conversations/direct/${convId}/messages`, { body: texte });
+    if (msg.statut !== 201) throw new Error(`Message direct refusé : ${JSON.stringify(msg.corps)}`);
+    return { conversationDirecte: convId, messageDirect: msg.corps['id'] as string };
+  };
+  const directA = await convDirecte(alice, carole, 'Message direct de A');
+  const directB = await convDirecte(bob, dave, 'Message direct secret de B');
+
   const ressources = {
-    a: { membre: membreDe(a, carole), membreAutre: membreDe(a, erin), evenement: evenementA, invitation: invitationA, codeQr: qrA.corps['code'] as string, session: await idSession(alice), abonnement: abonnementAlice.id, jetonFlux: flux.erin.jeton, sondage: sondageA.sondage, optionSondage: sondageA.optionSondage, creneauPerso: creneauPersoA, sourceAgenda: sourceAgendaA, ...coursesA, ...financeA, ...filA, ...photosA, ...recueA, utilisateur: alice.userId, groupe: a.groupId, tacheSupprimee: tacheSupprimeeA, groupeSupprime: groupeSupprimeA },
-    b: { membre: membreDe(b, dave), membreAutre: membreDe(b, manon), evenement: evenementB, invitation: invitationB, codeQr: qrB.corps['code'] as string, session: await idSession(bob), abonnement: abonnementBob.id, jetonFlux: flux.dave.jeton, sondage: sondageB.sondage, optionSondage: sondageB.optionSondage, creneauPerso: creneauPersoB, sourceAgenda: sourceAgendaB, ...coursesB, ...financeB, ...filB, ...photosB, ...recueB, utilisateur: bob.userId, groupe: b.groupId, tacheSupprimee: tacheSupprimeeB, groupeSupprime: groupeSupprimeB },
+    a: { membre: membreDe(a, carole), membreAutre: membreDe(a, erin), evenement: evenementA, invitation: invitationA, codeQr: qrA.corps['code'] as string, session: await idSession(alice), abonnement: abonnementAlice.id, jetonFlux: flux.erin.jeton, sondage: sondageA.sondage, optionSondage: sondageA.optionSondage, creneauPerso: creneauPersoA, sourceAgenda: sourceAgendaA, ...coursesA, ...financeA, ...filA, ...photosA, ...recueA, utilisateur: alice.userId, groupe: a.groupId, tacheSupprimee: tacheSupprimeeA, groupeSupprime: groupeSupprimeA, destinataire: carole.userId, ...directA },
+    b: { membre: membreDe(b, dave), membreAutre: membreDe(b, manon), evenement: evenementB, invitation: invitationB, codeQr: qrB.corps['code'] as string, session: await idSession(bob), abonnement: abonnementBob.id, jetonFlux: flux.dave.jeton, sondage: sondageB.sondage, optionSondage: sondageB.optionSondage, creneauPerso: creneauPersoB, sourceAgenda: sourceAgendaB, ...coursesB, ...financeB, ...filB, ...photosB, ...recueB, utilisateur: bob.userId, groupe: b.groupId, tacheSupprimee: tacheSupprimeeB, groupeSupprime: groupeSupprimeB, destinataire: dave.userId, ...directB },
   };
   const marquesDeB = [
     b.groupId,
@@ -409,6 +421,7 @@ export async function monde(): Promise<Monde> {
     'Album secret de B',
     'Tâche supprimée secrète de B',
     'Groupe supprimé secret de B',
+    'Message direct secret de B',
     sondageB.optionSecondaire,
     ...Object.values(ressources.b),
   ];

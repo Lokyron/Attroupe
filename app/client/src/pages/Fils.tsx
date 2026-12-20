@@ -19,7 +19,13 @@ function libelleDuFil(fil: Fil): string {
 }
 
 /** Liste des fils de discussion du groupe (libres et d'événements) + création d'un fil libre. */
-export function Fils({ groupId }: { groupId: string }) {
+export function Fils({
+  groupId,
+  onNotificationsLues,
+}: {
+  groupId: string;
+  onNotificationsLues?: (() => void) | undefined;
+}) {
   const mode = useModeInterface();
   const estTelephone = mode === 'telephone';
   const lecture = useLecture<Fil[]>(() => listerFils(groupId), [groupId]);
@@ -155,7 +161,7 @@ export function Fils({ groupId }: { groupId: string }) {
                     </a>
                   </div>
                 </div>
-                <FilDiscussion key={`${groupId}/${filSelectionne.id}`} groupId={groupId} filId={filSelectionne.id} />
+                <FilDiscussion key={`${groupId}/${filSelectionne.id}`} groupId={groupId} filId={filSelectionne.id} onLecture={onNotificationsLues} />
               </div>
             </div>
           </div>

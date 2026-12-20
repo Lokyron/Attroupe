@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   cloturerEvenement,
   confirmerRemboursement,
@@ -120,6 +120,7 @@ export interface PropsSectionDepenses {
   readonly peutCloturer?: boolean;
   readonly deviseCibleDefaut?: string;
   readonly membresFournis?: readonly Membre[];
+  readonly onNotificationsLues?: (() => void) | undefined;
 }
 
 /**
@@ -132,6 +133,7 @@ export function SectionDepenses({
   peutCloturer = false,
   deviseCibleDefaut,
   membresFournis,
+  onNotificationsLues,
 }: PropsSectionDepenses) {
   const modeInterface = useModeInterface();
   const estTelephone = modeInterface === 'telephone';
@@ -167,6 +169,12 @@ export function SectionDepenses({
       })),
     [groupId, evenementId],
   );
+
+  const surLues = useRef(onNotificationsLues);
+  surLues.current = onNotificationsLues;
+  useEffect(() => {
+    if (etatLecture === 'pret' && donnees !== null) surLues.current?.();
+  }, [etatLecture, donnees]);
 
   // Rechargement partiel après une écriture. Le résultat est rattaché à la lecture initiale (`base`) dont il
   // prolonge les données : si celle-ci est relancée entre-temps, il devient obsolète et n'est plus utilisé.
@@ -1250,12 +1258,18 @@ export function SectionDepenses({
 }
 
 /** Page `#/groupe/:id/depenses` : dépenses, soldes et règlements du groupe. */
-export function Depenses({ groupId }: { groupId: string }) {
+export function Depenses({
+  groupId,
+  onNotificationsLues,
+}: {
+  groupId: string;
+  onNotificationsLues?: (() => void) | undefined;
+}) {
   const modeInterface = useModeInterface();
   return (
     <section className={modeInterface === 'telephone' ? 'm-stack' : 'd-col-stack'}>
       <EnteteGroupe ongletActif="depenses" titre={t('depenses.titre')} />
-      <SectionDepenses groupId={groupId} />
+      <SectionDepenses groupId={groupId} onNotificationsLues={onNotificationsLues} />
     </section>
   );
 }

@@ -9,7 +9,6 @@ import {
   IconeMessage,
   IconeRecu,
   IconeSondage,
-  IconeUtilisateur,
 } from './Icones';
 
 function IconeFermer({ className = 'icone' }: { className?: string }) {
@@ -55,6 +54,7 @@ export function FeuilleCreation({
   groupeInitial,
   boutonsOuvrants,
   onFermer,
+  onOuvrirCreationEvenement,
 }: {
   ouvert: boolean;
   groupes: ReadonlyArray<{ readonly group_id: string; readonly name: string }>;
@@ -66,6 +66,7 @@ export function FeuilleCreation({
    */
   boutonsOuvrants: ReadonlyArray<RefObject<HTMLElement | null>>;
   onFermer: () => void;
+  onOuvrirCreationEvenement: (groupeCibleId?: string) => void;
 }) {
   const dialogue = useRef<HTMLDialogElement>(null);
   const idTitre = useId();
@@ -110,18 +111,6 @@ export function FeuilleCreation({
   const baseGroupe = cibleGroupe !== null ? `#/groupe/${encodeURIComponent(cibleGroupe.group_id)}` : null;
 
   const tuiles: readonly TuileCreation[] = [
-    {
-      cle: 'evenement',
-      libelle: 'Événement',
-      lien: evenement?.lien ?? null,
-      ariaLabel:
-        evenement?.groupe != null
-          ? t('creation.entree_groupe', { libelle: 'Événement', groupe: evenement.groupe.name })
-          : undefined,
-      fond: 'var(--accent-agenda-clair)',
-      couleur: 'var(--accent-agenda-texte)',
-      icone: <IconeCalendrierPlus />,
-    },
     {
       cle: 'depense',
       libelle: 'Dépense',
@@ -169,14 +158,6 @@ export function FeuilleCreation({
       fond: 'var(--accent-photos-clair)',
       couleur: 'var(--accent-photos-texte)',
       icone: <IconeMessage />,
-    },
-    {
-      cle: 'creneau-perso',
-      libelle: 'Créneau perso',
-      lien: '#/agenda?creer=1',
-      fond: 'var(--accent-perso-clair)',
-      couleur: 'var(--accent-perso-texte)',
-      icone: <IconeUtilisateur />,
     },
   ];
 
@@ -231,6 +212,28 @@ export function FeuilleCreation({
         )}
 
         <div className="m-create-grid">
+          <button
+            type="button"
+            className="m-create-tile"
+            aria-label={
+              cibleGroupe !== null
+                ? t('creation.entree_groupe', { libelle: 'Événement', groupe: cibleGroupe.name })
+                : undefined
+            }
+            onClick={() => {
+              onFermer();
+              onOuvrirCreationEvenement(cibleGroupe?.group_id ?? (groupeInitial !== '' ? groupeInitial : undefined));
+            }}
+          >
+            <span
+              className="m-hub-icon"
+              style={{ background: 'var(--accent-agenda-clair)', color: 'var(--accent-agenda-texte)' }}
+              aria-hidden="true"
+            >
+              <IconeCalendrierPlus />
+            </span>
+            <span className="fw-700 text-xs">{t('creation.evenement')}</span>
+          </button>
           {tuiles.map((tuile) =>
             tuile.lien !== null ? (
               <a

@@ -12,6 +12,8 @@ import {
 } from '../../services/sondages.js';
 import type { Contexte } from '../contexte.js';
 import { scopeDe } from '../middleware/appartenance.js';
+import { exigerSession } from '../middleware/session.js';
+import { marquerSujetLu } from '../../services/notifications.js';
 import { parametre } from '../parametres.js';
 import {
   schemaConversionSondage,
@@ -38,7 +40,10 @@ export function routesSondages(contexte: Contexte): Router {
   });
 
   routeur.get('/:sondageId', (req, res) => {
-    res.json(detailSondage(scopeDe(req), parametre(req, 'sondageId')));
+    const sondageId = parametre(req, 'sondageId');
+    const detail = detailSondage(scopeDe(req), sondageId);
+    marquerSujetLu(contexte, exigerSession(req).portee, { sondageId });
+    res.json(detail);
   });
 
   routeur.patch('/:sondageId', (req, res) => {

@@ -8970,3 +8970,339 @@ dialog.scanner-qr-dialog::backdrop {
   border-radius: var(--rayon-m);
   color: var(--texte-sur-photo);
 }
+
+/* Messagerie unifiée & Conversations */
+.fil-discussion--plein {
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+}
+
+.fil-zone-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-2);
+  padding-right: 2px;
+  scrollbar-width: thin;
+}
+
+.fil-discussion--plein .fil-compositeur {
+  position: static;
+  flex-shrink: 0;
+}
+
+.fil-item-enveloppe {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-2);
+}
+
+.fil-separateur-nouveaux {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-2);
+  margin: var(--espace-2) 0;
+  color: var(--primaire-texte);
+  font-size: var(--taille-xxs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.fil-separateur-nouveaux::before,
+.fil-separateur-nouveaux::after {
+  content: '';
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--primaire-bord-survol);
+}
+
+.fil-separateur-nouveaux span {
+  padding: 0.15rem var(--espace-2-5);
+  border-radius: var(--rayon-pilule);
+  background: var(--primaire-clair);
+  border: 1px solid var(--primaire-bord-survol);
+}
+
+.chat-entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-2);
+  padding-bottom: var(--espace-2);
+  border-bottom: 1px solid var(--bordure);
+  flex-shrink: 0;
+}
+
+.chat-entete-titre {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-2);
+  min-width: 0;
+}
+
+.chat-entete-nom {
+  margin: 0;
+  font-size: var(--taille-m);
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-filtres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-1-5);
+}
+
+.chat-filtre-btn {
+  padding: 0.3rem 0.65rem;
+  border-radius: var(--rayon-pilule);
+  border: 1px solid var(--bordure);
+  background: var(--verre-carte);
+  color: var(--texte-doux);
+  font: inherit;
+  font-size: var(--taille-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chat-filtre-btn.is-active {
+  background: var(--primaire-clair);
+  border-color: var(--primaire-bord-survol);
+  color: var(--primaire-texte);
+}
+
+.chat-liste-item {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: var(--texte);
+}
+
+.chat-liste-item--non-lu .chat-liste-titre {
+  font-weight: 700;
+  color: var(--texte);
+}
+
+.chat-liste-ligne {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-2-5);
+  min-width: 0;
+  width: 100%;
+}
+
+.chat-liste-contenu {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  gap: 0.2rem;
+}
+
+.chat-liste-haut,
+.chat-liste-bas {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-2);
+  min-width: 0;
+}
+
+.chat-liste-titre {
+  font-size: var(--taille-s);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-liste-date {
+  font-size: var(--taille-xxs);
+  color: var(--texte-doux);
+  flex-shrink: 0;
+}
+
+.chat-liste-apercu {
+  font-size: var(--taille-xs);
+  color: var(--texte-doux);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-contacts-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--espace-1-5);
+  max-height: 20rem;
+  overflow-y: auto;
+}
+
+.chat-contact-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--espace-2-5);
+  padding: var(--espace-2) var(--espace-2-5);
+  border-radius: var(--rayon-m);
+  border: 1px solid var(--bordure);
+  background: var(--verre-carte);
+  color: var(--texte);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chat-contact-item:hover {
+  background: var(--verre-survol);
+  border-color: var(--primaire-bord-survol);
+}
+
+.chat-contact-meta {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+/* ==================== Sélecteur mensuel & Création d'événement unifiée ==================== */
+.calendrier-selecteur {
+  display: grid;
+  gap: var(--espace-2);
+  padding: var(--espace-3);
+  border-radius: var(--rayon-m);
+  border: 1px solid var(--bordure);
+  background: var(--verre-carte);
+  min-width: 0;
+}
+
+.calendrier-selecteur-jour {
+  flex-direction: column;
+  gap: 0.12rem;
+}
+
+.calendrier-selecteur-point {
+  width: 0.3rem;
+  height: 0.3rem;
+  border-radius: 50%;
+  background: var(--primaire);
+}
+
+.calendrier-selecteur-jour.selectionne .calendrier-selecteur-point {
+  background: var(--texte-inverse);
+}
+
+dialog.dialogue-confirmation.dialogue-creation-evenement {
+  width: min(34rem, calc(100% - 2rem));
+  max-height: min(90vh, calc(100% - 2rem));
+  overflow-y: auto;
+}
+
+.creation-portee {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espace-1);
+  padding: 0.25rem;
+  border-radius: var(--rayon-m);
+  border: 1px solid var(--bordure);
+  background: var(--verre-carte);
+}
+
+.creation-portee-btn {
+  border: 0;
+  border-radius: var(--rayon-s);
+  padding: var(--espace-2) var(--espace-3);
+  background: transparent;
+  color: var(--texte-doux);
+  font: inherit;
+  font-size: var(--taille-s);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--duree) ease, color var(--duree) ease;
+}
+
+.creation-portee-btn:hover:not(.is-active) {
+  color: var(--texte);
+  background: var(--verre-survol);
+}
+
+.creation-portee-btn.is-active {
+  background: var(--primaire);
+  color: var(--texte-inverse);
+  box-shadow: var(--ombre-primaire-s);
+}
+
+.creation-date-bloc {
+  display: grid;
+  gap: var(--espace-2);
+}
+
+.creation-date-entete {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--espace-2);
+  flex-wrap: wrap;
+}
+
+.creation-date-valeur {
+  font-size: var(--taille-s);
+  font-weight: 600;
+  color: var(--primaire-texte);
+  text-transform: capitalize;
+}
+
+.creation-conflits-alerte {
+  padding: var(--espace-3);
+  border-radius: var(--rayon-m);
+  border: 1px solid color-mix(in srgb, var(--accent-photos-fort) 42%, transparent);
+  background: color-mix(in srgb, var(--accent-avertissement) 16%, transparent);
+  color: var(--texte);
+  font-size: var(--taille-s);
+  display: grid;
+  gap: var(--espace-1-5);
+}
+
+.creation-conflits-titre {
+  margin: 0;
+  font-weight: 700;
+  color: var(--accent-photos-texte);
+}
+
+.creation-conflits-liste {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 0.2rem;
+}
+
+.creation-details {
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-m);
+  padding: var(--espace-2-5) var(--espace-3);
+  background: var(--verre-carte);
+}
+
+.creation-details-resume {
+  cursor: pointer;
+  font-size: var(--taille-s);
+  font-weight: 600;
+  color: var(--texte-doux);
+}
+
+.creation-btn-conflit {
+  background: var(--accent-photos-fort);
+  color: var(--texte-inverse);
+  border-color: transparent;
+}
+
+.creation-btn-conflit:hover:not(:disabled) {
+  filter: brightness(1.06);
+}

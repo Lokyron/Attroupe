@@ -299,3 +299,44 @@ export function listerDisponibilitesGroupe(
                 : 0,
   );
 }
+
+const ligneEvenementGroupeActif = z.object({
+  id: z.string(),
+  title: z.string(),
+  starts_at: z.string(),
+  ends_at: z.string().nullable(),
+  all_day: z.union([z.literal(0), z.literal(1)]),
+  time_zone: z.string(),
+});
+
+export interface EvenementGroupeActif {
+  readonly id: string;
+  readonly title: string;
+  readonly starts_at: string;
+  readonly ends_at: string | null;
+  readonly all_day: 0 | 1;
+  readonly time_zone: string;
+  readonly group_id: string;
+  readonly group_name: string;
+}
+
+/** Événements non annulés des groupes actifs du compte courant (pour la détection de conflits d'horaire). */
+export function listerEvenementsGroupesActifs(portee: PorteeUtilisateur): EvenementGroupeActif[] {
+  const base = baseDe(portee);
+  const req = preparer(
+    base,
+    "SELECT id, title, starts_at, ends_at, all_day, time_zone FROM events WHERE group_id = ? AND deleted_at IS NULL AND status <> 'cancelled'",
+  );
+  const resultat: EvenementGroupeActif[] = [];
+  for (const g of mesGroupes(portee)) {
+    for (const brut of req.all(g.group_id)) {
+      const ev = ligneEvenementGroupeActif.parse(brut);
+      resultat.push({
+        ...ev,
+        group_id: g.group_id,
+        group_name: g.name,
+      });
+    }
+  }
+  return resultat;
+}

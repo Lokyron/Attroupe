@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ajouterOrganisateur,
   annulerEvenement,
@@ -99,7 +99,15 @@ interface DonneesEvenement {
 }
 
 /** Détail d'un événement : lecture initiale à trois états (squelette, erreur avec reprise, contenu) ; le contenu vit dans `CorpsEvenement`. */
-export function Evenement({ groupId, evenementId }: { groupId: string; evenementId: string }) {
+export function Evenement({
+  groupId,
+  evenementId,
+  onNotificationsLues,
+}: {
+  groupId: string;
+  evenementId: string;
+  onNotificationsLues?: (() => void) | undefined;
+}) {
   const { donnees, etat, erreur, recharger } = useLecture<DonneesEvenement>(
     () =>
       Promise.all([lireEvenement(groupId, evenementId), lirePresences(groupId, evenementId), listerMembres(groupId)]).then(
@@ -107,6 +115,11 @@ export function Evenement({ groupId, evenementId }: { groupId: string; evenement
       ),
     [groupId, evenementId],
   );
+  const surLues = useRef(onNotificationsLues);
+  surLues.current = onNotificationsLues;
+  useEffect(() => {
+    if (etat === 'pret' && donnees !== null) surLues.current?.();
+  }, [etat, donnees]);
   if (etat !== 'pret' || donnees === null) {
     return (
       <section className="page-groupe-pile">
@@ -120,11 +133,19 @@ export function Evenement({ groupId, evenementId }: { groupId: string; evenement
       </section>
     );
   }
-  return <CorpsEvenement groupId={groupId} initial={donnees} />;
+  return <CorpsEvenement groupId={groupId} initial={donnees} onNotificationsLues={onNotificationsLues} />;
 }
 
 /** Contenu d'un événement : 2 colonnes sur PC (détails, RSVP d'un côté ; discussion et organisateurs de l'autre), pile verticale dédiée sous RSVP sur téléphone. */
-function CorpsEvenement({ groupId, initial }: { groupId: string; initial: DonneesEvenement }) {
+function CorpsEvenement({
+  groupId,
+  initial,
+  onNotificationsLues,
+}: {
+  groupId: string;
+  initial: DonneesEvenement;
+  onNotificationsLues?: (() => void) | undefined;
+}) {
   const modeInterface = useModeInterface();
   const estTelephone = modeInterface === 'telephone';
   const { groupe } = useGroupe();
@@ -704,7 +725,7 @@ function CorpsEvenement({ groupId, initial }: { groupId: string; initial: Donnee
                     </a>
                   </div>
                   <div className="m-inline-chat">
-                    <FilDiscussion key={`${groupId}/${evenement.thread_id}`} groupId={groupId} filId={evenement.thread_id} />
+                    <FilDiscussion key={`${groupId}/${evenement.thread_id}`} groupId={groupId} filId={evenement.thread_id} onLecture={onNotificationsLues} />
                   </div>
                 </div>
               )}
@@ -1105,7 +1126,7 @@ function CorpsEvenement({ groupId, initial }: { groupId: string; initial: Donnee
                       </a>
                     </div>
                     <div className="d-chat-messages">
-                      <FilDiscussion key={`${groupId}/${evenement.thread_id}`} groupId={groupId} filId={evenement.thread_id} />
+                      <FilDiscussion key={`${groupId}/${evenement.thread_id}`} groupId={groupId} filId={evenement.thread_id} onLecture={onNotificationsLues} />
                     </div>
                   </div>
                 ) : (

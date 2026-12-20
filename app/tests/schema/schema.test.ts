@@ -15,6 +15,8 @@ import { colonnesDe, listerTables } from '../fixtures/schema.js';
  */
 const TABLES_TRANSVERSES = [
   'currencies',
+  'direct_conversations',
+  'direct_messages',
   'email_verification_tokens',
   'groups',
   'password_reset_tokens',
@@ -30,7 +32,7 @@ const TABLES_TRANSVERSES = [
  * (`personal_events` : modèle §3.6 ; `push_subscriptions` : abonnements Web Push ;
  * `calendar_sources` : sources d'agenda externe entrant).
  */
-const EXCEPTIONS_SANS_GROUPE = ['calendar_sources', 'personal_events', 'push_subscriptions'];
+const EXCEPTIONS_SANS_GROUPE = ['calendar_sources', 'conversation_reads', 'personal_events', 'push_subscriptions'];
 
 /**
  * Table à `group_id` qu'aucune portée n'ouvre : `email_outbox` n'a ni `group_id` NOT NULL ni colonne
@@ -49,8 +51,8 @@ describe('schéma : cloisonnement structurel', () => {
     listerTables(t.sql).filter((n) => !TABLES_TRANSVERSES.includes(n));
   const aGroupe = (table: string): boolean => colonnesDe(t.sql, table).some((c) => c.name === 'group_id');
 
-  it('la base compte les 39 tables du modèle', () => {
-    expect(listerTables(t.sql)).toHaveLength(39);
+  it('la base compte les 42 tables du modèle', () => {
+    expect(listerTables(t.sql)).toHaveLength(42);
   });
 
   it('chaque table métier porte group_id, sauf l’exception inscrite en dur', () => {
