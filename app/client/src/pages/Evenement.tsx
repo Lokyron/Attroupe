@@ -1105,7 +1105,7 @@ function CorpsEvenement({
               {ongletEvenement === 'infos' &&
                 (evenement.thread_id !== null ? (
                   <div className="d-carte">
-                    <div className="d-card-head" style={{ marginBottom: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--espace-3)', flexWrap: 'wrap' }}>
                       <div className="flex gap-2" style={{ alignItems: 'center' }}>
                         <IconeMessage className="icone-sm" />
                         <strong className="text-sm">{t('evenement.discussion')}</strong>
