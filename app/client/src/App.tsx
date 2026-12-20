@@ -1077,7 +1077,8 @@ export function App() {
           </div>
         </main>
 
-        <nav className="m-tabbar" aria-label={t('nav.mobile')}>
+        {(route.type !== 'conversations' || route.selection === undefined) && route.type !== 'fil' && (
+          <nav className="m-tabbar" aria-label={t('nav.mobile')}>
           <a
             href="#/"
             className={`m-tab${route.type === 'accueil' ? ' m-is-active' : ''}`}
@@ -1135,6 +1136,7 @@ export function App() {
             <span>{t('nav.conversations_court')}</span>
           </a>
         </nav>
+        )}
 
         {tiroirCompteOuvert && (
           <div

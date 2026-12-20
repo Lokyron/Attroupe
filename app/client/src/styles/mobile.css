@@ -275,6 +275,11 @@
   box-shadow: var(--ombre-nav);
 }
 
+/* Masque la barre du bas dès qu'un champ texte a le focus (évite qu'elle remonte avec le clavier virtuel) */
+.m-shell:has(textarea:focus, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus) .m-tabbar {
+  display: none;
+}
+
 .m-tab {
   position: relative;
   display: flex;

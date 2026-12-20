@@ -4049,9 +4049,8 @@ a.bouton-compact {
   bottom: calc(var(--hauteur-nav-mobile) + var(--espace-2) + env(safe-area-inset-bottom));
   z-index: var(--z-entete);
   display: flex;
-  flex-direction: column;
-  gap: var(--espace-2);
-  padding: var(--espace-3);
+  align-items: flex-end;
+  padding: 0.35rem;
   border-radius: var(--rayon-l);
   background: var(--verre-fond-fort);
   backdrop-filter: blur(var(--flou-l));
@@ -4060,28 +4059,47 @@ a.bouton-compact {
   box-shadow: var(--ombre);
   min-width: 0;
   max-width: 100%;
+  transition: border-color var(--transition-rapide), box-shadow var(--transition-rapide);
+}
+
+.fil-compositeur:focus-within {
+  border-color: var(--primaire);
+  box-shadow: var(--ombre), 0 0 0 2px var(--primaire-fond-doux);
 }
 
 .fil-compositeur textarea {
+  flex: 1 1 auto;
   width: 100%;
   min-width: 0;
+  min-height: 2.5rem;
+  max-height: 7.5rem;
+  padding: 0.55rem 2.9rem 0.55rem 0.7rem;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  resize: none;
+  line-height: 1.4;
 }
 
-@media (min-width: 640px) {
-  .fil-compositeur {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: flex-end;
-  }
+.fil-compositeur textarea:focus {
+  outline: none;
+  box-shadow: none;
+}
 
-  .fil-compositeur textarea {
-    flex: 1 1 11rem;
-    min-height: 2.75rem;
-  }
-
-  .fil-compositeur button {
-    flex-shrink: 0;
-  }
+.fil-compositeur-envoyer {
+  position: absolute;
+  right: 0.45rem;
+  bottom: 0.45rem;
+  width: 2.25rem;
+  height: 2.25rem;
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  flex-shrink: 0;
 }
 
 @media (min-width: 1024px) {
@@ -8990,7 +9008,8 @@ dialog.scanner-qr-dialog::backdrop {
 }
 
 .fil-discussion--plein .fil-compositeur {
-  position: static;
+  position: relative;
+  bottom: auto;
   flex-shrink: 0;
 }
 
