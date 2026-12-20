@@ -1610,7 +1610,8 @@ export function Groupe({
                       className="m-btn m-btn--primary m-btn--compact"
                       onClick={() => onOuvrirCreationEvenement?.({ groupeInitial: groupId })}
                     >
-                      {t('groupe.action_evenement')}
+                      <IconePlus className="icone-sm" />
+                      <span>{t('groupe.action_evenement')}</span>
                     </button>
                   </div>
                 ) : (
@@ -1844,7 +1845,23 @@ export function Groupe({
                         const nbAttendus = presences?.compteurs.attendus ?? 0;
                         const enCours = envoiRsvpId === ev.id;
                         return (
-                          <div key={ev.id} className="d-event-row">
+                          <div
+                            key={ev.id}
+                            className="d-event-row d-event-row-cliquable"
+                            role="link"
+                            tabIndex={0}
+                            onClick={(e) => {
+                              if ((e.target as HTMLElement).closest('button, a') !== null) return;
+                              window.location.hash = lienEvenement(groupId, ev.id);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                if ((e.target as HTMLElement).closest('button, a') !== null) return;
+                                e.preventDefault();
+                                window.location.hash = lienEvenement(groupId, ev.id);
+                              }
+                            }}
+                          >
                             <div className="d-event-row-head">
                               <div style={{ minWidth: 0 }}>
                                 <div className="text-xs m-muted">
@@ -1883,13 +1900,6 @@ export function Groupe({
                               >
                                 <span>{t('presence.maybe')}</span>
                               </button>
-                              <a
-                                href={lienEvenement(groupId, ev.id)}
-                                className="btn btn-ghost btn-xs"
-                                style={{ marginLeft: 'auto', textDecoration: 'none' }}
-                              >
-                                {t('tableau.ouvrir')}
-                              </a>
                             </div>
                           </div>
                         );

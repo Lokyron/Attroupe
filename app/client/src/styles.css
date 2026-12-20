@@ -1642,7 +1642,17 @@ ul:not([class]) li {
 }
 
 .connexion-entete {
-  margin-bottom: var(--espace-5);
+  text-align: center;
+  margin-bottom: var(--espace-6);
+}
+
+.connexion-logo {
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 1rem;
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--primaire) 20%, transparent);
+  margin: 0 auto var(--espace-3);
+  display: block;
 }
 
 .connexion-entete .marque {
@@ -1658,11 +1668,40 @@ ul:not([class]) li {
 .connexion-carte h2 {
   font-size: var(--taille-xl);
   margin-bottom: var(--espace-4);
+  text-align: center;
 }
 
 .connexion-carte .formulaire {
   max-width: none;
   margin-bottom: var(--espace-4);
+}
+
+.connexion-champ-entete {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--espace-2);
+}
+
+.connexion-oubli-lien {
+  background: transparent;
+  border: none;
+  padding: 0.15rem 0;
+  font: inherit;
+  font-size: var(--taille-xs);
+  font-weight: 600;
+  color: var(--primaire-texte, var(--primaire));
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.connexion-oubli-lien:hover {
+  text-decoration: underline;
+}
+
+.connexion-soumettre {
+  width: 100%;
+  margin-top: var(--espace-2);
 }
 
 /* Messages d'erreur et d'information */
@@ -5614,14 +5653,52 @@ dialog.apercu-evenement-dialog::backdrop {
   gap: var(--espace-6);
 }
 
-.connexion-carte .lien {
-  display: inline-block;
-  margin-right: var(--espace-4);
+.connexion-actions-secondaires {
+  margin-top: var(--espace-5);
+  padding-top: var(--espace-4);
+  border-top: 1px solid var(--bordure);
+  display: grid;
+  gap: var(--espace-3);
+  justify-items: center;
+}
+
+.connexion-bascule {
+  width: 100%;
+  min-height: 2.55rem;
+  padding: 0.5rem var(--espace-4);
+  border-radius: var(--rayon-m);
+  border: 1px solid var(--bordure);
+  background: var(--neutre-fond);
+  color: var(--texte);
+  font: inherit;
+  font-size: var(--taille-s);
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color var(--duree) ease, background-color var(--duree) ease;
+}
+
+.connexion-bascule:hover {
+  border-color: var(--primaire-trait, var(--primaire));
+  background: var(--primaire-clair);
+  color: var(--primaire-texte, var(--primaire));
 }
 
 .connexion-retour-accueil {
-  display: inline-block;
-  margin-top: var(--espace-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.35rem 0.9rem;
+  border-radius: var(--rayon-pilule);
+  font-size: var(--taille-xs);
+  font-weight: 600;
+  color: var(--texte-doux);
+  text-decoration: none;
+  transition: background-color var(--duree) ease, color var(--duree) ease;
+}
+
+.connexion-retour-accueil:hover {
+  background: var(--neutre-fond);
+  color: var(--texte);
 }
 
 .connexion-pied {

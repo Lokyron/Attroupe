@@ -521,6 +521,16 @@
   line-height: 1.2;
 }
 
+.d-event-row-cliquable {
+  cursor: pointer;
+  transition: border-color var(--duree) ease, background-color var(--duree) ease, transform var(--duree) ease;
+}
+
+.d-event-row-cliquable:hover {
+  border-color: var(--primaire-trait, var(--primaire));
+  background: var(--primaire-clair);
+}
+
 .d-topbar-actions {
   display: flex;
   align-items: center;

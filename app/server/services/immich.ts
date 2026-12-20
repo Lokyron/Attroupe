@@ -285,6 +285,7 @@ export async function creerAlbumGroupe(
       metadonneesImmich.albumName,
       metadonneesImmich.description,
     );
+    await client.verifierAlbumExisteImmich(config.base_url, apiKey, immichAlbum.id);
   } catch (erreur) {
     if (erreur instanceof ErreurClientImmich && erreur.code === 'non_autorise') {
       throw new ErreurHttp(502, 'immich.non_autorise');
@@ -300,6 +301,8 @@ export async function creerAlbumGroupe(
         event_id: eventId,
         immich_album_id: immichAlbum.id,
       });
+      const synchronise =
+        modifierAlbum(scope, album.id, { sync_status: 'ok', last_synced_at: maintenant }) ?? album;
       enregistrerActionGroupe(scope, {
         action: 'album.created',
         resourceType: 'album',
@@ -307,8 +310,9 @@ export async function creerAlbumGroupe(
         summary: `Album « ${album.title} » créé`,
         createdAt: maintenant,
       });
-      return album;
+      return synchronise;
     });
+    contexte.diffuseur?.diffuser(scope, { type: 'album.cree', ressource: 'album', id: cree.id, parent_id: null });
     return enrichirAlbum(contexte, scope, cree);
   } catch (erreur) {
     if (erreur instanceof Error && 'code' in erreur && erreur.code === 'SQLITE_CONSTRAINT_UNIQUE') {
@@ -343,7 +347,7 @@ export function modifierAlbumGroupe(
   return enrichirAlbum(contexte, scope, modifie);
 }
 
-export function supprimerAlbumGroupe(scope: GroupScope, albumId: string): void {
+export function supprimerAlbumGroupe(scope: GroupScope, albumId: string, contexte?: Contexte): void {
   exigerConfigImmich(scope);
   const album = lireAlbum(scope, albumId);
   if (album === undefined) throw new ErreurHttp(404, 'album.introuvable');
@@ -356,6 +360,7 @@ export function supprimerAlbumGroupe(scope: GroupScope, albumId: string): void {
       summary: `Album « ${album.title} » déplacé dans la corbeille`,
     });
   });
+  contexte?.diffuseur.diffuser(scope, { type: 'album.supprime', ressource: 'album', id: albumId, parent_id: null });
 }
 
 export async function listerPhotosAlbum(
@@ -436,6 +441,17 @@ export async function televerserPhotosAlbum(
 
   const apiKey = dechiffrerCle(contexte, config);
   const client = clientImmichDe(contexte);
+  if (album.sync_status === 'pending') {
+    try {
+      await client.verifierAlbumExisteImmich(config.base_url, apiKey, album.immich_album_id);
+      modifierAlbum(scope, albumId, { sync_status: 'ok', last_synced_at: versInstant(contexte.horloge()) });
+    } catch (erreur) {
+      if (erreur instanceof ErreurClientImmich && erreur.code === 'non_autorise') {
+        throw new ErreurHttp(502, 'immich.non_autorise');
+      }
+      throw new ErreurHttp(502, 'immich.injoignable');
+    }
+  }
   const fileCreatedAt = versInstant(contexte.horloge());
   const ajoutees: PhotoSignee[] = [];
 
@@ -488,6 +504,10 @@ export async function televerserPhotosAlbum(
     }
   }
 
+  if (ajoutees.length > 0) {
+    contexte.diffuseur?.diffuser(scope, { type: 'photo.ajoutee', ressource: 'photo', id: albumId, parent_id: albumId });
+  }
+
   if (notifier && ajoutees.length > 0) {
     diffuserNotificationPhotos(contexte, scope, album, ajoutees.length);
   }
@@ -523,6 +543,7 @@ export async function retirerPhotoAlbum(
   }
 
   retirerAssetAlbum(scope, albumId, assetId, versInstant(contexte.horloge()));
+  contexte.diffuseur?.diffuser(scope, { type: 'photo.retiree', ressource: 'photo', id: assetId, parent_id: albumId });
 }
 
 export async function servirMediaSigne(

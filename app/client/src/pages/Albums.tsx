@@ -18,7 +18,7 @@ import { ChargementPage, SqueletteCarte } from '../components/ChargementPage';
 import { DialogueConfirmation } from '../components/DialogueConfirmation';
 import { EnteteGroupe } from '../components/EnteteGroupe';
 import { Erreur, messageDe } from '../components/Erreur';
-import { useGroupe } from '../components/FournisseurGroupe';
+import { useGroupe, useTempsReelGroupe } from '../components/FournisseurGroupe';
 import { IconeCamera, IconePoubelle } from '../components/Icones';
 import { fusionnerEtats, premiereErreur } from '../hooks/etatsLecture';
 import { useLecture } from '../hooks/useLecture';
@@ -532,6 +532,36 @@ export function Albums({
     window.location.hash = lienAlbum(groupId, album.id);
   };
 
+  useTempsReelGroupe({
+    onOuvert: () => {
+      if (albumCourant.current !== undefined) {
+        void chargerAlbum(albumCourant.current);
+      } else {
+        relire();
+      }
+    },
+    onEvenement: (e) => {
+      if (e.ressource !== 'album' && e.ressource !== 'photo') return;
+      const courant = albumCourant.current;
+      if (courant !== undefined) {
+        if (e.type === 'album.supprime' && e.id === courant) {
+          window.location.hash = lienAlbums(groupId);
+          return;
+        }
+        if (e.ressource === 'photo' && e.parent_id === courant) {
+          if (e.type === 'photo.retiree') {
+            setPhotos((precedentes) => precedentes.filter((p) => p.immich_asset_id !== e.id));
+            setSelectionIds((precedents) => precedents.filter((id) => id !== e.id));
+            setPhotoSelectionnee((courante) => (courante?.immich_asset_id === e.id ? null : courante));
+          }
+          void chargerAlbum(courant);
+        }
+        return;
+      }
+      relire();
+    },
+  });
+
   // Changer d'album ou quitter la page coupe l'envoi en cours : sinon la boucle tournerait sans écran ni bouton d'annulation,
   // et sa progression s'afficherait sur l'album suivant.
   useEffect(() => {
@@ -660,14 +690,25 @@ export function Albums({
 
   const retirerPhoto = async (photo: PhotoAlbum): Promise<void> => {
     if (albumActif === null) return;
+    const idAlbum = albumActif.id;
     setErreur(null);
     try {
       await retrait.lancer(async () => {
-        await retirerPhotoAlbum(groupId, albumActif.id, photo.immich_asset_id);
+        await retirerPhotoAlbum(groupId, idAlbum, photo.immich_asset_id);
+        setPhotos((courantes) => courantes.filter((p) => p.immich_asset_id !== photo.immich_asset_id));
+        setSelectionIds((courants) => courants.filter((id) => id !== photo.immich_asset_id));
+        setAlbumActif((courant) =>
+          courant !== null && courant.id === idAlbum
+            ? { ...courant, asset_count: Math.max(0, courant.asset_count - 1) }
+            : courant,
+        );
+        majAlbums((courants) =>
+          courants.map((a) => (a.id === idAlbum ? { ...a, asset_count: Math.max(0, a.asset_count - 1) } : a)),
+        );
         if (photoSelectionnee?.immich_asset_id === photo.immich_asset_id) {
           setPhotoSelectionnee(null);
         }
-        await chargerAlbum(albumActif.id);
+        await chargerAlbum(idAlbum, true);
       });
     } catch (err: unknown) {
       setErreur(messageDe(err));
@@ -1020,11 +1061,33 @@ export function Albums({
               };
 
               const retirerSelection = async (): Promise<void> => {
-                for (const idAsset of selectionIds) {
-                  const cible = photos.find((p) => p.immich_asset_id === idAsset);
-                  if (cible !== undefined) await retirerPhoto(cible);
+                if (albumActif === null || selectionIds.length === 0) return;
+                const idAlbum = albumActif.id;
+                const cibles = [...selectionIds];
+                setErreur(null);
+                try {
+                  await retrait.lancer(async () => {
+                    for (const idAsset of cibles) {
+                      await retirerPhotoAlbum(groupId, idAlbum, idAsset);
+                      setPhotos((courantes) => courantes.filter((p) => p.immich_asset_id !== idAsset));
+                      setSelectionIds((courants) => courants.filter((id) => id !== idAsset));
+                      setAlbumActif((courant) =>
+                        courant !== null && courant.id === idAlbum
+                          ? { ...courant, asset_count: Math.max(0, courant.asset_count - 1) }
+                          : courant,
+                      );
+                      majAlbums((courants) =>
+                        courants.map((a) =>
+                          a.id === idAlbum ? { ...a, asset_count: Math.max(0, a.asset_count - 1) } : a,
+                        ),
+                      );
+                    }
+                    setSelectionIds([]);
+                    await chargerAlbum(idAlbum, true);
+                  });
+                } catch (err: unknown) {
+                  setErreur(messageDe(err));
                 }
-                setSelectionIds([]);
               };
 
               const selectionSet = new Set(selectionIds);

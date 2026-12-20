@@ -14,7 +14,6 @@ import {
   listerSources,
   modifierSource,
   supprimerSource,
-  synchroniserSource,
   type SourceAgenda,
   type StatutSource,
 } from '../api/agenda-externe';
@@ -78,7 +77,7 @@ import {
   type FiltreCalendrier,
 } from './tableau/selecteurs';
 
-type OngletMobile = 'upcoming' | 'week' | 'ical';
+type OngletMobile = 'upcoming' | 'week';
 type VuePc = 'semaine' | 'liste';
 
 interface SelectionAgenda {
@@ -134,12 +133,6 @@ function IconeChevronDroit({ className = 'icone' }: { className?: string }) {
       <path d="m9 18 6-6-6-6" />
     </svg>
   );
-}
-
-function dateCourte(instant: string): string {
-  const date = new Date(instant);
-  if (Number.isNaN(date.getTime())) return instant;
-  return new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 }
 
 function libelleEnteteJour(jourIso: string, jourActuel: string): string {
@@ -829,26 +822,6 @@ export function AgendaGlobal({
       .finally(() => setSourceOccupeeId(null));
   };
 
-  const relancerSource = (source: SourceAgenda): void => {
-    setErreurIcal(null);
-    setInfoIcal(null);
-    setSourceOccupeeId(source.id);
-    synchroniserSource(source.id)
-      .then((maj) => {
-        setInfoIcal(
-          maj.synchronisation.statut === 'ok'
-            ? t(cleAccord('source.synchronisee', maj.synchronisation.creneaux_importes), {
-                n: String(maj.synchronisation.creneaux_importes),
-              })
-            : t('source.synchro_echec', { raison: t(STATUTS_SOURCE[maj.synchronisation.statut]) }),
-        );
-        lectureSources.rafraichir();
-        void toutRafraichirCalendrier();
-      })
-      .catch((err: unknown) => setErreurIcal(messageDe(err)))
-      .finally(() => setSourceOccupeeId(null));
-  };
-
   const confirmerSuppressionSource = (): void => {
     const cible = sourceASupprimer;
     setSourceASupprimer(null);
@@ -1048,241 +1021,32 @@ export function AgendaGlobal({
           >
             {t('agenda.vue_semaine')}
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={ongletMobile === 'ical'}
-            className={`m-seg-btn${ongletMobile === 'ical' ? ' m-is-active' : ''}`}
-            onClick={() => setOngletMobile('ical')}
-          >
-            {t('agenda.sources_ical_court')}
-          </button>
         </div>
 
         <Erreur message={erreurAction} />
 
-        {ongletMobile === 'ical' ? (
-          <div className="m-stack">
-            <div className="m-banner m-banner--info">
-              <IconeCalendrier className="icone-sm" />
-              <span>{t('source.explication')}</span>
-            </div>
+        {barreFiltresMobile}
 
-            {infoIcal !== null && (
-              <p role="status" className="message-succes">
-                {infoIcal}
-              </p>
-            )}
-            <Erreur message={erreurIcal} />
-
-            <div className="m-section-head">
-              <h2 className="m-section-title">{t('source.titre')}</h2>
+        {ongletMobile === 'upcoming' ? (
+          <>
+            <div className="m-pills-row" role="group" aria-label={t('agenda.vues')}>
               <button
                 type="button"
-                className="m-btn m-btn--primary m-btn--compact"
-                onClick={() => setAjoutSourceOuvert(!ajoutSourceOuvert)}
+                className={`m-pill${!afficherPasses ? ' m-is-active' : ''}`}
+                aria-pressed={!afficherPasses}
+                onClick={() => setAfficherPasses(false)}
               >
-                <IconePlus className="icone-sm" />
-                <span>{ajoutSourceOuvert ? t('commun.annuler') : t('source.nouveau')}</span>
+                {t('agenda.a_venir')}
+              </button>
+              <button
+                type="button"
+                className={`m-pill${afficherPasses ? ' m-is-active' : ''}`}
+                aria-pressed={afficherPasses}
+                onClick={() => setAfficherPasses(true)}
+              >
+                {t('agenda.passes')}
               </button>
             </div>
-
-            {ajoutSourceOuvert && (
-              <div className="m-carte">
-                <FormulaireAjoutSourceIcal
-                  estTelephone
-                  onAjoutee={(msg) => {
-                    setInfoIcal(msg);
-                    setAjoutSourceOuvert(false);
-                    lectureSources.rafraichir();
-                    void toutRafraichirCalendrier();
-                  }}
-                  onAnnuler={() => setAjoutSourceOuvert(false)}
-                />
-              </div>
-            )}
-
-            <ChargementPage
-              etat={lectureSources.etat}
-              erreur={lectureSources.erreur}
-              onReessayer={lectureSources.recharger}
-            >
-              {sources.length === 0 ? (
-                <div className="m-empty">
-                  <p className="text-xs">{t('source.aucune')}</p>
-                </div>
-              ) : (
-                <div className="m-stack-sm">
-                  {sources.map((s) => {
-                    const actif = s.disabled_at === null;
-                    const occupe = sourceOccupeeId === s.id;
-                    return (
-                      <div key={s.id} className="m-carte-soft">
-                        <div className="m-row-between">
-                          <div className="m-row m-grow">
-                            <span
-                              className="m-dot"
-                              style={{
-                                background: actif ? 'var(--primaire)' : 'var(--texte-doux)',
-                                width: '0.7rem',
-                                height: '0.7rem',
-                              }}
-                              aria-hidden="true"
-                            />
-                            <div className="m-grow" style={{ minWidth: 0 }}>
-                              <div className="fw-700 m-truncate">{s.label}</div>
-                              <div className="text-xxs m-muted">
-                                {t('commun.paire_puce', {
-                                  a: t(cleAccord('source.creneaux', s.slots_imported), { n: String(s.slots_imported) }),
-                                  b:
-                                    s.last_success_at === null
-                                      ? t('source.jamais_synchronisee')
-                                      : dateCourte(s.last_success_at),
-                                })}
-                              </div>
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            className={`m-switch${actif ? ' m-is-on' : ''}`}
-                            role="switch"
-                            aria-checked={actif}
-                            aria-label={`${actif ? t('source.desactiver') : t('source.reactiver')} ${s.label}`}
-                            disabled={occupe}
-                            onClick={() => basculerSource(s)}
-                          >
-                            <span className="m-switch-thumb" />
-                          </button>
-                        </div>
-                        <div className="m-row-between m-wrap">
-                          <span className="text-xxs m-muted m-truncate">{s.url_host}</span>
-                          <div className="m-row" style={{ gap: '0.35rem' }}>
-                            <button
-                              type="button"
-                              className="m-btn m-btn--compact"
-                              disabled={occupe}
-                              onClick={() => relancerSource(s)}
-                            >
-                              {occupe ? t('source.synchro_en_cours') : t('source.synchroniser')}
-                            </button>
-                            <button
-                              type="button"
-                              className="m-btn m-btn--compact m-btn--danger"
-                              disabled={occupe}
-                              onClick={() => setSourceASupprimer(s)}
-                            >
-                              {t('source.supprimer')}
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </ChargementPage>
-
-            <div className="m-section-head" style={{ marginTop: 'var(--espace-2)' }}>
-              <h2 className="m-section-title">{t('flux.titre')}</h2>
-              {!adresseFluxVisible && (
-                <button
-                  type="button"
-                  className="m-btn m-btn--compact"
-                  onClick={() => setAjoutFluxOuvert(!ajoutFluxOuvert)}
-                >
-                  {ajoutFluxOuvert ? t('commun.annuler') : t('flux.nouveau')}
-                </button>
-              )}
-            </div>
-
-            {ajoutFluxOuvert && (
-              <div className="m-carte">
-                <PanneauCreationAbonnement
-                  groupes={moi.groupes}
-                  abonnements={lectureAbonnements.donnees}
-                  estTelephone
-                  onCree={() => {
-                    setAjoutFluxOuvert(true);
-                    lectureAbonnements.rafraichir();
-                  }}
-                  onFerme={() => setAjoutFluxOuvert(false)}
-                  onAdresse={setAdresseFluxVisible}
-                />
-              </div>
-            )}
-
-            <ChargementPage
-              etat={lectureAbonnements.etat}
-              erreur={lectureAbonnements.erreur}
-              onReessayer={lectureAbonnements.recharger}
-            >
-              {abonnementsActifs.length === 0 ? (
-                <div className="m-empty">
-                  <p className="text-xs">{t('flux.aucun')}</p>
-                </div>
-              ) : (
-                <div className="m-stack-sm">
-                  {abonnementsActifs.map((a) => (
-                    <div key={a.id} className="m-carte-soft">
-                      <div className="m-row-between">
-                        <div className="m-grow" style={{ minWidth: 0 }}>
-                          <div className="fw-700 m-truncate">{a.label ?? t('flux.sans_nom')}</div>
-                          <div className="text-xxs m-muted">
-                            {a.group_id === null
-                              ? t('flux.tous')
-                              : a.group_name === null
-                                ? t('flux.groupe_quitte')
-                                : t('flux.groupe', { groupe: a.group_name })}
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          className="m-btn m-btn--compact m-btn--danger"
-                          onClick={() => setFluxARevoquerId(a.id)}
-                        >
-                          {t('flux.revoquer')}
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </ChargementPage>
-          </div>
-        ) : (
-          <>
-            {barreFiltresMobile}
-
-            {ongletMobile === 'upcoming' ? (
-              <>
-                <div className="m-row-between m-wrap">
-                  <div className="m-pills-row" role="group" aria-label={t('agenda.vues')}>
-                    <button
-                      type="button"
-                      className={`m-pill${!afficherPasses ? ' m-is-active' : ''}`}
-                      aria-pressed={!afficherPasses}
-                      onClick={() => setAfficherPasses(false)}
-                    >
-                      {t('agenda.a_venir')}
-                    </button>
-                    <button
-                      type="button"
-                      className={`m-pill${afficherPasses ? ' m-is-active' : ''}`}
-                      aria-pressed={afficherPasses}
-                      onClick={() => setAfficherPasses(true)}
-                    >
-                      {t('agenda.passes')}
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    className="m-btn m-btn--primary m-btn--compact"
-                    onClick={() => ouvrirCreationEvenement()}
-                  >
-                    <IconePlus className="icone-sm" />
-                    <span>{t('groupe.action_evenement')}</span>
-                  </button>
-                </div>
 
                 {afficherPasses ? (
                   <ChargementPage
@@ -1424,7 +1188,8 @@ export function AgendaGlobal({
                         className="m-link-action"
                         onClick={() => ouvrirCreationEvenement(jourSelectionne)}
                       >
-                        {t('groupe.action_evenement')}
+                        <IconePlus className="icone-sm" />
+                        <span>{t('groupe.action_evenement')}</span>
                       </button>
                     </div>
                     {elementsDuJourMobile.length > 0 ? (
@@ -1437,7 +1202,8 @@ export function AgendaGlobal({
                           className="m-btn m-btn--primary m-btn--compact"
                           onClick={() => ouvrirCreationEvenement(jourSelectionne)}
                         >
-                          {t('groupe.action_evenement')}
+                          <IconePlus className="icone-sm" />
+                          <span>{t('groupe.action_evenement')}</span>
                         </button>
                       </div>
                     )}
@@ -1445,8 +1211,6 @@ export function AgendaGlobal({
                 </ChargementPage>
               </>
             )}
-          </>
-        )}
 
         {dialoguesConfirmation}
       </section>

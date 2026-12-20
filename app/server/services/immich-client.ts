@@ -171,19 +171,21 @@ export class ClientImmich {
     init: Omit<RequestInit, 'redirect' | 'signal'>,
     apiKey: string,
     delaiEntetesSeulement = false,
+    delaiOverrideMs?: number,
   ): Promise<Response> {
     const { urlNormalisee, adresses } = await this.verifierEtNormaliserUrl(baseUrl);
     const urlCible = `${urlNormalisee}${chemin}`;
     const entetes = new Headers(init.headers);
     entetes.set('x-api-key', apiKey);
+    const delaiEffectifMs = delaiOverrideMs ?? this.delaiMs;
 
     let derniereErreur: unknown;
     for (let tentative = 1; tentative <= TENTATIVES_MAX_IMMICH; tentative += 1) {
       // Contrôleur propre : son minuteur est levé dès les en-têtes reçus quand seul leur délai est borné.
       const controleur = new AbortController();
       const minuteur = setTimeout(
-        () => controleur.abort(new Error(`Délai de ${this.delaiMs} ms dépassé en attendant Immich.`)),
-        this.delaiMs,
+        () => controleur.abort(new Error(`Délai de ${delaiEffectifMs} ms dépassé en attendant Immich.`)),
+        delaiEffectifMs,
       );
       try {
         let reponse: Response;
@@ -280,6 +282,31 @@ export class ClientImmich {
       throw new ErreurClientImmich('reponse_invalide', "Réponse Immich invalide lors de la création d'album.");
     }
     return { id: corps['id'] };
+  }
+
+  /**
+   * Vérifie que l'album existe et est accessible sur Immich (utile juste après création
+   * pour laisser le temps à Immich de le rendre disponible avant l'envoi des premières photos).
+   */
+  async verifierAlbumExisteImmich(
+    baseUrl: string,
+    apiKey: string,
+    immichAlbumId: string,
+    tentativesMax = 3,
+    pauseMs = 350,
+  ): Promise<void> {
+    for (let essai = 1; essai <= tentativesMax; essai += 1) {
+      const reponse = await this.appeler(baseUrl, `/albums/${encodeURIComponent(immichAlbumId)}`, { method: 'GET' }, apiKey);
+      if (reponse.status === 401 || reponse.status === 403) {
+        throw new ErreurClientImmich('non_autorise', 'Clé Immich refusée.', reponse.status);
+      }
+      if (reponse.ok) return;
+      if ((reponse.status === 400 || reponse.status === 404) && essai < tentativesMax) {
+        await new Promise((resolve) => setTimeout(resolve, pauseMs));
+        continue;
+      }
+      throw new ErreurClientImmich('injoignable', `Vérification d'album Immich échouée (${reponse.status}).`, reponse.status);
+    }
   }
 
   private parserAssetsImmich(bruts: readonly unknown[]): AssetImmich[] {
@@ -384,6 +411,8 @@ export class ClientImmich {
         body: formulaire,
       },
       apiKey,
+      false,
+      Math.max(this.delaiMs, 30_000),
     );
     if (reponseUpload.status === 401 || reponseUpload.status === 403) {
       throw new ErreurClientImmich('non_autorise', 'Clé Immich refusée.', reponseUpload.status);
@@ -397,20 +426,26 @@ export class ClientImmich {
     }
     const assetId = corpsUpload['id'];
 
-    const reponseAjout = await this.appeler(
-      baseUrl,
-      `/albums/${encodeURIComponent(immichAlbumId)}/assets`,
-      {
-        method: 'PUT',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ ids: [assetId] }),
-      },
-      apiKey,
-    );
-    if (reponseAjout.status === 401 || reponseAjout.status === 403) {
-      throw new ErreurClientImmich('non_autorise', 'Clé Immich refusée.', reponseAjout.status);
-    }
-    if (!reponseAjout.ok) {
+    let reponseAjout: Response | undefined;
+    for (let essai = 1; essai <= 2; essai += 1) {
+      reponseAjout = await this.appeler(
+        baseUrl,
+        `/albums/${encodeURIComponent(immichAlbumId)}/assets`,
+        {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ ids: [assetId] }),
+        },
+        apiKey,
+      );
+      if (reponseAjout.status === 401 || reponseAjout.status === 403) {
+        throw new ErreurClientImmich('non_autorise', 'Clé Immich refusée.', reponseAjout.status);
+      }
+      if (reponseAjout.ok) break;
+      if ((reponseAjout.status === 400 || reponseAjout.status === 404) && essai < 2) {
+        await new Promise((resolve) => setTimeout(resolve, 450));
+        continue;
+      }
       throw new ErreurClientImmich('injoignable', `Association à l'album Immich échouée (${reponseAjout.status}).`, reponseAjout.status);
     }
 

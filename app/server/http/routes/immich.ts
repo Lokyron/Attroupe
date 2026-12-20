@@ -153,7 +153,7 @@ export function routesAlbums(contexte: Contexte): Router {
   });
 
   routeur.delete('/:albumId', (req, res) => {
-    supprimerAlbumGroupe(scopeDe(req), parametre(req, 'albumId'));
+    supprimerAlbumGroupe(scopeDe(req), parametre(req, 'albumId'), contexte);
     res.json({ ok: true });
   });
 

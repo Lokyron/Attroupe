@@ -225,7 +225,14 @@ export function Connexion({ onConnecte, modeInitial = 'connexion', afficherRetou
           )}
           {mode !== 'oubli' && (
             <>
-              <label htmlFor={`${idBase}-mdp`}>{t('connexion.mot_de_passe')}</label>
+              <div className="connexion-champ-entete">
+                <label htmlFor={`${idBase}-mdp`}>{t('connexion.mot_de_passe')}</label>
+                {mode === 'connexion' && (
+                  <button type="button" className="connexion-oubli-lien" onClick={() => changerMode('oubli')}>
+                    {t('oubli.lien')}
+                  </button>
+                )}
+              </div>
               <input
                 id={`${idBase}-mdp`}
                 type="password"
@@ -255,7 +262,7 @@ export function Connexion({ onConnecte, modeInitial = 'connexion', afficherRetou
               )}
             </>
           )}
-          <button type="submit" className="bouton-primaire" disabled={envoi}>
+          <button type="submit" className="bouton-primaire connexion-soumettre" disabled={envoi}>
             {mode === 'inscription' ? t('connexion.s_inscrire') : mode === 'oubli' ? t('oubli.envoyer') : t('connexion.se_connecter')}
           </button>
         </form>
@@ -265,19 +272,20 @@ export function Connexion({ onConnecte, modeInitial = 'connexion', afficherRetou
           </p>
         )}
         <Erreur message={erreur} />
-        {mode === 'connexion' && (
-          <button type="button" className="lien" onClick={() => changerMode('oubli')}>
-            {t('oubli.lien')}
+        <div className="connexion-actions-secondaires">
+          <button
+            type="button"
+            className="connexion-bascule"
+            onClick={() => changerMode(mode === 'connexion' ? 'inscription' : 'connexion')}
+          >
+            {mode === 'inscription' ? t('connexion.vers_connexion') : mode === 'oubli' ? t('oubli.retour') : t('connexion.vers_inscription')}
           </button>
-        )}
-        <button type="button" className="lien" onClick={() => changerMode(mode === 'connexion' ? 'inscription' : 'connexion')}>
-          {mode === 'inscription' ? t('connexion.vers_connexion') : mode === 'oubli' ? t('oubli.retour') : t('connexion.vers_inscription')}
-        </button>
-        {afficherRetourAccueil && (
-          <a href="#/" className="lien connexion-retour-accueil">
-            {t('landing.retour_accueil')}
-          </a>
-        )}
+          {afficherRetourAccueil && (
+            <a href="#/" className="connexion-retour-accueil">
+              {t('landing.retour_accueil')}
+            </a>
+          )}
+        </div>
       </section>
       <div className="connexion-pied">
         <PiedDePage />

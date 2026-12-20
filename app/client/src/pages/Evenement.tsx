@@ -19,7 +19,6 @@ import { ChargementPage, SqueletteCarte } from '../components/ChargementPage';
 import { DialogueConfirmation } from '../components/DialogueConfirmation';
 import { EnteteGroupe } from '../components/EnteteGroupe';
 import { Erreur, messageDe } from '../components/Erreur';
-import { FilDiscussion } from '../components/FilDiscussion';
 import { useGroupe } from '../components/FournisseurGroupe';
 import { FormulaireEvenement } from '../components/FormulaireEvenement';
 import { IconeCalendrier, IconeCamera, IconeCoche, IconeGroupes, IconeLieu, IconeListe, IconeMessage, IconeRecu, IconeRetour, IconeSondage } from '../components/Icones';
@@ -133,18 +132,16 @@ export function Evenement({
       </section>
     );
   }
-  return <CorpsEvenement groupId={groupId} initial={donnees} onNotificationsLues={onNotificationsLues} />;
+  return <CorpsEvenement groupId={groupId} initial={donnees} />;
 }
 
 /** Contenu d'un événement : 2 colonnes sur PC (détails, RSVP d'un côté ; discussion et organisateurs de l'autre), pile verticale dédiée sous RSVP sur téléphone. */
 function CorpsEvenement({
   groupId,
   initial,
-  onNotificationsLues,
 }: {
   groupId: string;
   initial: DonneesEvenement;
-  onNotificationsLues?: (() => void) | undefined;
 }) {
   const modeInterface = useModeInterface();
   const estTelephone = modeInterface === 'telephone';
@@ -711,21 +708,18 @@ function CorpsEvenement({
 
               {evenement.thread_id !== null && (
                 <div className="m-carte">
-                  <div className="m-section-head">
+                  <div className="m-section-head" style={{ marginBottom: 0 }}>
                     <h3 className="m-section-title">
                       <IconeMessage className="icone-sm" />
                       <span>{t('evenement.discussion')}</span>
                     </h3>
                     <a
                       href={`#/groupe/${encodeURIComponent(groupId)}/fil/${encodeURIComponent(evenement.thread_id)}`}
-                      className="m-link-action"
-                      style={{ minHeight: '36px', textDecoration: 'none' }}
+                      className="m-btn m-btn--primary m-btn--compact"
+                      style={{ textDecoration: 'none' }}
                     >
-                      {t('evenement.plein_ecran')}
+                      {t('evenement.ouvrir_discussion')}
                     </a>
-                  </div>
-                  <div className="m-inline-chat">
-                    <FilDiscussion key={`${groupId}/${evenement.thread_id}`} groupId={groupId} filId={evenement.thread_id} onLecture={onNotificationsLues} />
                   </div>
                 </div>
               )}
@@ -1110,23 +1104,20 @@ function CorpsEvenement({
 
               {ongletEvenement === 'infos' &&
                 (evenement.thread_id !== null ? (
-                  <div className="d-chat-carte">
-                    <div className="d-chat-header">
-                      <div className="flex gap-2">
+                  <div className="d-carte">
+                    <div className="d-card-head" style={{ marginBottom: 0 }}>
+                      <div className="flex gap-2" style={{ alignItems: 'center' }}>
                         <IconeMessage className="icone-sm" />
                         <strong className="text-sm">{t('evenement.discussion')}</strong>
                       </div>
                       <a
                         href={`#/groupe/${encodeURIComponent(groupId)}/fil/${encodeURIComponent(evenement.thread_id)}`}
-                        className="link-btn"
+                        className="btn btn-primary btn-sm"
                         style={{ textDecoration: 'none' }}
                       >
-                        <span>{t('evenement.plein_ecran')}</span>
+                        <span>{t('evenement.ouvrir_discussion')}</span>
                         <IconeChevronDroit className="icone-sm" />
                       </a>
-                    </div>
-                    <div className="d-chat-messages">
-                      <FilDiscussion key={`${groupId}/${evenement.thread_id}`} groupId={groupId} filId={evenement.thread_id} onLecture={onNotificationsLues} />
                     </div>
                   </div>
                 ) : (
