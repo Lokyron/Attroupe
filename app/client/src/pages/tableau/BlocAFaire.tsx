@@ -49,7 +49,7 @@ export function BlocAFaire({
               <span className="ligne-a-faire-texte">
                 <strong>{el.title}</strong>
                 <span className="discret">
-                  {`${el.group_name} · ${formaterDateEvenement(el.starts_at, el.all_day, el.time_zone)}`}
+                  {`${el.group_name} · ${formaterDateEvenement(el.starts_at, el.all_day, el.time_zone, el.ends_at)}`}
                 </span>
               </span>
             </a>

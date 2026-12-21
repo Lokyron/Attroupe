@@ -1,5 +1,7 @@
 import { t } from '../i18n';
-import type { EvenementDates } from './dates';
+import { estMultiJours, jourDeDebut, jourDeFin, type EvenementDates } from './dates';
+
+export { estMultiJours, jourDeFin };
 
 // Affichage des dates de l'agenda : les mots viennent de fr.json, les noms de jours et de mois d'`Intl` (locale fr).
 
@@ -33,6 +35,33 @@ function heure(instant: string, timeZone: string): string {
 export function libelleHoraire(e: EvenementDates): string {
   if (e.all_day) return t('agenda.toute_la_journee');
   return e.ends_at === null ? heure(e.starts_at, e.time_zone) : `${heure(e.starts_at, e.time_zone)} – ${heure(e.ends_at, e.time_zone)}`;
+}
+
+/** Horaire contextualisé sur un jour donné (« dès 18:00 », « toute la journée », « jusqu’à 14:00 » pour un multi-jours). */
+export function libelleHoraireDansJour(e: EvenementDates, jour: string): string {
+  if (!estMultiJours(e) || e.all_day) return libelleHoraire(e);
+  const debut = jourDeDebut(e);
+  const fin = jourDeFin(e);
+  if (jour === debut) return t('agenda.des_heure', { heure: heure(e.starts_at, e.time_zone) });
+  if (jour === fin && e.ends_at !== null) return t('agenda.jusqua_heure', { heure: heure(e.ends_at, e.time_zone) });
+  return t('agenda.toute_la_journee');
+}
+
+/** Plage courte pour les listes, cartes et aperçus (« 30 déc. – 2 janv. » ou « 30 déc. 18:00 – 2 janv. 14:00 »). */
+export function libellePlageCourte(e: EvenementDates): string {
+  const debut = jourDeDebut(e);
+  if (!estMultiJours(e)) {
+    return `${libelleJour(debut, { weekday: 'short', day: 'numeric', month: 'short' })} · ${libelleHoraire(e)}`;
+  }
+  const fin = jourDeFin(e);
+  const fmtJour = (j: string): string => libelleJour(j, { day: 'numeric', month: 'short' });
+  if (e.all_day || e.ends_at === null) {
+    return t('agenda.plage_courte', { du: fmtJour(debut), au: fmtJour(fin) });
+  }
+  return t('agenda.plage_courte', {
+    du: `${fmtJour(debut)} ${heure(e.starts_at, e.time_zone)}`,
+    au: `${fmtJour(fin)} ${heure(e.ends_at, e.time_zone)}`,
+  });
 }
 
 /** Date et horaire complets pour le détail. */

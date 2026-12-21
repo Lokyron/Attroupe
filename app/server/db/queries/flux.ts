@@ -120,13 +120,16 @@ const CORPS_ENSEMBLE = `FROM events AS e
      WHERE e.group_id = ? AND e.deleted_at IS NULL AND e.status IN (?, ?) AND a.status IS NULL`;
 const ENSEMBLE_MODIFIES = `${CORPS_ENSEMBLE} AND e.updated_at >= ?`;
 const ENSEMBLE_FENETRE = `${CORPS_ENSEMBLE} AND e.updated_at < ? AND e.starts_at >= ? AND e.starts_at <= ?`;
+const ENSEMBLE_CHEVAL = `${CORPS_ENSEMBLE} AND e.updated_at < ? AND e.starts_at < ? AND e.ends_at >= ?`;
 
-function parametres(scope: GroupScope, fenetre: FenetreFlux): { modifies: Array<string | number>; fenetre: Array<string | number> } {
+function parametres(scope: GroupScope, fenetre: FenetreFlux): { modifies: Array<string | number>; fenetre: Array<string | number>; cheval: Array<string | number> } {
   const communs = [scope.membershipId, fenetre.exclureRefus ? 'no' : AUCUN_REFUS, scope.groupId, ...STATUTS_SERVIS];
+  const debutDate = fenetre.depuis.slice(0, 10);
   return {
     modifies: [...communs, fenetre.depuis],
     // `starts_at` est une date (journée entière) ou un instant : on compare à la date seule en bas, à la fin de journée en haut.
-    fenetre: [...communs, fenetre.depuis, fenetre.depuis.slice(0, 10), `${fenetre.jusqua.slice(0, 10)}T23:59:59Z`],
+    fenetre: [...communs, fenetre.depuis, debutDate, `${fenetre.jusqua.slice(0, 10)}T23:59:59Z`],
+    cheval: [...communs, fenetre.depuis, debutDate, debutDate],
   };
 }
 
@@ -148,7 +151,7 @@ export function empreinteFlux(scope: GroupScope, fenetre: FenetreFlux): string {
     );
     return lignes === null ? [] : lignes.split('\n');
   };
-  return [...lire(ENSEMBLE_MODIFIES, p.modifies), ...lire(ENSEMBLE_FENETRE, p.fenetre)].sort().join('\n');
+  return [...lire(ENSEMBLE_MODIFIES, p.modifies), ...lire(ENSEMBLE_FENETRE, p.fenetre), ...lire(ENSEMBLE_CHEVAL, p.cheval)].sort().join('\n');
 }
 
 const ligneEvenementFlux = z.object({
@@ -181,7 +184,7 @@ export function evenementsFlux(scope: GroupScope, fenetre: FenetreFlux): Eveneme
     preparer(base, `SELECT ${COLONNES_EVENEMENT} ${ensemble} ORDER BY e.starts_at, e.id LIMIT ?`)
       .all(...valeurs, LIMITE_PAR_GROUPE)
       .map((ligne) => ligneEvenementFlux.parse(ligne));
-  return [...lire(ENSEMBLE_MODIFIES, p.modifies), ...lire(ENSEMBLE_FENETRE, p.fenetre)];
+  return [...lire(ENSEMBLE_MODIFIES, p.modifies), ...lire(ENSEMBLE_FENETRE, p.fenetre), ...lire(ENSEMBLE_CHEVAL, p.cheval)];
 }
 
 // --- Lecture des créneaux personnels du compte (include_personal = 1, lot 8) -----------------------------------------
@@ -192,11 +195,14 @@ export function evenementsFlux(scope: GroupScope, fenetre: FenetreFlux): Eveneme
 const CORPS_ENSEMBLE_PERSONNEL = `FROM personal_events AS p WHERE p.user_id = ? AND p.deleted_at IS NULL AND p.calendar_source_id IS NULL`;
 const ENSEMBLE_PERSONNEL_MODIFIES = `${CORPS_ENSEMBLE_PERSONNEL} AND p.updated_at >= ?`;
 const ENSEMBLE_PERSONNEL_FENETRE = `${CORPS_ENSEMBLE_PERSONNEL} AND p.updated_at < ? AND p.starts_at >= ? AND p.starts_at <= ?`;
+const ENSEMBLE_PERSONNEL_CHEVAL = `${CORPS_ENSEMBLE_PERSONNEL} AND p.updated_at < ? AND p.starts_at < ? AND p.ends_at >= ?`;
 
-function parametresPersonnels(portee: PorteeUtilisateur, fenetre: FenetreFlux): { modifies: Array<string | number>; fenetre: Array<string | number> } {
+function parametresPersonnels(portee: PorteeUtilisateur, fenetre: FenetreFlux): { modifies: Array<string | number>; fenetre: Array<string | number>; cheval: Array<string | number> } {
+  const debutDate = fenetre.depuis.slice(0, 10);
   return {
     modifies: [portee.userId, fenetre.depuis],
-    fenetre: [portee.userId, fenetre.depuis, fenetre.depuis.slice(0, 10), `${fenetre.jusqua.slice(0, 10)}T23:59:59Z`],
+    fenetre: [portee.userId, fenetre.depuis, debutDate, `${fenetre.jusqua.slice(0, 10)}T23:59:59Z`],
+    cheval: [portee.userId, fenetre.depuis, debutDate, debutDate],
   };
 }
 
@@ -210,7 +216,7 @@ export function empreintePersonnelleFlux(portee: PorteeUtilisateur, fenetre: Fen
     );
     return lignes === null ? [] : lignes.split('\n');
   };
-  return [...lire(ENSEMBLE_PERSONNEL_MODIFIES, p.modifies), ...lire(ENSEMBLE_PERSONNEL_FENETRE, p.fenetre)].sort().join('\n');
+  return [...lire(ENSEMBLE_PERSONNEL_MODIFIES, p.modifies), ...lire(ENSEMBLE_PERSONNEL_FENETRE, p.fenetre), ...lire(ENSEMBLE_PERSONNEL_CHEVAL, p.cheval)].sort().join('\n');
 }
 
 const ligneEvenementPersonnelFlux = z.object({
@@ -238,5 +244,5 @@ export function evenementsPersonnelsFlux(portee: PorteeUtilisateur, fenetre: Fen
     preparer(base, `SELECT ${COLONNES_EVENEMENT_PERSONNEL} ${ensemble} ORDER BY p.starts_at, p.id LIMIT ?`)
       .all(...valeurs, LIMITE_PAR_GROUPE)
       .map((ligne) => ligneEvenementPersonnelFlux.parse(ligne));
-  return [...lire(ENSEMBLE_PERSONNEL_MODIFIES, p.modifies), ...lire(ENSEMBLE_PERSONNEL_FENETRE, p.fenetre)];
+  return [...lire(ENSEMBLE_PERSONNEL_MODIFIES, p.modifies), ...lire(ENSEMBLE_PERSONNEL_FENETRE, p.fenetre), ...lire(ENSEMBLE_PERSONNEL_CHEVAL, p.cheval)];
 }

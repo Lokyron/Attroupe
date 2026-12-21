@@ -6,6 +6,8 @@ import { t } from '../i18n';
 export interface CalendrierMensuelSelecteurProps {
   /** Date sélectionnée (`AAAA-MM-JJ`). */
   readonly valeur: string;
+  /** Date de fin optionnelle (`AAAA-MM-JJ`) pour matérialiser une plage multi-jours sur le calendrier. */
+  readonly dateFin?: string | undefined;
   /** Appelé lors du clic sur un jour (`AAAA-MM-JJ`). */
   readonly onChange: (date: string) => void;
   /** Dates (`AAAA-MM-JJ`) qui comportent déjà au moins un événement ou créneau (point discret sous le chiffre). */
@@ -21,6 +23,7 @@ export interface CalendrierMensuelSelecteurProps {
  */
 export function CalendrierMensuelSelecteur({
   valeur,
+  dateFin,
   onChange,
   joursMarques,
   minDate,
@@ -90,7 +93,9 @@ export function CalendrierMensuelSelecteur({
         {lignes.flat().map((jour) => {
           const horsMois = jour.slice(0, 7) !== moisAffiche.slice(0, 7);
           const estAujourdhui = jour === aujourdHui;
-          const estSelectionne = jour === valeur;
+          const aPlage = dateFin !== undefined && dateFin !== '' && valeur !== '' && dateFin >= valeur;
+          const estSelectionne = jour === valeur || (aPlage && jour === dateFin);
+          const estDansPlage = aPlage && jour > valeur && jour < dateFin;
           const estDesactive = minDate !== undefined && jour < minDate;
           const estMarque = joursMarques?.has(jour) === true;
           return (
@@ -98,9 +103,9 @@ export function CalendrierMensuelSelecteur({
               key={jour}
               type="button"
               disabled={estDesactive}
-              className={`periode-jour calendrier-selecteur-jour${horsMois ? ' hors-mois' : ''}${estAujourdhui ? ' aujourdhui' : ''}${estSelectionne ? ' selectionne' : ''}`}
+              className={`periode-jour calendrier-selecteur-jour${horsMois ? ' hors-mois' : ''}${estAujourdhui ? ' aujourdhui' : ''}${estSelectionne ? ' selectionne' : ''}${estDansPlage ? ' dans-plage' : ''}`}
               aria-label={libelleJour(jour)}
-              aria-pressed={estSelectionne}
+              aria-pressed={estSelectionne || estDansPlage}
               aria-current={estAujourdhui ? 'date' : undefined}
               onClick={() => choisirJour(jour)}
             >

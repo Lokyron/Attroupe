@@ -7,7 +7,7 @@ import {
 } from '../api/agenda-personnel';
 import { listerEvenements, type Evenement } from '../api/evenements';
 import { ajouterJours, aujourdhui, grilleMois, jourDeDebut, joursDe, joursDeSemaine, moisVoisin } from '../agenda/dates';
-import { libelleHoraire, libelleJour, libelleJourCourt, libelleMois } from '../agenda/format';
+import { estMultiJours, libelleDateHoraire, libelleHoraire, libelleHoraireDansJour, libelleJour, libelleJourCourt, libelleMois, libellePlageCourte } from '../agenda/format';
 import { entreesDepuisGroupe } from '../agenda/grille-semaine-groupe';
 import type { EntreeGrille } from '../agenda/grille-semaine';
 import { ApercuEvenementDialog, type ApercuCible } from '../components/ApercuEvenementDialog';
@@ -40,14 +40,17 @@ function fenetre(vue: Vue, ancre: string, joursListe: number, passes: boolean): 
 function LigneEvenement({
   groupId,
   e,
+  jour,
   court,
   onChoisir,
 }: {
   groupId: string;
   e: Evenement;
+  jour?: string | undefined;
   court?: boolean;
   onChoisir?: ((e: Evenement) => void) | undefined;
 }) {
+  const horaire = jour !== undefined ? libelleHoraireDansJour(e, jour) : estMultiJours(e) ? libellePlageCourte(e) : libelleHoraire(e);
   return (
     <a
       className={`evenement${e.status === 'cancelled' ? ' evenement-annule' : ''}`}
@@ -60,7 +63,7 @@ function LigneEvenement({
       }}
     >
       <time className="evenement-heure" dateTime={e.starts_at}>
-        {libelleHoraire(e)}
+        {horaire}
       </time>{' '}
       {e.title}
       {e.status === 'cancelled' && court !== true && ` (${t('agenda.annule')})`}
@@ -170,7 +173,7 @@ export function Agenda({
       eventId: e.id,
       titre: e.title,
       nomGroupe: nomGroupe !== '' ? nomGroupe : undefined,
-      horaire: `${libelleJour(jourDeDebut(e))} · ${libelleHoraire(e)}`,
+      horaire: estMultiJours(e) ? libelleDateHoraire(e) : `${libelleJour(jourDeDebut(e))} · ${libelleHoraire(e)}`,
       lieu: e.location_name,
       lienComplet: lienEvenement(groupId, e.id),
     });
@@ -182,7 +185,7 @@ export function Agenda({
       creneauId: c.id,
       creneau: c,
       titre: c.title === '' ? t('agenda_perso.sans_titre') : c.title,
-      horaire: `${libelleJour(jourDeDebut(c))} · ${libelleHoraire(c)}`,
+      horaire: estMultiJours(c) ? libelleDateHoraire(c) : `${libelleJour(jourDeDebut(c))} · ${libelleHoraire(c)}`,
       lieu: c.location_name,
       lienComplet: lienAgendaPersonnel(c.id),
     });
@@ -192,7 +195,7 @@ export function Agenda({
     setApercu({
       sorte: 'perso',
       titre: d.title ?? t('agenda_perso.sans_titre'),
-      horaire: `${libelleJour(jourDeDebut(d))} · ${libelleHoraire(d)}`,
+      horaire: estMultiJours(d) ? libelleDateHoraire(d) : `${libelleJour(jourDeDebut(d))} · ${libelleHoraire(d)}`,
       lieu: d.location_name,
       description: d.description,
       fuseau: d.all_day ? undefined : d.time_zone,
@@ -372,7 +375,7 @@ export function Agenda({
                         {Number(jour.slice(8))}
                       </time>
                       {(parJour.get(jour) ?? []).map((e) => (
-                        <LigneEvenement key={e.id} groupId={groupId} e={e} court onChoisir={ouvrirEvenement} />
+                        <LigneEvenement key={e.id} groupId={groupId} e={e} jour={jour} court onChoisir={ouvrirEvenement} />
                       ))}
                       {disposVisibles.map((d) => (
                         <LigneDisponibilite

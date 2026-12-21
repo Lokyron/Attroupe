@@ -100,7 +100,7 @@ export function WidgetAgenda({
         };
 
   const ouvrirElement = (el: ElementCalendrier): void => {
-    const horaire = formaterDateEvenement(el.starts_at, el.all_day, el.time_zone);
+    const horaire = formaterDateEvenement(el.starts_at, el.all_day, el.time_zone, el.ends_at);
     const lienComplet = lienElementCalendrier(el);
     if (el.sorte === 'groupe') {
       setApercu({

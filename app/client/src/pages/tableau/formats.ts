@@ -1,6 +1,6 @@
 // Mise en forme des textes du tableau de bord (dates, montants, pastilles). Les dérivations de données, elles, sont dans selecteurs.ts.
 import { ajouterJours, jourDeDebut } from '../../agenda/dates';
-import { libelleHoraire } from '../../agenda/format';
+import { estMultiJours, libelleDateHoraire, libelleHoraire, libellePlageCourte } from '../../agenda/format';
 import { t, type CleTexte } from '../../i18n';
 import { exposantIntl, formaterMontantExposant } from '../../lib/montants';
 import { dateEnClair, partiesSolde, type ElementCalendrier, type PartieSolde, type SoldeGroupe, type StatutPresence } from './selecteurs';
@@ -21,7 +21,16 @@ export function formaterMontant(montantMineur: number, devise: string, avecSigne
  * Un événement « toute la journée » est une date sans heure, lue en UTC : sinon, sous un fuseau négatif,
  * le jour affiché serait la veille.
  */
-export function formaterDateEvenement(iso: string, touteLaJournee: boolean, fuseau: string): string {
+export function formaterDateEvenement(
+  iso: string,
+  touteLaJournee: boolean,
+  fuseau: string,
+  finIso?: string | null,
+): string {
+  if (finIso !== undefined && finIso !== null) {
+    const e = { all_day: touteLaJournee, starts_at: iso, ends_at: finIso, time_zone: fuseau };
+    if (estMultiJours(e)) return libellePlageCourte(e);
+  }
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   if (touteLaJournee) {
@@ -64,6 +73,7 @@ export function formaterDateRelative(el: ElementCalendrier, jourAujourdHui: stri
 
 /** Date d'un événement en toutes lettres (grande carte) ; la règle est dans `dateEnClair` (selecteurs.ts), ici seuls les textes. */
 export function formaterDateEnClair(el: ElementCalendrier, jourAujourdHui: string): string {
+  if (estMultiJours(el)) return libelleDateHoraire(el);
   return dateEnClair(el, jourAujourdHui, {
     aujourdhui: t('tableau.aujourdhui'),
     demain: t('tableau.demain'),

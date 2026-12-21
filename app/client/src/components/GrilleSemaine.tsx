@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
 import { ajouterJours } from '../agenda/dates';
-import { libelleHeure, libelleHoraire, libelleJour, libelleJourCourt } from '../agenda/format';
+import { estMultiJours, libelleHeure, libelleHoraire, libelleHoraireDansJour, libelleJour, libelleJourCourt, libellePlageCourte } from '../agenda/format';
 import {
   MINUTES_PAR_JOUR,
   composerSemaine,
@@ -48,11 +48,11 @@ function minuteDepuisPointeur(clientY: number, element: HTMLElement): number {
   return ratio * MINUTES_PAR_JOUR;
 }
 
-function ContenuEntree({ entree, masquerHoraire }: { entree: EntreeGrille; masquerHoraire: boolean }) {
+function ContenuEntree({ entree, jour, masquerHoraire }: { entree: EntreeGrille; jour: string; masquerHoraire: boolean }) {
   return (
     <>
       <time className={masquerHoraire ? 'sr-only' : 'semaine-heure'} dateTime={entree.starts_at}>
-        {libelleHoraire(entree)}
+        {libelleHoraireDansJour(entree, jour)}
       </time>{' '}
       <span className="semaine-titre">
         {entree.titre}
@@ -64,18 +64,21 @@ function ContenuEntree({ entree, masquerHoraire }: { entree: EntreeGrille; masqu
 
 function Bloc({
   entree,
+  jour,
   style,
   masquerHoraire = false,
   onChoisir,
 }: {
   entree: EntreeGrille;
+  jour: string;
   style?: StyleVariables;
   masquerHoraire?: boolean;
   onChoisir?: ((entree: EntreeGrille) => void) | undefined;
 }) {
   const classe = `semaine-bloc ${entree.genre === 'occupe' ? 'semaine-occupe' : `bordure-${entree.couleur}`}${entree.annule ? ' evenement-annule' : ''}`;
-  const titre = `${libelleHoraire(entree)} — ${entree.titre}`;
-  const contenu = <ContenuEntree entree={entree} masquerHoraire={masquerHoraire} />;
+  const libelle = estMultiJours(entree) ? libellePlageCourte(entree) : libelleHoraire(entree);
+  const titre = `${libelle} — ${entree.titre}`;
+  const contenu = <ContenuEntree entree={entree} jour={jour} masquerHoraire={masquerHoraire} />;
   return entree.lien === null ? (
     <div className={classe} style={style} title={titre}>
       {contenu}
@@ -324,7 +327,7 @@ export function GrilleSemaine({
             {placee.lignesBande > 0 && (
               <div className="semaine-bande">
                 {j.journee.map((entree) => (
-                  <Bloc key={entree.cle} entree={entree} masquerHoraire onChoisir={onChoisir} />
+                  <Bloc key={entree.cle} entree={entree} jour={j.jour} masquerHoraire onChoisir={onChoisir} />
                 ))}
               </div>
             )}
@@ -354,6 +357,7 @@ export function GrilleSemaine({
                 <Bloc
                   key={b.entree.cle}
                   entree={b.entree}
+                  jour={j.jour}
                   onChoisir={onChoisir}
                   style={{
                     '--decalage': b.decalage,

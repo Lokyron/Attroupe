@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   ajouterJours,
   debutSemaine,
+  estMultiJours,
   grilleMois,
   heureLocaleDepuisInstant,
   instantDepuisHeureLocale,
+  jourDeFin,
   joursDe,
   joursDeSemaine,
   moisVoisin,
@@ -71,5 +73,22 @@ describe('jours touchés par un événement', () => {
   it('une période s’étend sur chacun de ses jours', () => {
     expect(joursDe({ all_day: true, starts_at: '2027-02-27', ends_at: '2027-03-01', time_zone: 'Europe/Paris' })).toEqual(['2027-02-27', '2027-02-28', '2027-03-01']);
     expect(joursDe({ all_day: false, starts_at: '2027-03-20T20:00:00Z', ends_at: '2027-03-21T03:00:00Z', time_zone: 'UTC' })).toEqual(['2027-03-20', '2027-03-21']);
+  });
+});
+
+describe('détection multi-jours', () => {
+  const voyage = {
+    all_day: false,
+    starts_at: '2026-12-30T17:00:00Z', // 18:00 à Paris
+    ends_at: '2027-01-02T13:00:00Z', // 14:00 à Paris
+    time_zone: 'Europe/Paris',
+  };
+
+  it('détecte si un événement s’étend sur plusieurs jours dans son fuseau', () => {
+    expect(estMultiJours(voyage)).toBe(true);
+    expect(jourDeFin(voyage)).toBe('2027-01-02');
+    expect(estMultiJours({ all_day: true, starts_at: '2026-12-30', ends_at: '2027-01-02', time_zone: 'Europe/Paris' })).toBe(true);
+    expect(estMultiJours({ all_day: true, starts_at: '2026-12-30', ends_at: '2026-12-30', time_zone: 'Europe/Paris' })).toBe(false);
+    expect(estMultiJours({ all_day: false, starts_at: '2026-12-30T17:00:00Z', ends_at: '2026-12-30T21:00:00Z', time_zone: 'Europe/Paris' })).toBe(false);
   });
 });

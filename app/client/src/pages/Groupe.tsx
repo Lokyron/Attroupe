@@ -1619,7 +1619,7 @@ export function Groupe({
                     {evenements.slice(0, 4).map(({ evenement: ev, detail, presences }) => {
                       const statut: StatutPresence = detail?.ma_presence?.status ?? null;
                       const nbAttendus = presences?.compteurs.attendus ?? 0;
-                      const infoDate = formaterDateEvenement(ev.starts_at, ev.all_day, ev.time_zone);
+                      const infoDate = formaterDateEvenement(ev.starts_at, ev.all_day, ev.time_zone, ev.ends_at);
                       const infoLieuOuAttendus =
                         ev.location_name !== null
                           ? ev.location_name
@@ -1866,7 +1866,7 @@ export function Groupe({
                               <div style={{ minWidth: 0 }}>
                                 <div className="text-xs m-muted">
                                   {t('commun.paire_puce', {
-                                    a: formaterDateEvenement(ev.starts_at, ev.all_day, ev.time_zone),
+                                    a: formaterDateEvenement(ev.starts_at, ev.all_day, ev.time_zone, ev.ends_at),
                                     b: t(cleAccord('tableau.prochain_presents', nbAttendus), { n: String(nbAttendus) }),
                                   })}
                                 </div>

@@ -103,3 +103,15 @@ export function joursDe(e: EvenementDates): string[] {
   for (let j = debut; j <= fin && jours.length < 62; j = ajouterJours(j, 1)) jours.push(j);
   return jours;
 }
+
+/** Jour civil de fin d'un événement dans son fuseau, ou son jour de début si `ends_at` est absent. */
+export function jourDeFin(e: EvenementDates): string {
+  if (e.ends_at === null) return jourDeDebut(e);
+  return e.all_day ? e.ends_at : heureLocaleDepuisInstant(e.ends_at, e.time_zone).slice(0, 10);
+}
+
+/** Indique si l'événement s'étend sur au moins deux jours civils distincts. */
+export function estMultiJours(e: EvenementDates): boolean {
+  if (e.ends_at === null) return false;
+  return jourDeFin(e) > jourDeDebut(e);
+}

@@ -78,8 +78,7 @@ export function ChampsPeriode({ journee, debut, fin, onDebut, onFin, cleLibelleD
       return;
     }
     const d = dateFin !== '' ? dateFin : dateDebut !== '' ? dateDebut : aujourdHui;
-    const nouvelleFin = `${d}T${nouvelleHeure}`;
-    onFin(debut !== '' && nouvelleFin < debut ? debut : nouvelleFin);
+    onFin(`${d}T${nouvelleHeure}`);
   };
 
   return (
@@ -117,14 +116,16 @@ export function ChampsPeriode({ journee, debut, fin, onDebut, onFin, cleLibelleD
           {lignes.flat().map((jour) => {
             const horsMois = jour.slice(0, 7) !== moisAffiche.slice(0, 7);
             const estAujourdhui = jour === aujourdHui;
-            const estSelectionne = jour === dateDebut;
+            const aPlage = dateDebut !== '' && dateFin !== '' && dateFin >= dateDebut;
+            const estSelectionne = jour === dateDebut || (aPlage && jour === dateFin);
+            const estDansPlage = aPlage && jour > dateDebut && jour < dateFin;
             return (
               <button
                 key={jour}
                 type="button"
-                className={`periode-jour${horsMois ? ' hors-mois' : ''}${estAujourdhui ? ' aujourdhui' : ''}${estSelectionne ? ' selectionne' : ''}`}
+                className={`periode-jour${horsMois ? ' hors-mois' : ''}${estAujourdhui ? ' aujourdhui' : ''}${estSelectionne ? ' selectionne' : ''}${estDansPlage ? ' dans-plage' : ''}`}
                 aria-label={libelleJour(jour)}
-                aria-pressed={estSelectionne}
+                aria-pressed={estSelectionne || estDansPlage}
                 aria-current={estAujourdhui ? 'date' : undefined}
                 onClick={() => choisirJour(jour)}
               >
@@ -137,7 +138,11 @@ export function ChampsPeriode({ journee, debut, fin, onDebut, onFin, cleLibelleD
 
       <div className="periode-creneau">
         <p className={`periode-date-selectionnee${dateDebut === '' ? ' discret' : ''}`}>
-          {dateDebut !== '' ? libelleJour(dateDebut) : t('periode.aucune_date')}
+          {dateDebut === ''
+            ? t('periode.aucune_date')
+            : dateFin !== '' && dateFin > dateDebut
+              ? t('agenda.du_au', { du: libelleJour(dateDebut), au: libelleJour(dateFin) })
+              : libelleJour(dateDebut)}
         </p>
 
         <div className="periode-champ-groupe">

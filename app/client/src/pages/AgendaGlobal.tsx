@@ -1473,7 +1473,7 @@ export function AgendaGlobal({
                                   <span className="text-xs fw-600 text-muted">
                                     {t('commun.paire_puce', {
                                       a: el.group_name,
-                                      b: formaterDateEvenement(el.starts_at, el.all_day, el.time_zone),
+                                      b: formaterDateEvenement(el.starts_at, el.all_day, el.time_zone, el.ends_at),
                                     })}
                                   </span>
                                 </span>
@@ -1486,7 +1486,7 @@ export function AgendaGlobal({
                               <span className="text-xs text-muted" style={{ display: 'block' }}>
                                 {el.sorte === 'groupe'
                                   ? (el.location_name ?? '')
-                                  : formaterDateEvenement(el.starts_at, el.all_day, el.time_zone)}
+                                  : formaterDateEvenement(el.starts_at, el.all_day, el.time_zone, el.ends_at)}
                               </span>
                             </button>
                             <div className="flex gap-2">

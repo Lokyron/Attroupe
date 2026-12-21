@@ -109,7 +109,7 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
   };
 
   const ouvrirElement = (el: ElementCalendrier): void => {
-    const horaire = formaterDateEvenement(el.starts_at, el.all_day, el.time_zone);
+    const horaire = formaterDateEvenement(el.starts_at, el.all_day, el.time_zone, el.ends_at);
     const lienComplet = lienElementCalendrier(el);
     if (el.sorte === 'groupe') {
       setApercu({
@@ -460,7 +460,7 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
                           >
                             {el.title}
                           </a>
-                          <p className="text-xs m-muted">{formaterDateEvenement(el.starts_at, el.all_day, el.time_zone)}</p>
+                          <p className="text-xs m-muted">{formaterDateEvenement(el.starts_at, el.all_day, el.time_zone, el.ends_at)}</p>
                         </div>
                         <div className="m-todo-actions">
                           <button
@@ -773,7 +773,7 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
                                   <span className="text-xs fw-600 text-muted">
                                     {t('commun.paire_puce', {
                                       a: ev.sorte === 'groupe' ? ev.group_name : t('tableau.badge_perso'),
-                                      b: formaterDateEvenement(ev.starts_at, ev.all_day, ev.time_zone),
+                                      b: formaterDateEvenement(ev.starts_at, ev.all_day, ev.time_zone, ev.ends_at),
                                     })}
                                   </span>
                                 </div>
@@ -877,7 +877,7 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
                               <span className="text-xxs text-muted">
                                 {t('commun.paire_puce', {
                                   a: el.group_name,
-                                  b: formaterDateEvenement(el.starts_at, el.all_day, el.time_zone),
+                                  b: formaterDateEvenement(el.starts_at, el.all_day, el.time_zone, el.ends_at),
                                 })}
                               </span>
                             </a>

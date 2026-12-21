@@ -2,8 +2,8 @@ import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'rea
 import { verifierConflitsAgenda, type ConflitHoraire } from '../api/agenda';
 import { creerCreneauPersonnel } from '../api/agenda-personnel';
 import { creerEvenement } from '../api/evenements';
-import { aujourdhui, instantDepuisHeureLocale, jourDeDebut } from '../agenda/dates';
-import { libelleHoraire, libelleJour } from '../agenda/format';
+import { aujourdhui, instantDepuisHeureLocale } from '../agenda/dates';
+import { libelleJour, libellePlageCourte } from '../agenda/format';
 import { useSoumission } from '../hooks/useSoumission';
 import { t } from '../i18n';
 import { cleAccord } from '../lib/pluriel';
@@ -330,11 +330,18 @@ export function CreationEvenementModal({
 
       <div className="creation-date-bloc">
         <div className="creation-date-entete">
-          <span className="form-label">{t('creation_evenement.date_label')}</span>
-          <span className="creation-date-valeur">{libelleJour(dateDebut)}</span>
+          <span className="form-label">
+            {dateFin !== '' && dateFin > dateDebut ? t('creation_evenement.date_debut') : t('creation_evenement.date_label')}
+          </span>
+          <span className="creation-date-valeur">
+            {dateFin !== '' && dateFin > dateDebut
+              ? t('agenda.du_au', { du: libelleJour(dateDebut), au: libelleJour(dateFin) })
+              : libelleJour(dateDebut)}
+          </span>
         </div>
         <CalendrierMensuelSelecteur
           valeur={dateDebut}
+          dateFin={dateFin}
           onChange={(nouvelleDate) => {
             setDateDebut(nouvelleDate);
             if (dateFin !== '' && dateFin < nouvelleDate) setDateFin(nouvelleDate);
@@ -353,25 +360,36 @@ export function CreationEvenementModal({
       </label>
 
       {!journee ? (
-        <div className="grille-champs-2">
+        <>
+          <div className="grille-champs-2">
+            <label className="form-field">
+              <span className="form-label">{t('creation_evenement.heure_debut')}</span>
+              <input
+                type="time"
+                value={heureDebut}
+                onChange={(e) => setHeureDebut(e.target.value)}
+                required
+              />
+            </label>
+            <label className="form-field">
+              <span className="form-label">{t('creation_evenement.heure_fin')}</span>
+              <input
+                type="time"
+                value={heureFin}
+                onChange={(e) => setHeureFin(e.target.value)}
+              />
+            </label>
+          </div>
           <label className="form-field">
-            <span className="form-label">{t('creation_evenement.heure_debut')}</span>
+            <span className="form-label">{t('creation_evenement.date_fin')}</span>
             <input
-              type="time"
-              value={heureDebut}
-              onChange={(e) => setHeureDebut(e.target.value)}
-              required
+              type="date"
+              value={dateFin}
+              min={dateDebut}
+              onChange={(e) => setDateFin(e.target.value)}
             />
           </label>
-          <label className="form-field">
-            <span className="form-label">{t('creation_evenement.heure_fin')}</span>
-            <input
-              type="time"
-              value={heureFin}
-              onChange={(e) => setHeureFin(e.target.value)}
-            />
-          </label>
-        </div>
+        </>
       ) : (
         <label className="form-field">
           <span className="form-label">{t('creation_evenement.date_fin')}</span>
@@ -391,7 +409,7 @@ export function CreationEvenementModal({
           </p>
           <ul className="creation-conflits-liste">
             {conflits.map((c) => {
-              const horaire = `${libelleJour(jourDeDebut(c), { day: 'numeric', month: 'short' })} · ${libelleHoraire(c)}`;
+              const horaire = libellePlageCourte(c);
               const source = c.kind === 'group' && c.group_name !== null ? c.group_name : t('tableau.badge_perso');
               return (
                 <li key={`${c.kind}-${c.id}`}>
@@ -416,17 +434,6 @@ export function CreationEvenementModal({
       <details className="creation-details">
         <summary className="creation-details-resume">{t('creation_evenement.details_optionnels')}</summary>
         <div className={estTelephone ? 'm-stack' : 'form-stack'} style={{ marginTop: 'var(--espace-3)' }}>
-          {!journee && (
-            <label className="form-field">
-              <span className="form-label">{t('creation_evenement.date_fin')}</span>
-              <input
-                type="date"
-                value={dateFin}
-                min={dateDebut}
-                onChange={(e) => setDateFin(e.target.value)}
-              />
-            </label>
-          )}
           <label className="form-field">
             <span className="form-label">{t('evenement_form.description')}</span>
             <textarea

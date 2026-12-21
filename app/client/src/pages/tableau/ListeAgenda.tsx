@@ -39,7 +39,7 @@ export function ListeAgenda({
               </div>
               <strong className="ligne-titre">{el.title}</strong>
               <span className="ligne-meta">
-                {formaterDateEvenement(el.starts_at, el.all_day, el.time_zone)}
+                {formaterDateEvenement(el.starts_at, el.all_day, el.time_zone, el.ends_at)}
                 {el.location_name !== null ? ` · ${el.location_name}` : ''}
               </span>
             </div>

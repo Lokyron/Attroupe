@@ -7838,6 +7838,18 @@ dialog.scanner-qr-dialog::backdrop {
   box-shadow: var(--ombre-primaire-s);
 }
 
+.periode-jour.dans-plage {
+  background: color-mix(in srgb, var(--primaire) 18%, transparent);
+  border-color: color-mix(in srgb, var(--primaire) 35%, transparent);
+  color: var(--texte);
+  font-weight: 600;
+}
+
+.periode-jour.dans-plage:hover {
+  background: color-mix(in srgb, var(--primaire) 28%, transparent);
+  border-color: var(--primaire-bord-survol);
+}
+
 .periode-creneau {
   display: grid;
   gap: var(--espace-3);
