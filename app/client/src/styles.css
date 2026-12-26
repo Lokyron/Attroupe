@@ -4025,9 +4025,23 @@ a.bouton-compact {
   gap: var(--espace-2-5);
 }
 
-.fil-message {
+.fil-message-ligne {
   align-self: flex-start;
-  max-width: min(88%, 38rem);
+  max-width: min(94%, 40rem);
+  display: flex;
+  align-items: center;
+  gap: var(--espace-1-5);
+}
+
+.fil-message-ligne.est-mien {
+  align-self: flex-end;
+  flex-direction: row-reverse;
+}
+
+.fil-message {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
   display: grid;
   gap: var(--espace-1);
   padding: var(--espace-2-5) var(--espace-3-5);
@@ -4038,7 +4052,6 @@ a.bouton-compact {
 }
 
 .fil-message-mien {
-  align-self: flex-end;
   border-radius: var(--rayon-l) var(--rayon-l) var(--rayon-xs) var(--rayon-l);
   background: var(--bulle-message-mien-fond);
   border-color: var(--primaire-bord-survol);
@@ -4083,25 +4096,19 @@ a.bouton-compact {
   gap: var(--espace-1);
 }
 
-.fil-reactions-zone {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: var(--espace-1);
-  margin-top: 2px;
-}
-
 .fil-reactions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.3rem;
+  margin-top: 2px;
 }
 
 .fil-reaction-pastille,
 .fil-reaction-ajouter {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.25rem;
   min-height: 1.65rem;
   padding: 0.15rem 0.5rem;
@@ -4112,11 +4119,12 @@ a.bouton-compact {
   font-size: var(--taille-xs);
   line-height: 1.2;
   cursor: pointer;
-  transition: background-color var(--transition-rapide), border-color var(--transition-rapide);
+  transition: background-color var(--transition-rapide), border-color var(--transition-rapide), opacity var(--transition-rapide);
 }
 
 .fil-reaction-pastille:hover,
-.fil-reaction-ajouter:hover {
+.fil-reaction-ajouter:hover,
+.fil-reaction-ajouter:focus-visible {
   background: var(--surface-douce);
   border-color: var(--primaire-trait);
 }
@@ -4129,8 +4137,24 @@ a.bouton-compact {
 }
 
 .fil-reaction-ajouter {
+  flex-shrink: 0;
+  width: 1.85rem;
+  height: 1.85rem;
+  padding: 0;
   color: var(--texte-doux);
-  padding: 0.15rem 0.45rem;
+  opacity: 0.85;
+}
+
+@media (hover: hover) {
+  .fil-reaction-ajouter {
+    opacity: 0.45;
+  }
+
+  .fil-message-ligne:hover .fil-reaction-ajouter,
+  .fil-reaction-ajouter:focus-visible,
+  .fil-reaction-ajouter[aria-expanded='true'] {
+    opacity: 1;
+  }
 }
 
 .fil-reaction-compte {
@@ -4138,6 +4162,7 @@ a.bouton-compact {
 }
 
 .fil-reaction-barre {
+  align-self: flex-start;
   display: flex;
   flex-direction: column;
   gap: var(--espace-1);
@@ -4146,7 +4171,11 @@ a.bouton-compact {
   background: var(--surface);
   border: 1px solid var(--bordure);
   box-shadow: var(--ombre);
-  max-width: 100%;
+  max-width: min(94%, 22rem);
+}
+
+.fil-reaction-barre.est-mien {
+  align-self: flex-end;
 }
 
 .fil-reaction-rapides {
