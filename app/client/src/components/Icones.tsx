@@ -255,3 +255,34 @@ export function IconeHorloge(props: PropsIcone) {
     </Base>
   );
 }
+
+export function IconeReagir(props: PropsIcone) {
+  return (
+    <Base {...props}>
+      <path d="M22 11v1a10 10 0 1 1-9-10" />
+      <path d="M8 14s1.5 2 4 2 4-2 4-2" />
+      <line x1="9" y1="9" x2="9.01" y2="9" />
+      <line x1="15" y1="9" x2="15.01" y2="9" />
+      <path d="M16 5h6" />
+      <path d="M19 2v6" />
+    </Base>
+  );
+}
+
+export function IconeRepondre(props: PropsIcone) {
+  return (
+    <Base {...props}>
+      <polyline points="9 17 4 12 9 7" />
+      <path d="M20 18v-2a4 4 0 0 0-4-4H4" />
+    </Base>
+  );
+}
+
+export function IconeCrayon(props: PropsIcone) {
+  return (
+    <Base {...props}>
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+    </Base>
+  );
+}

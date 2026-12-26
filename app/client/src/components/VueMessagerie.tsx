@@ -2,11 +2,11 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { ApercuReponseMessage, ReactionMessage } from '../api/fils';
 import { useSoumission } from '../hooks/useSoumission';
 import { t } from '../i18n';
+import { CATALOGUE_EMOJIS, EMOJIS_RAPIDES, formaterCorpsMessage } from '../lib/formatage-message';
 import { DialogueConfirmation } from './DialogueConfirmation';
 import { Erreur, messageDe } from './Erreur';
-import { IconePoubelle } from './Icones';
+import { IconeCrayon, IconePoubelle, IconeReagir, IconeRepondre } from './Icones';
 
-const EMOJIS_RAPIDES = ['👍', '❤️', '😂', '😮', '🎉'] as const;
 const MOTIF_EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u;
 
 function estEmojiValide(valeur: string): boolean {
@@ -227,7 +227,7 @@ export function VueMessagerie<T extends MessageChat>({
     };
     const surClicExterieur = (e: MouseEvent): void => {
       const cible = e.target;
-      if (cible instanceof Element && cible.closest('.fil-reaction-barre, .fil-reaction-ajouter') === null) {
+      if (cible instanceof Element && cible.closest('.fil-reaction-barre, .fil-outils-exterieurs') === null) {
         setReactionOuverteId(null);
         setEmojiLibre('');
       }
@@ -315,13 +315,28 @@ export function VueMessagerie<T extends MessageChat>({
           <p className="discret">{t('fil.aucun_message')}</p>
         ) : (
           <ul className="fil-messages" role="log" aria-live="polite" aria-relevant="additions">
-            {messages.map((m) => {
+            {messages.map((m, idx) => {
               const estAuteur = estMien(m);
               const modifiable = peutModifier(m);
               const supprimable = peutSupprimer(m);
               const afficherSeparateur = premierNonLuId === m.id;
+              const precedent = idx > 0 ? messages[idx - 1] : undefined;
+              const memeBloc =
+                !afficherSeparateur &&
+                precedent !== undefined &&
+                precedent.author_name === m.author_name &&
+                estMien(precedent) === estAuteur &&
+                Date.parse(m.created_at) - Date.parse(precedent.created_at) <= 5 * 60 * 1000;
+              const recherche = emojiLibre.trim().toLowerCase();
+              const emojisFiltres = CATALOGUE_EMOJIS.filter(
+                (item) => recherche === '' || item.motsCles.includes(recherche) || item.emoji === recherche,
+              );
               return (
-                <li key={m.id} id={`msg-${m.id}`} className="fil-item-enveloppe">
+                <li
+                  key={m.id}
+                  id={`msg-${m.id}`}
+                  className={`fil-item-enveloppe${memeBloc ? '' : ' nouveau-bloc'}`}
+                >
                   {afficherSeparateur && (
                     <div ref={separateurRef} className="fil-separateur-nouveaux" role="separator">
                       <span>{t('fil.nouveaux_messages')}</span>
@@ -329,7 +344,8 @@ export function VueMessagerie<T extends MessageChat>({
                   )}
                   <div className={`fil-message-ligne${estAuteur ? ' est-mien' : ''}`}>
                     <div
-                      className={`fil-message${estAuteur ? ' fil-message-mien' : ''}`}
+                      className={`fil-message${estAuteur ? ' fil-message-mien' : ''}${memeBloc ? ' suite-bloc' : ''}`}
+                      title={memeBloc ? `${m.author_name} — ${horodatage(m.created_at)}` : undefined}
                       onPointerDown={
                         onReagir !== undefined && editionId !== m.id
                           ? (e) => {
@@ -358,13 +374,15 @@ export function VueMessagerie<T extends MessageChat>({
                       onPointerUp={annulerAppuiLong}
                       onPointerCancel={annulerAppuiLong}
                     >
-                      <div className="fil-message-entete">
-                        <strong className="fil-message-auteur">{m.author_name}</strong>
-                        <span className="fil-message-heure">
-                          <time dateTime={m.created_at}>{horodatage(m.created_at)}</time>
-                          {m.edited_at !== null && ` ${t('fil.modifie')}`}
-                        </span>
-                      </div>
+                      {!memeBloc && (
+                        <div className="fil-message-entete">
+                          <strong className="fil-message-auteur">{m.author_name}</strong>
+                          <span className="fil-message-heure">
+                            <time dateTime={m.created_at}>{horodatage(m.created_at)}</time>
+                            {m.edited_at !== null && ` ${t('fil.modifie')}`}
+                          </span>
+                        </div>
+                      )}
                       {editionId === m.id ? (
                         <form onSubmit={enregistrerEdition} className="formulaire">
                           <textarea
@@ -401,7 +419,7 @@ export function VueMessagerie<T extends MessageChat>({
                               </span>
                             </button>
                           )}
-                          <p className="fil-message-corps">{m.body}</p>
+                          <p className="fil-message-corps">{formaterCorpsMessage(m.body)}</p>
                         </>
                       )}
                       {editionId !== m.id && m.reactions !== undefined && m.reactions.length > 0 && (
@@ -426,57 +444,63 @@ export function VueMessagerie<T extends MessageChat>({
                           ))}
                         </div>
                       )}
-                      {editionId !== m.id && (
-                        <div className="fil-message-actions">
+                    </div>
+                    {editionId !== m.id && (
+                      <div className={`fil-outils-exterieurs${reactionOuverteId === m.id ? ' ouvert' : ''}`}>
+                        {onReagir !== undefined && (
                           <button
                             type="button"
-                            className="bouton-lien"
+                            className="fil-reaction-ajouter"
+                            aria-label={t('fil.reagir')}
+                            title={t('fil.reagir')}
+                            aria-expanded={reactionOuverteId === m.id}
                             onClick={() => {
-                              setReponseA(m);
-                              requestAnimationFrame(() => compositeurRef.current?.focus());
+                              setEmojiLibre('');
+                              setReactionOuverteId((courant) => (courant === m.id ? null : m.id));
                             }}
                           >
-                            {t('fil.repondre')}
+                            <IconeReagir className="icone-mini" />
                           </button>
-                          {modifiable && (
-                            <button
-                              type="button"
-                              className="bouton-lien"
-                              onClick={() => {
-                                setEditionId(m.id);
-                                setEditionCorps(m.body);
-                              }}
-                            >
-                              {t('fil.modifier')}
-                            </button>
-                          )}
-                          {supprimable && (
-                            <button
-                              type="button"
-                              className="bouton-icone-discret"
-                              aria-label={`${t('fil.supprimer')} ${m.author_name}`}
-                              disabled={suppression.enCours}
-                              onClick={() => setASupprimer(m.id)}
-                            >
-                              <IconePoubelle className="icone-mini" />
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                    {onReagir !== undefined && editionId !== m.id && (
-                      <button
-                        type="button"
-                        className="fil-reaction-ajouter"
-                        aria-label={t('fil.reagir')}
-                        aria-expanded={reactionOuverteId === m.id}
-                        onClick={() => {
-                          setEmojiLibre('');
-                          setReactionOuverteId((courant) => (courant === m.id ? null : m.id));
-                        }}
-                      >
-                        {t('fil.reaction_bouton_symbole')}
-                      </button>
+                        )}
+                        <button
+                          type="button"
+                          className="fil-reaction-ajouter"
+                          aria-label={t('fil.repondre')}
+                          title={t('fil.repondre')}
+                          onClick={() => {
+                            setReponseA(m);
+                            requestAnimationFrame(() => compositeurRef.current?.focus());
+                          }}
+                        >
+                          <IconeRepondre className="icone-mini" />
+                        </button>
+                        {modifiable && (
+                          <button
+                            type="button"
+                            className="fil-reaction-ajouter"
+                            aria-label={t('fil.modifier')}
+                            title={t('fil.modifier')}
+                            onClick={() => {
+                              setEditionId(m.id);
+                              setEditionCorps(m.body);
+                            }}
+                          >
+                            <IconeCrayon className="icone-mini" />
+                          </button>
+                        )}
+                        {supprimable && (
+                          <button
+                            type="button"
+                            className="fil-reaction-ajouter"
+                            aria-label={`${t('fil.supprimer')} ${m.author_name}`}
+                            title={t('fil.supprimer')}
+                            disabled={suppression.enCours}
+                            onClick={() => setASupprimer(m.id)}
+                          >
+                            <IconePoubelle className="icone-mini" />
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
                   {reactionOuverteId === m.id && (
@@ -510,14 +534,31 @@ export function VueMessagerie<T extends MessageChat>({
                           type="text"
                           value={emojiLibre}
                           maxLength={32}
-                          aria-label={t('fil.emoji_libre_placeholder')}
-                          placeholder={t('fil.emoji_libre_placeholder')}
+                          aria-label={t('fil.emoji_recherche_placeholder')}
+                          placeholder={t('fil.emoji_recherche_placeholder')}
                           onChange={(e) => setEmojiLibre(e.target.value)}
                         />
-                        <button type="submit" className="bouton-compact">
-                          {t('fil.emoji_envoyer')}
-                        </button>
+                        {estEmojiValide(emojiLibre.trim()) && (
+                          <button type="submit" className="bouton-compact">
+                            {t('fil.emoji_envoyer')}
+                          </button>
+                        )}
                       </form>
+                      {emojisFiltres.length > 0 && (
+                        <div className="fil-reaction-grille">
+                          {emojisFiltres.map((item) => (
+                            <button
+                              key={item.emoji}
+                              type="button"
+                              className="fil-reaction-choix"
+                              aria-label={item.emoji}
+                              onClick={() => void envoyerReaction(m.id, item.emoji)}
+                            >
+                              {item.emoji}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
                 </li>

@@ -636,6 +636,7 @@
   "fil.reagir": "Réagir au message",
   "fil.reaction_bouton_symbole": "☺+",
   "fil.emoji_libre_placeholder": "Autre emoji…",
+  "fil.emoji_recherche_placeholder": "Rechercher (ex : fête, rire) ou coller…",
   "fil.emoji_envoyer": "Ajouter cet emoji",
   "fil.emoji_invalide": "Saisissez un seul emoji valide.",
   "fil.reaction_retirer": "Retirer la réaction {emoji} ({compte})",
