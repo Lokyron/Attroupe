@@ -150,6 +150,7 @@ export function VueMessagerie<T extends MessageChat>({
   const zoneScrollRef = useRef<HTMLDivElement>(null);
   const separateurRef = useRef<HTMLDivElement>(null);
   const basRef = useRef<HTMLDivElement>(null);
+  const barreReactionRef = useRef<HTMLDivElement>(null);
 
   const scrollInitialFait = useRef(false);
   const dernierMarqueId = useRef<string | null | undefined>(undefined);
@@ -210,6 +211,9 @@ export function VueMessagerie<T extends MessageChat>({
 
   useEffect(() => {
     if (reactionOuverteId === null) return;
+    const idFrame = requestAnimationFrame(() => {
+      barreReactionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+    });
     const surTouche = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') {
         setReactionOuverteId(null);
@@ -226,6 +230,7 @@ export function VueMessagerie<T extends MessageChat>({
     document.addEventListener('keydown', surTouche);
     document.addEventListener('mousedown', surClicExterieur);
     return () => {
+      cancelAnimationFrame(idFrame);
       document.removeEventListener('keydown', surTouche);
       document.removeEventListener('mousedown', surClicExterieur);
     };
@@ -436,6 +441,7 @@ export function VueMessagerie<T extends MessageChat>({
                   </div>
                   {reactionOuverteId === m.id && (
                     <div
+                      ref={barreReactionRef}
                       className={`fil-reaction-barre${estAuteur ? ' est-mien' : ''}`}
                       role="group"
                       aria-label={t('fil.reagir')}

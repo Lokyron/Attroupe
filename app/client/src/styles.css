@@ -4161,8 +4161,22 @@ a.bouton-compact {
   font-variant-numeric: tabular-nums;
 }
 
+@keyframes apparition-barre-reaction {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .fil-reaction-barre {
   align-self: flex-start;
+  transform-origin: top left;
+  scroll-margin-top: var(--espace-4);
+  scroll-margin-bottom: 6rem;
   display: flex;
   flex-direction: column;
   gap: var(--espace-1);
@@ -4172,10 +4186,18 @@ a.bouton-compact {
   border: 1px solid var(--bordure);
   box-shadow: var(--ombre);
   max-width: min(94%, 22rem);
+  animation: apparition-barre-reaction 220ms cubic-bezier(0.22, 1.28, 0.36, 1) both;
 }
 
 .fil-reaction-barre.est-mien {
   align-self: flex-end;
+  transform-origin: top right;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fil-reaction-barre {
+    animation: none;
+  }
 }
 
 .fil-reaction-rapides {
@@ -4195,12 +4217,17 @@ a.bouton-compact {
   background: transparent;
   font-size: 1.1rem;
   cursor: pointer;
-  transition: background-color var(--transition-rapide), border-color var(--transition-rapide);
+  transition: background-color var(--transition-rapide), border-color var(--transition-rapide), transform var(--transition-rapide);
 }
 
 .fil-reaction-choix:hover {
   background: var(--surface-douce);
   border-color: var(--bordure);
+  transform: scale(1.16);
+}
+
+.fil-reaction-choix:active {
+  transform: scale(0.96);
 }
 
 .fil-reaction-saisie {
