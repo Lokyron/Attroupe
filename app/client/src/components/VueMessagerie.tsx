@@ -500,34 +500,6 @@ export function VueMessagerie<T extends MessageChat>({
                       role="menu"
                       aria-label={t('fil.plus_actions')}
                     >
-                      {onReagir !== undefined && (
-                        <div className="fil-reaction-rapides">
-                          {EMOJIS_RAPIDES.map((emoji) => (
-                            <button
-                              key={emoji}
-                              type="button"
-                              className="fil-reaction-choix"
-                              aria-label={emoji}
-                              onClick={() => void envoyerReaction(m.id, emoji)}
-                            >
-                              {emoji}
-                            </button>
-                          ))}
-                          <button
-                            type="button"
-                            className="fil-reaction-choix fil-reaction-plus"
-                            aria-label={t('fil.plus_emojis')}
-                            title={t('fil.plus_emojis')}
-                            onClick={() => {
-                              setMenuMessageId(null);
-                              setEmojiLibre('');
-                              setReactionOuverteId(m.id);
-                            }}
-                          >
-                            <IconeReagir className="icone-mini" />
-                          </button>
-                        </div>
-                      )}
                       <div className="fil-menu-contextuel-actions">
                         <button
                           type="button"
