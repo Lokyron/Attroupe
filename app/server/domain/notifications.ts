@@ -16,6 +16,8 @@ export const GENRES_NOTIFICATION = [
   'task_assigned',
   'message_posted',
   'direct_message_posted',
+  'message_reaction',
+  'direct_message_reaction',
   'expense_added',
   'expense_updated',
   'expense_deleted',

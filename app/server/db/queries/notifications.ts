@@ -232,7 +232,7 @@ export function marquerNotificationsParSujetLues(
     if (cible.threadId !== undefined) {
       total += preparer(
         base,
-        "UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL AND kind = 'message_posted' AND json_extract(payload_json, '$.thread_id') = ?",
+        "UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL AND kind IN ('message_posted', 'message_reaction') AND json_extract(payload_json, '$.thread_id') = ?",
       ).run(maintenant, portee.userId, cible.threadId).changes;
       total += preparer(
         base,
@@ -242,7 +242,7 @@ export function marquerNotificationsParSujetLues(
     if (cible.conversationId !== undefined) {
       total += preparer(
         base,
-        "UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL AND kind = 'direct_message_posted' AND json_extract(payload_json, '$.conversation_id') = ?",
+        "UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL AND kind IN ('direct_message_posted', 'direct_message_reaction') AND json_extract(payload_json, '$.conversation_id') = ?",
       ).run(maintenant, portee.userId, cible.conversationId).changes;
     }
     if (cible.eventId !== undefined) {

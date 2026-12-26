@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  basculerReactionDansFil,
   creerFilLibreDansGroupe,
   listerFilsDuGroupe,
   listerMessagesDuFil,
@@ -14,6 +15,7 @@ import { lireLectureConversation } from '../../db/queries/conversations.js';
 import { marquerSujetLu } from '../../services/notifications.js';
 import { parametre } from '../parametres.js';
 import { schemaCreationFil, schemaMessage, schemaRequeteMessages } from '../schemas/fils.js';
+import { schemaReaction } from '../schemas/reaction.js';
 import { analyser } from '../schemas/valider.js';
 
 // /api/groupes/:groupId/fils (lot 10). `exigerAppartenance` est déjà posé sur le routeur parent.
@@ -59,6 +61,11 @@ export function routesFils(contexte: Contexte): Router {
   routeur.delete('/:filId/messages/:messageId', (req, res) => {
     supprimerMessageDansFil(contexte, scopeDe(req), parametre(req, 'filId'), parametre(req, 'messageId'));
     res.json({ ok: true });
+  });
+
+  routeur.post('/:filId/messages/:messageId/reactions', (req, res) => {
+    const { emoji } = analyser(schemaReaction, req.body);
+    res.json(basculerReactionDansFil(contexte, scopeDe(req), parametre(req, 'filId'), parametre(req, 'messageId'), emoji));
   });
 
   return routeur;

@@ -40,7 +40,8 @@ remontés depuis la V2, parce qu'ils portent une grande part de la valeur réell
   remboursements se font hors de l'application.
 - **C7 Tâches de l'événement** — ce qui ne s'achète pas (réserver, apporter l'enceinte, les clés).
 - **Fils de discussion et conversations** — un fil par événement, des fils libres dans le groupe,
-  des conversations privées 1-à-1 entre co-membres de groupes actifs et une vue globale unifiée
+  des conversations privées 1-à-1 entre co-membres de groupes actifs, réactions par emoji sur les
+  messages (barre rapide + saisie libre avec notification à l’auteur) et une vue globale unifiée
   « Conversations » avec suivi de lecture, pour ne pas tout mélanger dans une seule conversation
   (voir [`ADR-0020`](../docs/decisions/ADR-0020-messagerie-globale-et-conflits.md)).
 

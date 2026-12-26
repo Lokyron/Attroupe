@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { marquerConversationLue } from '../api/conversations';
 import {
+  basculerReactionMessage,
   listerMessages,
   modifierMessage,
   posterMessage,
@@ -108,6 +109,14 @@ export function FilDiscussion({
     [groupId, filId],
   );
 
+  const reagir = useCallback(
+    async (messageId: string, emoji: string): Promise<void> => {
+      const { reactions } = await basculerReactionMessage(groupId, filId, messageId, emoji);
+      setMessages((deja) => deja.map((m) => (m.id === messageId ? { ...m, reactions } : m)));
+    },
+    [groupId, filId],
+  );
+
   const marquerLu = useCallback(
     (dernierMessageId?: string): void => {
       marquerConversationLue('thread', filId, dernierMessageId)
@@ -143,6 +152,7 @@ export function FilDiscussion({
       onEnvoyer={envoyer}
       onModifier={modifier}
       onSupprimer={supprimer}
+      onReagir={reagir}
       onMarquerLu={marquerLu}
       onEffacerErreur={() => setErreur(null)}
       onDefinirErreur={setErreur}

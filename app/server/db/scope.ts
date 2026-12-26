@@ -54,6 +54,7 @@ const TABLES = {
   // `memberships` et `invitations` (colonnes de membre dans leurs lignes) : contrôles de rôle du lot 3, pas du moteur.
   invitations: { ...AVEC_ID, supprimable: false, creeLe: true, majLe: false, auteur: 'invited_by_membership_id' },
   memberships: { ...AVEC_ID, supprimable: false, creeLe: true, majLe: true, auteur: null },
+  message_reactions: { ...AVEC_ID, supprimable: false, suppressionReelle: true, creeLe: true, majLe: false, auteur: 'membership_id', reserveAuMembre: 'membership_id' },
   messages: { ...AVEC_ID, supprimable: true, creeLe: true, majLe: false, auteur: 'author_membership_id' },
   // Un partage appartient au membre qui l'a créé : lui seul le modifie ou le retire.
   personal_event_shares: { ...SANS_ID, suppressionReelle: true, creeLe: true, majLe: false, auteur: 'membership_id', cle: ['personal_event_id'], pkContientPortee: true, reserveAuMembre: 'membership_id' },

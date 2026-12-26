@@ -81,6 +81,10 @@ présents dans l'emploi du temps du compte.
 - **Base de données** : la migration `0019_messagerie_et_lecture.sql` reconstruit `notifications`
   (ajout de `direct_message_posted` et `direct_message`) et crée `direct_conversations`,
   `direct_messages` et `conversation_reads`, portant le schéma à 42 tables (`app/tests/schema/schema.test.ts`).
+  La migration `0020_reactions_messages.sql` ajoute les réactions par emoji sur les fils de groupe
+  (`message_reactions`, cloisonnée par `group_id`) et sur les messages directs
+  (`direct_message_reactions`), ainsi que les genres de notification `message_reaction` et
+  `direct_message_reaction` (notifiant l’auteur du message lors d’un ajout), portant le schéma à 44 tables.
 - **Cloisonnement** : `conversation_reads` est classée `user_id` dans `PORTEE_TABLES`
   (`app/server/db/sql.ts`) ; `direct_conversations` et `direct_messages` sont vérifiées par
   `PorteeUtilisateur` sur la paire `(user_a_id, user_b_id)` et par groupe actif commun à la création.

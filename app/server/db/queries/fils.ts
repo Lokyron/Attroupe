@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { regrouperReactions, type ReactionMessage } from '../../domain/reactions.js';
 import { baseDeScope, type GroupScope } from '../scope.js';
 import { preparer } from '../sql.js';
 
@@ -31,7 +32,37 @@ const ligneMessage = z.object({
   edited_at: z.string().nullable(),
 });
 
-export type Message = z.infer<typeof ligneMessage>;
+export type Message = z.infer<typeof ligneMessage> & {
+  readonly reactions: readonly ReactionMessage[];
+};
+
+const ligneReaction = z.object({
+  message_id: z.string(),
+  emoji: z.string(),
+  actor_id: z.string(),
+  author_name: z.string(),
+});
+
+/** Charge les réactions agrégées pour une liste de messages du groupe. */
+export function lireReactionsMessages(
+  scope: GroupScope,
+  messageIds: readonly string[],
+): Map<string, ReactionMessage[]> {
+  if (messageIds.length === 0) return new Map();
+  const placeholders = messageIds.map(() => '?').join(', ');
+  const lignes = preparer(
+    baseDeScope(scope),
+    `SELECT r.message_id, r.emoji, r.membership_id AS actor_id, u.display_name AS author_name
+     FROM message_reactions AS r
+     JOIN memberships AS mem ON mem.id = r.membership_id AND mem.group_id = r.group_id
+     JOIN users AS u ON u.id = mem.user_id
+     WHERE r.group_id = ? AND r.message_id IN (${placeholders})
+     ORDER BY r.created_at ASC, r.id ASC`,
+  )
+    .all(scope.groupId, ...messageIds)
+    .map((l) => ligneReaction.parse(l));
+  return regrouperReactions(lignes, scope.membershipId);
+}
 
 export interface PageMessages {
   readonly messages: Message[];
@@ -117,7 +148,15 @@ export function listerMessages(scope: GroupScope, filId: string, avant?: string,
   }
 
   const aSuite = lignes.length > plafond;
-  const page = (aSuite ? lignes.slice(0, plafond) : lignes).map((l) => ligneMessage.parse(l)).reverse();
+  const bruts = (aSuite ? lignes.slice(0, plafond) : lignes).map((l) => ligneMessage.parse(l)).reverse();
+  const reactionsParMessage = lireReactionsMessages(
+    scope,
+    bruts.map((m) => m.id),
+  );
+  const page: Message[] = bruts.map((m) => ({
+    ...m,
+    reactions: reactionsParMessage.get(m.id) ?? [],
+  }));
   const premier = page[0];
   return {
     messages: page,
@@ -138,7 +177,10 @@ export function lireMessage(scope: GroupScope, filId: string, messageId: string)
      JOIN users AS u ON u.id = mem.user_id
      WHERE m.group_id = ? AND m.id = ? AND m.thread_id = ? AND m.deleted_at IS NULL`,
   ).get(scope.groupId, messageId, filId);
-  return ligne === undefined ? undefined : ligneMessage.parse(ligne);
+  if (ligne === undefined) return undefined;
+  const parsed = ligneMessage.parse(ligne);
+  const reactions = lireReactionsMessages(scope, [parsed.id]).get(parsed.id) ?? [];
+  return { ...parsed, reactions };
 }
 
 /** Crée un message dans le fil et met à jour `threads.last_message_at` dans la même transaction. */
@@ -167,5 +209,47 @@ export function supprimerMessage(scope: GroupScope, messageId: string): boolean 
     // Effacement après `deleted_at` pour satisfaire CHECK (deleted_at IS NOT NULL OR length(body) >= 1).
     preparer(baseDeScope(scope), "UPDATE messages SET body = '' WHERE id = ? AND group_id = ?").run(messageId, scope.groupId);
     return true;
+  });
+}
+
+/** Nom d'affichage du membre courant dans le groupe. */
+export function nomMembreActuel(scope: GroupScope): string {
+  const ligne = preparer(
+    baseDeScope(scope),
+    `SELECT u.display_name
+     FROM memberships AS mem
+     JOIN users AS u ON u.id = mem.user_id
+     WHERE mem.id = ? AND mem.group_id = ?`,
+  ).get(scope.membershipId, scope.groupId);
+  if (ligne === undefined) return '';
+  return z.object({ display_name: z.string() }).parse(ligne).display_name;
+}
+
+/** Ajoute ou retire une réaction emoji du membre courant sur un message du groupe. */
+export function basculerReactionMessage(
+  scope: GroupScope,
+  messageId: string,
+  emoji: string,
+): { readonly action: 'ajoutee' | 'retiree'; readonly reactions: ReactionMessage[] } {
+  return scope.transaction(() => {
+    const existant = preparer(
+      baseDeScope(scope),
+      'SELECT id FROM message_reactions WHERE group_id = ? AND message_id = ? AND membership_id = ? AND emoji = ?',
+    ).get(scope.groupId, messageId, scope.membershipId, emoji);
+
+    let action: 'ajoutee' | 'retiree';
+    if (existant !== undefined) {
+      const { id } = z.object({ id: z.string() }).parse(existant);
+      scope.supprimer('message_reactions', { id });
+      action = 'retiree';
+    } else {
+      scope.inserer('message_reactions', { message_id: messageId, emoji });
+      action = 'ajoutee';
+    }
+
+    return {
+      action,
+      reactions: lireReactionsMessages(scope, [messageId]).get(messageId) ?? [],
+    };
   });
 }

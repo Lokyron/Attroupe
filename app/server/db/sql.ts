@@ -57,6 +57,7 @@ export const PORTEE_TABLES: Readonly<Record<string, ColonnePortee>> = {
   groups: 'id',
   invitations: 'group_id',
   memberships: 'group_id',
+  message_reactions: 'group_id',
   messages: 'group_id',
   notification_preferences: 'user_id',
   notifications: 'user_id',

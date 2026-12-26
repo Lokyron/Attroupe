@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  basculerReactionMessageDirect,
   listerMessagesDirects,
   marquerConversationLue,
   modifierMessageDirect,
@@ -111,6 +112,14 @@ export function MessagerieDirecte({
     [conversationId],
   );
 
+  const reagir = useCallback(
+    async (messageId: string, emoji: string): Promise<void> => {
+      const { reactions } = await basculerReactionMessageDirect(conversationId, messageId, emoji);
+      setMessages((deja) => deja.map((m) => (m.id === messageId ? { ...m, reactions } : m)));
+    },
+    [conversationId],
+  );
+
   const marquerLu = useCallback(
     (dernierMessageId?: string): void => {
       marquerConversationLue('direct', conversationId, dernierMessageId)
@@ -142,6 +151,7 @@ export function MessagerieDirecte({
       onEnvoyer={envoyer}
       onModifier={modifier}
       onSupprimer={supprimer}
+      onReagir={reagir}
       onMarquerLu={marquerLu}
       onEffacerErreur={() => setErreur(null)}
       onDefinirErreur={setErreur}

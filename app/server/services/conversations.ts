@@ -1,5 +1,6 @@
 import type { PorteeUtilisateur } from '../db/portee-utilisateur.js';
 import {
+  basculerReactionMessageDirect,
   creerMessageDirect,
   creerOuLireConversationDirecte,
   enregistrerLectureConversation,
@@ -21,6 +22,7 @@ import {
 } from '../db/queries/conversations.js';
 import { marquerNotificationsParSujetLues } from '../db/queries/notifications.js';
 import { versInstant } from '../domain/instant.js';
+import type { ReactionMessage } from '../domain/reactions.js';
 import type { Contexte } from '../http/contexte.js';
 import { ErreurHttp } from '../http/erreurs.js';
 import { libelleNotificationPush, pousserNotificationsWebPush } from './notifications.js';
@@ -121,6 +123,46 @@ export function supprimerMessageConversationDirecte(
   if (!supprimerMessageDirect(portee, conversationId, messageId, versInstant(contexte.horloge()))) {
     throw new ErreurHttp(404, 'message.introuvable');
   }
+}
+
+export function basculerReactionMessageConversationDirecte(
+  contexte: Contexte,
+  portee: PorteeUtilisateur,
+  conversationId: string,
+  messageId: string,
+  emoji: string,
+): { readonly action: 'ajoutee' | 'retiree'; readonly reactions: ReactionMessage[] } {
+  const conv = lireConversationDirecte(portee, conversationId);
+  if (conv === undefined) throw new ErreurHttp(404, 'conversation.introuvable');
+  const existant = lireMessageDirect(portee, conversationId, messageId);
+  if (existant === undefined) throw new ErreurHttp(404, 'message.introuvable');
+
+  const maintenant = versInstant(contexte.horloge());
+  const { action, reactions, notifie, actorName } = basculerReactionMessageDirect(
+    portee,
+    conversationId,
+    messageId,
+    existant.author_user_id,
+    emoji,
+    maintenant,
+  );
+
+  if (notifie) {
+    pousserNotificationsWebPush(
+      contexte,
+      [
+        {
+          compteId: existant.author_user_id,
+          titre: 'Message privé',
+          lien: `/#/messages?direct=${encodeURIComponent(conversationId)}`,
+          tag: `direct:${conversationId}`,
+        },
+      ],
+      libelleNotificationPush('direct_message_reaction', { author_name: actorName, emoji }),
+    );
+  }
+
+  return { action, reactions };
 }
 
 export function marquerConversationLue(

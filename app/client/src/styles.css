@@ -4083,6 +4083,114 @@ a.bouton-compact {
   gap: var(--espace-1);
 }
 
+.fil-reactions-zone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-1);
+  margin-top: 2px;
+}
+
+.fil-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.fil-reaction-pastille,
+.fil-reaction-ajouter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 1.65rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: var(--rayon-pilule);
+  border: 1px solid var(--bordure);
+  background: var(--surface);
+  color: var(--texte);
+  font-size: var(--taille-xs);
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color var(--transition-rapide), border-color var(--transition-rapide);
+}
+
+.fil-reaction-pastille:hover,
+.fil-reaction-ajouter:hover {
+  background: var(--surface-douce);
+  border-color: var(--primaire-trait);
+}
+
+.fil-reaction-pastille.est-active {
+  background: var(--primaire-clair);
+  border-color: var(--primaire-trait);
+  color: var(--primaire-texte);
+  font-weight: 600;
+}
+
+.fil-reaction-ajouter {
+  color: var(--texte-doux);
+  padding: 0.15rem 0.45rem;
+}
+
+.fil-reaction-compte {
+  font-variant-numeric: tabular-nums;
+}
+
+.fil-reaction-barre {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-1);
+  padding: var(--espace-2);
+  border-radius: var(--rayon-m);
+  background: var(--surface);
+  border: 1px solid var(--bordure);
+  box-shadow: var(--ombre);
+  max-width: 100%;
+}
+
+.fil-reaction-rapides {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.fil-reaction-choix {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid transparent;
+  border-radius: var(--rayon-s);
+  background: transparent;
+  font-size: 1.1rem;
+  cursor: pointer;
+  transition: background-color var(--transition-rapide), border-color var(--transition-rapide);
+}
+
+.fil-reaction-choix:hover {
+  background: var(--surface-douce);
+  border-color: var(--bordure);
+}
+
+.fil-reaction-saisie {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-1);
+}
+
+.fil-reaction-saisie input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.3rem 0.5rem;
+  border-radius: var(--rayon-s);
+  border: 1px solid var(--bordure);
+  background: var(--surface-douce);
+  color: var(--texte);
+  font-size: var(--taille-xs);
+}
+
 .fil-compositeur {
   position: sticky;
   bottom: calc(var(--hauteur-nav-mobile) + var(--espace-2) + env(safe-area-inset-bottom));

@@ -76,7 +76,9 @@ const CLES_ACTIONS: Readonly<Record<string, CleTexte>> = {
   accounts_closed: 'notifications.action_accounts_closed',
   message_posted: 'notifications.action_message_posted',
   message_created: 'notifications.action_message_posted',
+  message_reaction: 'notifications.action_message_reaction',
   direct_message_posted: 'notifications.action_direct_message_posted',
+  direct_message_reaction: 'notifications.action_direct_message_reaction',
   poll_opened: 'notifications.action_poll_opened',
   poll_created: 'notifications.action_poll_opened',
   poll_closing: 'notifications.action_poll_closing',
@@ -87,7 +89,7 @@ function horodatage(iso: string): string {
 }
 
 function lienNotification(n: Notification): string | null {
-  if (n.kind === 'direct_message_posted') {
+  if (n.kind === 'direct_message_posted' || n.kind === 'direct_message_reaction') {
     const convId = typeof n.payload['conversation_id'] === 'string' ? n.payload['conversation_id'] : null;
     return convId !== null ? `#/conversations/direct/${encodeURIComponent(convId)}` : '#/conversations';
   }
@@ -124,7 +126,7 @@ function metaNotification(kind: string): MetaNotification {
       icone: 'reglement',
     };
   }
-  if (kind.startsWith('message_') || kind === 'direct_message_posted') {
+  if (kind.startsWith('message_') || kind.startsWith('direct_message_')) {
     return {
       categorie: 'messages',
       bg: 'var(--accent-cyan-clair)',

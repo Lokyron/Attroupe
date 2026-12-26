@@ -1,4 +1,21 @@
-import { appeler, booleen, champ, liste, texte, texteOuNul } from './client';
+import { appeler, booleen, champ, liste, nombre, texte, texteOuNul } from './client';
+
+export interface ReactionMessage {
+  readonly emoji: string;
+  readonly count: number;
+  readonly reacted: boolean;
+  readonly authors: readonly string[];
+}
+
+export function parserReactions(valeur: unknown): ReactionMessage[] {
+  if (valeur === undefined) return [];
+  return liste(valeur).map((r) => ({
+    emoji: texte(champ(r, 'emoji')),
+    count: nombre(champ(r, 'count')),
+    reacted: booleen(champ(r, 'reacted')),
+    authors: liste(champ(r, 'authors')).map(texte),
+  }));
+}
 
 export interface Fil {
   id: string;
@@ -22,6 +39,7 @@ export interface Message {
   reply_to_message_id: string | null;
   created_at: string;
   edited_at: string | null;
+  reactions: ReactionMessage[];
 }
 
 export interface PageMessages {
@@ -58,6 +76,7 @@ function message(m: unknown): Message {
     reply_to_message_id: texteOuNul(champ(m, 'reply_to_message_id')),
     created_at: texte(champ(m, 'created_at')),
     edited_at: texteOuNul(champ(m, 'edited_at')),
+    reactions: parserReactions(champ(m, 'reactions')),
   };
 }
 
@@ -101,4 +120,23 @@ export async function supprimerMessage(groupId: string, filId: string, messageId
     'DELETE',
     `/api/groupes/${encodeURIComponent(groupId)}/fils/${encodeURIComponent(filId)}/messages/${encodeURIComponent(messageId)}`,
   );
+}
+
+export async function basculerReactionMessage(
+  groupId: string,
+  filId: string,
+  messageId: string,
+  emoji: string,
+): Promise<{ action: 'ajoutee' | 'retiree'; reactions: ReactionMessage[] }> {
+  const r = await appeler(
+    'POST',
+    `/api/groupes/${encodeURIComponent(groupId)}/fils/${encodeURIComponent(filId)}/messages/${encodeURIComponent(messageId)}/reactions`,
+    { emoji },
+  );
+  const action = champ(r, 'action');
+  if (action !== 'ajoutee' && action !== 'retiree') throw new Error('Action de réaction inconnue.');
+  return {
+    action,
+    reactions: parserReactions(champ(r, 'reactions')),
+  };
 }

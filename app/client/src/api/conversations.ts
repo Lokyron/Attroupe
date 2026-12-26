@@ -1,4 +1,5 @@
 import { appeler, booleen, champ, liste, nombre, texte, texteOuNul } from './client';
+import { parserReactions, type ReactionMessage } from './fils';
 
 export interface ContactMessagerie {
   readonly id: string;
@@ -62,6 +63,7 @@ export interface MessageDirect {
   readonly body: string;
   readonly created_at: string;
   readonly edited_at: string | null;
+  readonly reactions: readonly ReactionMessage[];
 }
 
 export interface PageMessagesDirects {
@@ -157,6 +159,7 @@ function messageDirect(m: unknown): MessageDirect {
     body: texte(champ(m, 'body')),
     created_at: texte(champ(m, 'created_at')),
     edited_at: texteOuNul(champ(m, 'edited_at')),
+    reactions: parserReactions(champ(m, 'reactions')),
   };
 }
 
@@ -222,6 +225,24 @@ export async function supprimerMessageDirect(conversationId: string, messageId: 
     'DELETE',
     `/api/moi/conversations/direct/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}`,
   );
+}
+
+export async function basculerReactionMessageDirect(
+  conversationId: string,
+  messageId: string,
+  emoji: string,
+): Promise<{ action: 'ajoutee' | 'retiree'; reactions: ReactionMessage[] }> {
+  const r = await appeler(
+    'POST',
+    `/api/moi/conversations/direct/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/reactions`,
+    { emoji },
+  );
+  const action = champ(r, 'action');
+  if (action !== 'ajoutee' && action !== 'retiree') throw new Error('Action de réaction inconnue.');
+  return {
+    action,
+    reactions: parserReactions(champ(r, 'reactions')),
+  };
 }
 
 export async function marquerConversationLue(

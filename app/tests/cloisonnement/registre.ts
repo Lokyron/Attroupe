@@ -180,6 +180,13 @@ export const REGISTRE: readonly EntreeRoute[] = [
   },
   {
     methode: 'POST',
+    chemin: '/api/moi/conversations/direct/:conversationId/messages/:messageId/reactions',
+    exige: 'session',
+    ressources: { conversationId: 'conversationDirecte', messageId: 'messageDirect' },
+    corps: { emoji: '👍' },
+  },
+  {
+    methode: 'POST',
     chemin: '/api/moi/conversations/lecture',
     exige: 'session',
     corps: { target_type: 'thread', target_id: '' },
@@ -398,6 +405,7 @@ export const REGISTRE: readonly EntreeRoute[] = [
   { methode: 'POST', chemin: '/api/groupes/:groupId/fils/:filId/messages', exige: 'appartenance', ressources: { filId: 'fil' }, corps: { body: 'Bonjour tout le monde' } },
   { methode: 'PATCH', chemin: '/api/groupes/:groupId/fils/:filId/messages/:messageId', exige: 'appartenance', droitFin: 'droit.message_requis', ressources: { filId: 'fil', messageId: 'message' }, corps: { body: 'Message modifié' } },
   { methode: 'DELETE', chemin: '/api/groupes/:groupId/fils/:filId/messages/:messageId', exige: 'appartenance', droitFin: 'droit.message_requis', ressources: { filId: 'fil', messageId: 'message' } },
+  { methode: 'POST', chemin: '/api/groupes/:groupId/fils/:filId/messages/:messageId/reactions', exige: 'appartenance', ressources: { filId: 'fil', messageId: 'message' }, corps: { emoji: '👍' } },
 
   // --- Photos / Immich (lot 11) ---------------------------------------------------------------------------
   { methode: 'GET', chemin: '/api/groupes/:groupId/immich', exige: 'admin' },

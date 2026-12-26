@@ -1,9 +1,22 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import type { ReactionMessage } from '../api/fils';
 import { useSoumission } from '../hooks/useSoumission';
 import { t } from '../i18n';
 import { DialogueConfirmation } from './DialogueConfirmation';
 import { Erreur, messageDe } from './Erreur';
 import { IconePoubelle } from './Icones';
+
+const EMOJIS_RAPIDES = ['👍', '❤️', '😂', '😮', '🎉'] as const;
+const MOTIF_EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u;
+
+function estEmojiValide(valeur: string): boolean {
+  if (valeur.length === 0 || valeur.length > 32 || /\s/.test(valeur)) return false;
+  if (typeof Intl !== 'undefined' && 'Segmenter' in Intl) {
+    const segments = [...new Intl.Segmenter('fr', { granularity: 'grapheme' }).segment(valeur)];
+    if (segments.length !== 1) return false;
+  }
+  return MOTIF_EMOJI.test(valeur);
+}
 
 export interface MessageChat {
   readonly id: string;
@@ -11,6 +24,7 @@ export interface MessageChat {
   readonly body: string;
   readonly created_at: string;
   readonly edited_at: string | null;
+  readonly reactions?: readonly ReactionMessage[] | undefined;
 }
 
 function horodatage(iso: string): string {
@@ -86,6 +100,7 @@ export interface PropsVueMessagerie<T extends MessageChat> {
   readonly onEnvoyer: (body: string) => Promise<void>;
   readonly onModifier: (messageId: string, body: string) => Promise<void>;
   readonly onSupprimer: (messageId: string) => Promise<void>;
+  readonly onReagir?: ((messageId: string, emoji: string) => Promise<void>) | undefined;
   readonly onMarquerLu: (dernierMessageId?: string) => void;
   readonly onEffacerErreur: () => void;
   readonly onDefinirErreur: (message: string) => void;
@@ -110,6 +125,7 @@ export function VueMessagerie<T extends MessageChat>({
   onEnvoyer,
   onModifier,
   onSupprimer,
+  onReagir,
   onMarquerLu,
   onEffacerErreur,
   onDefinirErreur,
@@ -118,6 +134,8 @@ export function VueMessagerie<T extends MessageChat>({
   const [editionId, setEditionId] = useState<string | null>(null);
   const [editionCorps, setEditionCorps] = useState('');
   const [aSupprimer, setASupprimer] = useState<string | null>(null);
+  const [reactionOuverteId, setReactionOuverteId] = useState<string | null>(null);
+  const [emojiLibre, setEmojiLibre] = useState('');
   const [premierNonLuId, setPremierNonLuId] = useState<string | null>(null);
 
   const envoi = useSoumission();
@@ -175,6 +193,46 @@ export function VueMessagerie<T extends MessageChat>({
     dernierMarqueId.current = dernierId;
     onMarquerLu(dernierId ?? undefined);
   }, [pret, dernierId, onMarquerLu]);
+
+  useEffect(() => {
+    if (reactionOuverteId === null) return;
+    const surTouche = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') {
+        setReactionOuverteId(null);
+        setEmojiLibre('');
+      }
+    };
+    const surClicExterieur = (e: MouseEvent): void => {
+      const cible = e.target;
+      if (cible instanceof Element && cible.closest('.fil-reactions-zone') === null) {
+        setReactionOuverteId(null);
+        setEmojiLibre('');
+      }
+    };
+    document.addEventListener('keydown', surTouche);
+    document.addEventListener('mousedown', surClicExterieur);
+    return () => {
+      document.removeEventListener('keydown', surTouche);
+      document.removeEventListener('mousedown', surClicExterieur);
+    };
+  }, [reactionOuverteId]);
+
+  const envoyerReaction = async (messageId: string, brut: string): Promise<void> => {
+    if (onReagir === undefined) return;
+    const propre = brut.trim();
+    if (!estEmojiValide(propre)) {
+      onDefinirErreur(t('fil.emoji_invalide'));
+      return;
+    }
+    onEffacerErreur();
+    try {
+      await onReagir(messageId, propre);
+      setReactionOuverteId(null);
+      setEmojiLibre('');
+    } catch (err) {
+      onDefinirErreur(messageDe(err));
+    }
+  };
 
   const envoyer = (e: FormEvent): void => {
     e.preventDefault();
@@ -270,6 +328,80 @@ export function VueMessagerie<T extends MessageChat>({
                       </form>
                     ) : (
                       <p className="fil-message-corps">{m.body}</p>
+                    )}
+                    {editionId !== m.id && ((m.reactions !== undefined && m.reactions.length > 0) || onReagir !== undefined) && (
+                      <div className="fil-reactions-zone">
+                        <div className="fil-reactions">
+                          {m.reactions?.map((r) => (
+                            <button
+                              key={r.emoji}
+                              type="button"
+                              className={`fil-reaction-pastille${r.reacted ? ' est-active' : ''}`}
+                              aria-pressed={r.reacted}
+                              aria-label={t(r.reacted ? 'fil.reaction_retirer' : 'fil.reaction_ajouter', {
+                                emoji: r.emoji,
+                                compte: String(r.count),
+                              })}
+                              title={r.authors.length > 0 ? r.authors.join(', ') : undefined}
+                              disabled={onReagir === undefined}
+                              onClick={() => void envoyerReaction(m.id, r.emoji)}
+                            >
+                              <span aria-hidden="true">{r.emoji}</span>
+                              <span className="fil-reaction-compte">{r.count}</span>
+                            </button>
+                          ))}
+                          {onReagir !== undefined && (
+                            <button
+                              type="button"
+                              className="fil-reaction-ajouter"
+                              aria-label={t('fil.reagir')}
+                              aria-expanded={reactionOuverteId === m.id}
+                              onClick={() => {
+                                setEmojiLibre('');
+                                setReactionOuverteId((courant) => (courant === m.id ? null : m.id));
+                              }}
+                            >
+                              {t('fil.reaction_bouton_symbole')}
+                            </button>
+                          )}
+                        </div>
+                        {reactionOuverteId === m.id && (
+                          <div className="fil-reaction-barre" role="group" aria-label={t('fil.reagir')}>
+                            <div className="fil-reaction-rapides">
+                              {EMOJIS_RAPIDES.map((emoji) => (
+                                <button
+                                  key={emoji}
+                                  type="button"
+                                  className="fil-reaction-choix"
+                                  aria-label={emoji}
+                                  onClick={() => void envoyerReaction(m.id, emoji)}
+                                >
+                                  {emoji}
+                                </button>
+                              ))}
+                            </div>
+                            <form
+                              className="fil-reaction-saisie"
+                              onSubmit={(e) => {
+                                e.preventDefault();
+                                void envoyerReaction(m.id, emojiLibre);
+                              }}
+                            >
+                              <input
+                                type="text"
+                                value={emojiLibre}
+                                maxLength={32}
+                                aria-label={t('fil.emoji_libre_placeholder')}
+                                placeholder={t('fil.emoji_libre_placeholder')}
+                                onChange={(e) => setEmojiLibre(e.target.value)}
+                              />
+                              <button type="submit" className="bouton-compact">
+                                {t('fil.emoji_envoyer')}
+                              </button>
+                            </form>
+                          </div>
+                        )}
+                      </div>
                     )}
                     {autorise && editionId !== m.id && (
                       <div className="fil-message-actions">

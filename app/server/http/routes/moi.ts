@@ -27,6 +27,7 @@ import {
   supprimerDeMonAgenda,
 } from '../../services/agenda-personnel.js';
 import {
+  basculerReactionMessageConversationDirecte,
   listerMesContactsMessagerie,
   listerMesConversations,
   listerMessagesConversationDirecte,
@@ -78,6 +79,7 @@ import {
   schemaNouvelleConversationDirecte,
   schemaRequeteMessagesDirects,
 } from '../schemas/conversations.js';
+import { schemaReaction } from '../schemas/reaction.js';
 import { schemaChangementMotDePasse, schemaProfil } from '../schemas/auth.js';
 import { schemaCreationFlux } from '../schemas/flux.js';
 import { schemaLectureNotifications, schemaListeNotifications, schemaPreferenceNotification } from '../schemas/notifications.js';
@@ -585,6 +587,20 @@ export function routesMoi(contexte: Contexte): Router {
     const { portee } = exigerSession(req);
     supprimerMessageConversationDirecte(contexte, portee, parametre(req, 'conversationId'), parametre(req, 'messageId'));
     res.json({ ok: true });
+  });
+
+  routeur.post('/conversations/direct/:conversationId/messages/:messageId/reactions', (req, res) => {
+    const { portee } = exigerSession(req);
+    const { emoji } = analyser(schemaReaction, req.body);
+    res.json(
+      basculerReactionMessageConversationDirecte(
+        contexte,
+        portee,
+        parametre(req, 'conversationId'),
+        parametre(req, 'messageId'),
+        emoji,
+      ),
+    );
   });
 
   routeur.post('/conversations/lecture', (req, res) => {

@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { regrouperReactions, type ReactionMessage } from '../../domain/reactions.js';
+import type { Base } from '../base.js';
 import { nouvelIdentifiant } from '../identifiant.js';
 import { baseDe, type PorteeUtilisateur } from '../portee-utilisateur.js';
 import { preparer } from '../sql.js';
@@ -77,6 +79,7 @@ export interface MessageDirect {
   readonly body: string;
   readonly created_at: string;
   readonly edited_at: string | null;
+  readonly reactions: readonly ReactionMessage[];
 }
 
 export interface PageMessagesDirects {
@@ -142,7 +145,10 @@ function apercuMessage(body: string): string {
   return propre.length > 120 ? `${propre.slice(0, 117)}…` : propre;
 }
 
-function versMessageDirect(ligne: z.infer<typeof ligneMessageDirect>): MessageDirect {
+function versMessageDirect(
+  ligne: z.infer<typeof ligneMessageDirect>,
+  reactions: readonly ReactionMessage[] = [],
+): MessageDirect {
   return {
     id: ligne.id,
     conversation_id: ligne.conversation_id,
@@ -152,7 +158,49 @@ function versMessageDirect(ligne: z.infer<typeof ligneMessageDirect>): MessageDi
     body: ligne.body,
     created_at: ligne.created_at,
     edited_at: ligne.edited_at,
+    reactions,
   };
+}
+
+const ligneReactionDirecte = z.object({
+  message_id: z.string(),
+  emoji: z.string(),
+  actor_id: z.string(),
+  author_name: z.string(),
+});
+
+function lireReactionsMessagesDirects(
+  base: Base,
+  utilisateurCourantId: string,
+  messageIds: readonly string[],
+): Map<string, ReactionMessage[]> {
+  if (messageIds.length === 0) return new Map();
+  const placeholders = messageIds.map(() => '?').join(', ');
+  const lignes = preparer(
+    base,
+    `SELECT r.message_id, r.emoji, r.user_id AS actor_id, u.display_name AS author_name
+     FROM direct_message_reactions AS r
+     JOIN users AS u ON u.id = r.user_id
+     WHERE r.message_id IN (${placeholders})
+     ORDER BY r.created_at ASC, r.id ASC`,
+  )
+    .all(...messageIds)
+    .map((l) => ligneReactionDirecte.parse(l));
+  return regrouperReactions(lignes, utilisateurCourantId);
+}
+
+function genreDirectCoupe(base: Base, userId: string, genre: string): boolean {
+  const prefGlobale = preparer(
+    base,
+    'SELECT muted_kinds FROM notification_preferences WHERE user_id = ? AND group_id = ?',
+  ).get(userId, '*') as { muted_kinds: string | null } | undefined;
+  if (prefGlobale?.muted_kinds === undefined || prefGlobale.muted_kinds === null) return false;
+  try {
+    const parsed: unknown = JSON.parse(prefGlobale.muted_kinds);
+    return Array.isArray(parsed) && parsed.includes(genre);
+  } catch {
+    return false;
+  }
 }
 
 /** Lit l'état de lecture (`last_read_message_id`, `last_read_at`) d'un fil ou d'une conversation directe pour ce compte. */
@@ -551,7 +599,13 @@ export function listerMessagesDirects(
   }
 
   const aSuite = lignes.length > plafond;
-  const page = (aSuite ? lignes.slice(0, plafond) : lignes).map((l) => versMessageDirect(ligneMessageDirect.parse(l))).reverse();
+  const bruts = (aSuite ? lignes.slice(0, plafond) : lignes).map((l) => ligneMessageDirect.parse(l)).reverse();
+  const reactionsParMessage = lireReactionsMessagesDirects(
+    base,
+    portee.userId,
+    bruts.map((m) => m.id),
+  );
+  const page = bruts.map((m) => versMessageDirect(m, reactionsParMessage.get(m.id) ?? []));
   const premier = page[0];
   const lecture = lireLectureConversation(portee, 'direct', conversationId);
   return {
@@ -571,7 +625,10 @@ export function lireMessageDirect(portee: PorteeUtilisateur, conversationId: str
      JOIN users AS u ON u.id = dm.author_user_id
      WHERE dm.conversation_id = ? AND dm.id = ? AND dm.deleted_at IS NULL`,
   ).get(conversationId, messageId);
-  return brute === undefined ? undefined : versMessageDirect(ligneMessageDirect.parse(brute));
+  if (brute === undefined) return undefined;
+  const parsed = ligneMessageDirect.parse(brute);
+  const reactions = lireReactionsMessagesDirects(baseDe(portee), portee.userId, [parsed.id]).get(parsed.id) ?? [];
+  return versMessageDirect(parsed, reactions);
 }
 
 export function creerMessageDirect(
@@ -597,21 +654,7 @@ export function creerMessageDirect(
     const preview = apercuMessage(body);
 
     // Vérifie que le destinataire n'a pas coupé 'direct_message_posted' dans ses préférences globales '*'
-    const prefGlobale = preparer(
-      base,
-      'SELECT muted_kinds FROM notification_preferences WHERE user_id = ? AND group_id = ?',
-    ).get(otherUserId, '*') as { muted_kinds: string | null } | undefined;
-    let coupe = false;
-    if (prefGlobale?.muted_kinds !== undefined && prefGlobale.muted_kinds !== null) {
-      try {
-        const parsed: unknown = JSON.parse(prefGlobale.muted_kinds);
-        if (Array.isArray(parsed) && parsed.includes('direct_message_posted')) coupe = true;
-      } catch {
-        // Ignorer un JSON malformé
-      }
-    }
-
-    if (!coupe) {
+    if (!genreDirectCoupe(base, otherUserId, 'direct_message_posted')) {
       preparer(
         base,
         `INSERT INTO notifications (id, user_id, group_id, kind, subject_type, subject_id, payload_json, created_at, email_queued_at)
@@ -657,4 +700,65 @@ export function supprimerMessageDirect(
     "UPDATE direct_messages SET deleted_at = ?, body = '' WHERE id = ? AND conversation_id = ? AND deleted_at IS NULL",
   ).run(maintenant, messageId, conversationId);
   return res.changes > 0;
+}
+
+/** Ajoute ou retire une réaction emoji du compte courant sur un message direct et notifie l'auteur si pertinent. */
+export function basculerReactionMessageDirect(
+  portee: PorteeUtilisateur,
+  conversationId: string,
+  messageId: string,
+  authorUserId: string,
+  emoji: string,
+  maintenant: string,
+): { readonly action: 'ajoutee' | 'retiree'; readonly reactions: ReactionMessage[]; readonly notifie: boolean; readonly actorName: string } {
+  const base = baseDe(portee);
+  return portee.transaction(() => {
+    const existant = preparer(
+      base,
+      'SELECT id FROM direct_message_reactions WHERE message_id = ? AND user_id = ? AND emoji = ?',
+    ).get(messageId, portee.userId, emoji);
+
+    let action: 'ajoutee' | 'retiree';
+    if (existant !== undefined) {
+      const { id } = z.object({ id: z.string() }).parse(existant);
+      preparer(base, 'DELETE FROM direct_message_reactions WHERE id = ? AND user_id = ?').run(id, portee.userId);
+      action = 'retiree';
+    } else {
+      preparer(
+        base,
+        'INSERT INTO direct_message_reactions (id, message_id, user_id, emoji, created_at) VALUES (?, ?, ?, ?, ?)',
+      ).run(nouvelIdentifiant(), messageId, portee.userId, emoji, maintenant);
+      action = 'ajoutee';
+    }
+
+    let actorName = '';
+    let notifie = false;
+    if (action === 'ajoutee' && authorUserId !== portee.userId) {
+      const auteurLigne = preparer(base, 'SELECT display_name FROM users WHERE id = ?').get(portee.userId) as
+        | { display_name: string }
+        | undefined;
+      actorName = auteurLigne?.display_name ?? '';
+      if (!genreDirectCoupe(base, authorUserId, 'direct_message_reaction')) {
+        preparer(
+          base,
+          `INSERT INTO notifications (id, user_id, group_id, kind, subject_type, subject_id, payload_json, created_at, email_queued_at)
+           VALUES (?, ?, NULL, 'direct_message_reaction', 'direct_message', ?, ?, ?, NULL)`,
+        ).run(
+          nouvelIdentifiant(),
+          authorUserId,
+          messageId,
+          JSON.stringify({ conversation_id: conversationId, message_id: messageId, emoji, author_name: actorName }),
+          maintenant,
+        );
+        notifie = true;
+      }
+    }
+
+    return {
+      action,
+      reactions: lireReactionsMessagesDirects(base, portee.userId, [messageId]).get(messageId) ?? [],
+      notifie,
+      actorName,
+    };
+  });
 }

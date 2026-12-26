@@ -1,4 +1,5 @@
 import {
+  basculerReactionMessage,
   creerFilLibre,
   creerMessage,
   lireFil,
@@ -6,14 +7,16 @@ import {
   listerFils,
   listerMessages,
   modifierMessage,
+  nomMembreActuel,
   supprimerMessage,
   type Fil,
   type Message,
   type PageMessages,
 } from '../db/queries/fils.js';
-import { notifierMembresGroupe } from '../db/queries/notifications.js';
+import { notifierMembresGroupe, type DestinatairePush } from '../db/queries/notifications.js';
 import type { GroupScope } from '../db/scope.js';
 import { versInstant } from '../domain/instant.js';
+import type { ReactionMessage } from '../domain/reactions.js';
 import type { Contexte } from '../http/contexte.js';
 import { ErreurHttp } from '../http/erreurs.js';
 import { libelleNotificationPush, pousserNotificationsWebPush } from './notifications.js';
@@ -116,4 +119,63 @@ export function supprimerMessageDansFil(contexte: Contexte, scope: GroupScope, f
     id: messageId,
     parent_id: filId,
   });
+}
+
+export function basculerReactionDansFil(
+  contexte: Contexte,
+  scope: GroupScope,
+  filId: string,
+  messageId: string,
+  emoji: string,
+): { readonly action: 'ajoutee' | 'retiree'; readonly reactions: ReactionMessage[] } {
+  const fil = lireFil(scope, filId);
+  if (fil === undefined) throw new ErreurHttp(404, 'fil.introuvable');
+  const message = lireMessage(scope, filId, messageId);
+  if (message === undefined) throw new ErreurHttp(404, 'message.introuvable');
+
+  const maintenant = versInstant(contexte.horloge());
+  const acteurNom = nomMembreActuel(scope);
+  const payload = {
+    thread_id: filId,
+    message_id: messageId,
+    emoji,
+    ...(acteurNom !== '' ? { actor_name: acteurNom } : {}),
+    ...(fil.event_id !== null ? { event_id: fil.event_id } : {}),
+    ...(fil.title !== null ? { thread_title: fil.title } : {}),
+  };
+
+  const { resultat, destinataires } = scope.transaction(() => {
+    const res = basculerReactionMessage(scope, messageId, emoji);
+    let aPousser: DestinatairePush[] = [];
+    if (res.action === 'ajoutee' && message.author_membership_id !== scope.membershipId) {
+      const lienChemin =
+        fil.kind === 'event' && fil.event_id !== null
+          ? `/#/groupe/${encodeURIComponent(scope.groupId)}/evenement/${encodeURIComponent(fil.event_id)}`
+          : `/#/groupe/${encodeURIComponent(scope.groupId)}/fil/${encodeURIComponent(filId)}`;
+      aPousser = notifierMembresGroupe(scope, {
+        kind: 'message_reaction',
+        subjectType: 'message',
+        subjectId: messageId,
+        destinataires: new Set([message.author_membership_id]),
+        payload,
+        baseUrl: contexte.env.ATTROUPE_BASE_URL,
+        lienChemin,
+        maintenant,
+      });
+    }
+    return { resultat: res, destinataires: aPousser };
+  });
+
+  if (destinataires.length > 0) {
+    pousserNotificationsWebPush(contexte, destinataires, libelleNotificationPush('message_reaction', payload));
+  }
+
+  contexte.diffuseur.diffuser(scope, {
+    type: 'message.reaction',
+    ressource: 'message',
+    id: messageId,
+    parent_id: filId,
+  });
+
+  return resultat;
 }

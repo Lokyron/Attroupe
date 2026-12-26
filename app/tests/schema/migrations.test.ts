@@ -22,21 +22,21 @@ describe('migrations', () => {
   });
   afterEach(() => rmSync(dossier, { recursive: true, force: true }));
 
-  it('le schéma initial donne 42 tables STRICT et 52 index', () => {
+  it('le schéma initial donne 44 tables STRICT et 54 index', () => {
     const base = ouvrirEtMigrer(chemin, { dossierMigrations: migrations });
     const sql = brut(base);
     try {
-      expect(listerTables(sql)).toHaveLength(42);
+      expect(listerTables(sql)).toHaveLength(44);
       const strictes = sql
         .prepare("SELECT count(*) FROM pragma_table_list WHERE schema = 'main' AND name NOT LIKE 'sqlite_%' AND strict = 1")
         .pluck()
         .get();
-      expect(strictes).toBe(42);
+      expect(strictes).toBe(44);
       const index = sql
         .prepare("SELECT count(*) FROM sqlite_master WHERE type = 'index' AND name NOT LIKE 'sqlite_%'")
         .pluck()
         .get();
-      expect(index).toBe(52);
+      expect(index).toBe(54);
       expect(sql.pragma('integrity_check', { simple: true })).toBe('ok');
     } finally {
       fermer(base);
@@ -48,7 +48,7 @@ describe('migrations', () => {
     const sql = brut(base);
     try {
       const avant = sql.prepare('SELECT version, applied_at, checksum FROM schema_migrations').all();
-      expect(avant).toHaveLength(19);
+      expect(avant).toHaveLength(20);
       const second = migrer(base, chemin, { dossierMigrations: migrations });
       expect(second).toEqual({ appliquees: [], sauvegarde: undefined });
       expect(sql.prepare('SELECT version, applied_at, checksum FROM schema_migrations').all()).toEqual(avant);
@@ -92,28 +92,28 @@ describe('migrations', () => {
 
   it('une nouvelle migration est jouée dans l’ordre, après une sauvegarde cohérente de l’état précédent', () => {
     fermer(ouvrirEtMigrer(chemin, { dossierMigrations: migrations }));
-    writeFileSync(join(migrations, '0020_ajout.sql'), 'CREATE TABLE ajout (id TEXT NOT NULL PRIMARY KEY) STRICT;');
+    writeFileSync(join(migrations, '0021_ajout.sql'), 'CREATE TABLE ajout (id TEXT NOT NULL PRIMARY KEY) STRICT;');
 
     const base = ouvrirEtMigrer(chemin, { dossierMigrations: migrations });
     const sql = brut(base);
     try {
       const versions = sql.prepare('SELECT version FROM schema_migrations ORDER BY version').pluck().all();
-      expect(versions).toEqual(['0001_socle', '0002_verification_email', '0003_profil_et_push', '0004_agenda_externe', '0005_agenda_externe_details', '0006_notifications_reglement', '0007_listes_type', '0008_preferences_notifications_heritage', '0009_visibilite_agenda_personnel', '0010_carte_connaissances', '0011_authentification_google', '0012_invitation_qr_code', '0013_notifications_listes_presences', '0014_corbeille_et_journal', '0015_sondages_libres', '0016_notifications_photos', '0017_icone_groupe', '0018_couverture_groupe', '0019_messagerie_et_lecture', '0020_ajout']);
+      expect(versions).toEqual(['0001_socle', '0002_verification_email', '0003_profil_et_push', '0004_agenda_externe', '0005_agenda_externe_details', '0006_notifications_reglement', '0007_listes_type', '0008_preferences_notifications_heritage', '0009_visibilite_agenda_personnel', '0010_carte_connaissances', '0011_authentification_google', '0012_invitation_qr_code', '0013_notifications_listes_presences', '0014_corbeille_et_journal', '0015_sondages_libres', '0016_notifications_photos', '0017_icone_groupe', '0018_couverture_groupe', '0019_messagerie_et_lecture', '0020_reactions_messages', '0021_ajout']);
       expect(listerTables(sql)).toContain('ajout');
 
       const sauvegardes = readdirSync(join(dossier, 'sauvegardes'));
       expect(sauvegardes).toHaveLength(1);
-      expect(sauvegardes[0]).toMatch(/^avant-0020_ajout-.*-\d+-[0-9a-f]{6}\.sqlite$/);
+      expect(sauvegardes[0]).toMatch(/^avant-0021_ajout-.*-\d+-[0-9a-f]{6}\.sqlite$/);
 
-      // La sauvegarde est l'état d'AVANT : complète (42 tables) et sans la table de la migration 0020.
+      // La sauvegarde est l'état d'AVANT : complète (44 tables) et sans la table de la migration 0021.
       sql.prepare('ATTACH DATABASE ? AS sauvegarde').run(join(dossier, 'sauvegardes', sauvegardes[0] ?? ''));
       const tablesSauvegardees = sql
         .prepare("SELECT name FROM sauvegarde.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
         .pluck()
         .all();
-      expect(tablesSauvegardees).toHaveLength(42);
+      expect(tablesSauvegardees).toHaveLength(44);
       expect(tablesSauvegardees).not.toContain('ajout');
-      expect(sql.prepare('SELECT version FROM sauvegarde.schema_migrations').pluck().all()).toEqual(['0001_socle', '0002_verification_email', '0003_profil_et_push', '0004_agenda_externe', '0005_agenda_externe_details', '0006_notifications_reglement', '0007_listes_type', '0008_preferences_notifications_heritage', '0009_visibilite_agenda_personnel', '0010_carte_connaissances', '0011_authentification_google', '0012_invitation_qr_code', '0013_notifications_listes_presences', '0014_corbeille_et_journal', '0015_sondages_libres', '0016_notifications_photos', '0017_icone_groupe', '0018_couverture_groupe', '0019_messagerie_et_lecture']);
+      expect(sql.prepare('SELECT version FROM sauvegarde.schema_migrations').pluck().all()).toEqual(['0001_socle', '0002_verification_email', '0003_profil_et_push', '0004_agenda_externe', '0005_agenda_externe_details', '0006_notifications_reglement', '0007_listes_type', '0008_preferences_notifications_heritage', '0009_visibilite_agenda_personnel', '0010_carte_connaissances', '0011_authentification_google', '0012_invitation_qr_code', '0013_notifications_listes_presences', '0014_corbeille_et_journal', '0015_sondages_libres', '0016_notifications_photos', '0017_icone_groupe', '0018_couverture_groupe', '0019_messagerie_et_lecture', '0020_reactions_messages']);
     } finally {
       fermer(base);
     }

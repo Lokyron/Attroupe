@@ -86,9 +86,25 @@ export function libelleNotificationPush(kind: NotificationKind, payload: Readonl
   if (kind === 'message_posted') {
     return filTitre !== undefined && filTitre !== '' ? `Nouveau message dans « ${filTitre} »` : 'Nouveau message dans le groupe';
   }
+  if (kind === 'message_reaction') {
+    const acteurReaction = payload['actor_name'];
+    const emoji = payload['emoji'];
+    if (acteurReaction !== undefined && acteurReaction !== '' && emoji !== undefined && emoji !== '') {
+      return `${acteurReaction} a réagi ${emoji} à votre message`;
+    }
+    return 'Nouvelle réaction à votre message';
+  }
   if (kind === 'direct_message_posted') {
     const auteur = payload['author_name'];
     return auteur !== undefined && auteur !== '' ? `Nouveau message privé de ${auteur}` : 'Nouveau message privé';
+  }
+  if (kind === 'direct_message_reaction') {
+    const auteur = payload['author_name'];
+    const emoji = payload['emoji'];
+    if (auteur !== undefined && auteur !== '' && emoji !== undefined && emoji !== '') {
+      return `${auteur} a réagi ${emoji} à votre message privé`;
+    }
+    return 'Nouvelle réaction à votre message privé';
   }
   const acteur = payload['actor_name'];
   const titre = payload['title'];
