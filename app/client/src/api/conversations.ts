@@ -1,5 +1,5 @@
 import { appeler, booleen, champ, liste, nombre, texte, texteOuNul } from './client';
-import { parserReactions, type ReactionMessage } from './fils';
+import { parserApercuReponse, parserReactions, type ApercuReponseMessage, type ReactionMessage } from './fils';
 
 export interface ContactMessagerie {
   readonly id: string;
@@ -61,6 +61,8 @@ export interface MessageDirect {
   readonly author_name: string;
   readonly author_avatar_url: string | null;
   readonly body: string;
+  readonly reply_to_message_id: string | null;
+  readonly reply_to: ApercuReponseMessage | null;
   readonly created_at: string;
   readonly edited_at: string | null;
   readonly reactions: readonly ReactionMessage[];
@@ -157,6 +159,8 @@ function messageDirect(m: unknown): MessageDirect {
     author_name: texte(champ(m, 'author_name')),
     author_avatar_url: texteOuNul(champ(m, 'author_avatar_url')),
     body: texte(champ(m, 'body')),
+    reply_to_message_id: texteOuNul(champ(m, 'reply_to_message_id')),
+    reply_to: parserApercuReponse(champ(m, 'reply_to')),
     created_at: texte(champ(m, 'created_at')),
     edited_at: texteOuNul(champ(m, 'edited_at')),
     reactions: parserReactions(champ(m, 'reactions')),
@@ -200,9 +204,14 @@ export async function listerMessagesDirects(
   };
 }
 
-export async function posterMessageDirect(conversationId: string, body: string): Promise<MessageDirect> {
+export async function posterMessageDirect(
+  conversationId: string,
+  body: string,
+  replyToMessageId?: string,
+): Promise<MessageDirect> {
   const r = await appeler('POST', `/api/moi/conversations/direct/${encodeURIComponent(conversationId)}/messages`, {
     body,
+    ...(replyToMessageId !== undefined ? { reply_to_message_id: replyToMessageId } : {}),
   });
   return messageDirect(r);
 }

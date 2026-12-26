@@ -86,8 +86,8 @@ export function FilDiscussion({
   }, [groupId, filId, suivant]);
 
   const envoyer = useCallback(
-    async (body: string): Promise<void> => {
-      const m = await posterMessage(groupId, filId, body);
+    async (body: string, replyToMessageId?: string): Promise<void> => {
+      const m = await posterMessage(groupId, filId, body, replyToMessageId);
       setMessages((deja) => (deja.some((c) => c.id === m.id) ? deja : [...deja, m]));
     },
     [groupId, filId],
@@ -131,7 +131,15 @@ export function FilDiscussion({
     [monMembreId],
   );
 
-  const peutGerer = useCallback(
+  const peutModifier = useCallback(
+    (m: Message): boolean =>
+      monMembreId !== null &&
+      m.author_membership_id === monMembreId &&
+      Date.now() - Date.parse(m.created_at) <= 15 * 60 * 1000,
+    [monMembreId],
+  );
+
+  const peutSupprimer = useCallback(
     (m: Message): boolean => admin || m.author_membership_id === monMembreId,
     [admin, monMembreId],
   );
@@ -147,7 +155,8 @@ export function FilDiscussion({
       longueurMax={LONGUEUR_MAX}
       pleinEcran={pleinEcran}
       estMien={estMien}
-      peutGerer={peutGerer}
+      peutModifier={peutModifier}
+      peutSupprimer={peutSupprimer}
       onChargerPrecedents={chargerPrecedents}
       onEnvoyer={envoyer}
       onModifier={modifier}

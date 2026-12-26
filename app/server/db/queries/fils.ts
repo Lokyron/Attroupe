@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { tronquerApercuMessage, type ApercuReponseMessage } from '../../domain/messages.js';
 import { regrouperReactions, type ReactionMessage } from '../../domain/reactions.js';
 import { baseDeScope, type GroupScope } from '../scope.js';
 import { preparer } from '../sql.js';
@@ -28,13 +29,55 @@ const ligneMessage = z.object({
   author_name: z.string(),
   body: z.string(),
   reply_to_message_id: z.string().nullable(),
+  parent_author_name: z.string().nullable(),
+  parent_body: z.string().nullable(),
+  parent_deleted_at: z.string().nullable(),
   created_at: z.string(),
   edited_at: z.string().nullable(),
 });
 
-export type Message = z.infer<typeof ligneMessage> & {
+export type Message = {
+  readonly id: string;
+  readonly thread_id: string;
+  readonly author_membership_id: string;
+  readonly author_name: string;
+  readonly body: string;
+  readonly reply_to_message_id: string | null;
+  readonly reply_to: ApercuReponseMessage | null;
+  readonly created_at: string;
+  readonly edited_at: string | null;
   readonly reactions: readonly ReactionMessage[];
 };
+
+function versMessage(
+  ligne: z.infer<typeof ligneMessage>,
+  reactions: readonly ReactionMessage[] = [],
+): Message {
+  const replyTo: ApercuReponseMessage | null =
+    ligne.reply_to_message_id === null
+      ? null
+      : {
+          id: ligne.reply_to_message_id,
+          author_name: ligne.parent_author_name ?? '',
+          body_preview:
+            ligne.parent_deleted_at !== null || ligne.parent_body === null
+              ? ''
+              : tronquerApercuMessage(ligne.parent_body),
+          deleted: ligne.parent_deleted_at !== null || ligne.parent_body === null,
+        };
+  return {
+    id: ligne.id,
+    thread_id: ligne.thread_id,
+    author_membership_id: ligne.author_membership_id,
+    author_name: ligne.author_name,
+    body: ligne.body,
+    reply_to_message_id: ligne.reply_to_message_id,
+    reply_to: replyTo,
+    created_at: ligne.created_at,
+    edited_at: ligne.edited_at,
+    reactions,
+  };
+}
 
 const ligneReaction = z.object({
   message_id: z.string(),
@@ -113,10 +156,15 @@ export function listerMessages(scope: GroupScope, filId: string, avant?: string,
     lignes = preparer(
       base,
       `SELECT m.id, m.thread_id, m.author_membership_id, u.display_name AS author_name,
-              m.body, m.reply_to_message_id, m.created_at, m.edited_at
+              m.body, m.reply_to_message_id, pu.display_name AS parent_author_name,
+              parent.body AS parent_body, parent.deleted_at AS parent_deleted_at,
+              m.created_at, m.edited_at
        FROM messages AS m
        JOIN memberships AS mem ON mem.id = m.author_membership_id AND mem.group_id = m.group_id
        JOIN users AS u ON u.id = mem.user_id
+       LEFT JOIN messages AS parent ON parent.id = m.reply_to_message_id AND parent.group_id = m.group_id AND parent.thread_id = m.thread_id
+       LEFT JOIN memberships AS pmem ON pmem.id = parent.author_membership_id AND pmem.group_id = parent.group_id
+       LEFT JOIN users AS pu ON pu.id = pmem.user_id
        WHERE m.group_id = ? AND m.thread_id = ? AND m.deleted_at IS NULL AND m.created_at < ?
        ORDER BY m.created_at DESC, m.id DESC
        LIMIT ?`,
@@ -125,10 +173,15 @@ export function listerMessages(scope: GroupScope, filId: string, avant?: string,
     lignes = preparer(
       base,
       `SELECT m.id, m.thread_id, m.author_membership_id, u.display_name AS author_name,
-              m.body, m.reply_to_message_id, m.created_at, m.edited_at
+              m.body, m.reply_to_message_id, pu.display_name AS parent_author_name,
+              parent.body AS parent_body, parent.deleted_at AS parent_deleted_at,
+              m.created_at, m.edited_at
        FROM messages AS m
        JOIN memberships AS mem ON mem.id = m.author_membership_id AND mem.group_id = m.group_id
        JOIN users AS u ON u.id = mem.user_id
+       LEFT JOIN messages AS parent ON parent.id = m.reply_to_message_id AND parent.group_id = m.group_id AND parent.thread_id = m.thread_id
+       LEFT JOIN memberships AS pmem ON pmem.id = parent.author_membership_id AND pmem.group_id = parent.group_id
+       LEFT JOIN users AS pu ON pu.id = pmem.user_id
        WHERE m.group_id = ? AND m.thread_id = ? AND m.deleted_at IS NULL AND m.id < ?
        ORDER BY m.created_at DESC, m.id DESC
        LIMIT ?`,
@@ -137,10 +190,15 @@ export function listerMessages(scope: GroupScope, filId: string, avant?: string,
     lignes = preparer(
       base,
       `SELECT m.id, m.thread_id, m.author_membership_id, u.display_name AS author_name,
-              m.body, m.reply_to_message_id, m.created_at, m.edited_at
+              m.body, m.reply_to_message_id, pu.display_name AS parent_author_name,
+              parent.body AS parent_body, parent.deleted_at AS parent_deleted_at,
+              m.created_at, m.edited_at
        FROM messages AS m
        JOIN memberships AS mem ON mem.id = m.author_membership_id AND mem.group_id = m.group_id
        JOIN users AS u ON u.id = mem.user_id
+       LEFT JOIN messages AS parent ON parent.id = m.reply_to_message_id AND parent.group_id = m.group_id AND parent.thread_id = m.thread_id
+       LEFT JOIN memberships AS pmem ON pmem.id = parent.author_membership_id AND pmem.group_id = parent.group_id
+       LEFT JOIN users AS pu ON pu.id = pmem.user_id
        WHERE m.group_id = ? AND m.thread_id = ? AND m.deleted_at IS NULL
        ORDER BY m.created_at DESC, m.id DESC
        LIMIT ?`,
@@ -153,10 +211,7 @@ export function listerMessages(scope: GroupScope, filId: string, avant?: string,
     scope,
     bruts.map((m) => m.id),
   );
-  const page: Message[] = bruts.map((m) => ({
-    ...m,
-    reactions: reactionsParMessage.get(m.id) ?? [],
-  }));
+  const page: Message[] = bruts.map((m) => versMessage(m, reactionsParMessage.get(m.id) ?? []));
   const premier = page[0];
   return {
     messages: page,
@@ -171,22 +226,37 @@ export function lireMessage(scope: GroupScope, filId: string, messageId: string)
   const ligne = preparer(
     baseDeScope(scope),
     `SELECT m.id, m.thread_id, m.author_membership_id, u.display_name AS author_name,
-            m.body, m.reply_to_message_id, m.created_at, m.edited_at
+            m.body, m.reply_to_message_id, pu.display_name AS parent_author_name,
+            parent.body AS parent_body, parent.deleted_at AS parent_deleted_at,
+            m.created_at, m.edited_at
      FROM messages AS m
      JOIN memberships AS mem ON mem.id = m.author_membership_id AND mem.group_id = m.group_id
      JOIN users AS u ON u.id = mem.user_id
+     LEFT JOIN messages AS parent ON parent.id = m.reply_to_message_id AND parent.group_id = m.group_id AND parent.thread_id = m.thread_id
+     LEFT JOIN memberships AS pmem ON pmem.id = parent.author_membership_id AND pmem.group_id = parent.group_id
+     LEFT JOIN users AS pu ON pu.id = pmem.user_id
      WHERE m.group_id = ? AND m.id = ? AND m.thread_id = ? AND m.deleted_at IS NULL`,
   ).get(scope.groupId, messageId, filId);
   if (ligne === undefined) return undefined;
   const parsed = ligneMessage.parse(ligne);
   const reactions = lireReactionsMessages(scope, [parsed.id]).get(parsed.id) ?? [];
-  return { ...parsed, reactions };
+  return versMessage(parsed, reactions);
 }
 
 /** Crée un message dans le fil et met à jour `threads.last_message_at` dans la même transaction. */
-export function creerMessage(scope: GroupScope, filId: string, body: string, maintenant: string): Message {
+export function creerMessage(
+  scope: GroupScope,
+  filId: string,
+  body: string,
+  maintenant: string,
+  replyToMessageId?: string,
+): Message {
   return scope.transaction(() => {
-    const id = scope.inserer('messages', { thread_id: filId, body });
+    const id = scope.inserer('messages', {
+      thread_id: filId,
+      body,
+      reply_to_message_id: replyToMessageId ?? null,
+    });
     scope.modifier('threads', filId, { last_message_at: maintenant });
     const message = lireMessage(scope, filId, id);
     if (message === undefined) throw new Error('Message introuvable après insertion.');

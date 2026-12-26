@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import type { ReactionMessage } from '../api/fils';
+import type { ApercuReponseMessage, ReactionMessage } from '../api/fils';
 import { useSoumission } from '../hooks/useSoumission';
 import { t } from '../i18n';
 import { DialogueConfirmation } from './DialogueConfirmation';
@@ -22,6 +22,7 @@ export interface MessageChat {
   readonly id: string;
   readonly author_name: string;
   readonly body: string;
+  readonly reply_to?: ApercuReponseMessage | null | undefined;
   readonly created_at: string;
   readonly edited_at: string | null;
   readonly reactions?: readonly ReactionMessage[] | undefined;
@@ -95,9 +96,10 @@ export interface PropsVueMessagerie<T extends MessageChat> {
   readonly longueurMax: number;
   readonly pleinEcran?: boolean | undefined;
   readonly estMien: (m: T) => boolean;
-  readonly peutGerer: (m: T) => boolean;
+  readonly peutModifier: (m: T) => boolean;
+  readonly peutSupprimer: (m: T) => boolean;
   readonly onChargerPrecedents: () => void;
-  readonly onEnvoyer: (body: string) => Promise<void>;
+  readonly onEnvoyer: (body: string, replyToMessageId?: string) => Promise<void>;
   readonly onModifier: (messageId: string, body: string) => Promise<void>;
   readonly onSupprimer: (messageId: string) => Promise<void>;
   readonly onReagir?: ((messageId: string, emoji: string) => Promise<void>) | undefined;
@@ -120,7 +122,8 @@ export function VueMessagerie<T extends MessageChat>({
   longueurMax,
   pleinEcran = false,
   estMien,
-  peutGerer,
+  peutModifier,
+  peutSupprimer,
   onChargerPrecedents,
   onEnvoyer,
   onModifier,
@@ -134,6 +137,7 @@ export function VueMessagerie<T extends MessageChat>({
   const [editionId, setEditionId] = useState<string | null>(null);
   const [editionCorps, setEditionCorps] = useState('');
   const [aSupprimer, setASupprimer] = useState<string | null>(null);
+  const [reponseA, setReponseA] = useState<T | null>(null);
   const [reactionOuverteId, setReactionOuverteId] = useState<string | null>(null);
   const [emojiLibre, setEmojiLibre] = useState('');
   const [premierNonLuId, setPremierNonLuId] = useState<string | null>(null);
@@ -151,6 +155,7 @@ export function VueMessagerie<T extends MessageChat>({
   const separateurRef = useRef<HTMLDivElement>(null);
   const basRef = useRef<HTMLDivElement>(null);
   const barreReactionRef = useRef<HTMLDivElement>(null);
+  const compositeurRef = useRef<HTMLTextAreaElement>(null);
 
   const scrollInitialFait = useRef(false);
   const dernierMarqueId = useRef<string | null | undefined>(undefined);
@@ -258,10 +263,12 @@ export function VueMessagerie<T extends MessageChat>({
     if (nouveau.trim() === '') return;
     onEffacerErreur();
     etaitEnBas.current = true;
+    const parentId = reponseA?.id;
     envoi
       .lancer(() =>
-        onEnvoyer(nouveau.trim()).then(() => {
+        onEnvoyer(nouveau.trim(), parentId).then(() => {
           setNouveau('');
+          setReponseA(null);
           requestAnimationFrame(() => {
             basRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
           });
@@ -310,10 +317,11 @@ export function VueMessagerie<T extends MessageChat>({
           <ul className="fil-messages" role="log" aria-live="polite" aria-relevant="additions">
             {messages.map((m) => {
               const estAuteur = estMien(m);
-              const autorise = peutGerer(m);
+              const modifiable = peutModifier(m);
+              const supprimable = peutSupprimer(m);
               const afficherSeparateur = premierNonLuId === m.id;
               return (
-                <li key={m.id} className="fil-item-enveloppe">
+                <li key={m.id} id={`msg-${m.id}`} className="fil-item-enveloppe">
                   {afficherSeparateur && (
                     <div ref={separateurRef} className="fil-separateur-nouveaux" role="separator">
                       <span>{t('fil.nouveaux_messages')}</span>
@@ -376,7 +384,25 @@ export function VueMessagerie<T extends MessageChat>({
                           </div>
                         </form>
                       ) : (
-                        <p className="fil-message-corps">{m.body}</p>
+                        <>
+                          {m.reply_to !== undefined && m.reply_to !== null && (
+                            <button
+                              type="button"
+                              className="fil-message-reponse"
+                              aria-label={t('fil.aller_au_message', { nom: m.reply_to.author_name })}
+                              onClick={() => {
+                                const cible = document.getElementById(`msg-${m.reply_to?.id ?? ''}`);
+                                cible?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                              }}
+                            >
+                              <strong className="fil-message-reponse-auteur">{m.reply_to.author_name}</strong>
+                              <span className="fil-message-reponse-apercu">
+                                {m.reply_to.deleted ? t('fil.message_supprime') : m.reply_to.body_preview}
+                              </span>
+                            </button>
+                          )}
+                          <p className="fil-message-corps">{m.body}</p>
+                        </>
                       )}
                       {editionId !== m.id && m.reactions !== undefined && m.reactions.length > 0 && (
                         <div className="fil-reactions">
@@ -400,27 +426,41 @@ export function VueMessagerie<T extends MessageChat>({
                           ))}
                         </div>
                       )}
-                      {autorise && editionId !== m.id && (
+                      {editionId !== m.id && (
                         <div className="fil-message-actions">
                           <button
                             type="button"
                             className="bouton-lien"
                             onClick={() => {
-                              setEditionId(m.id);
-                              setEditionCorps(m.body);
+                              setReponseA(m);
+                              requestAnimationFrame(() => compositeurRef.current?.focus());
                             }}
                           >
-                            {t('fil.modifier')}
+                            {t('fil.repondre')}
                           </button>
-                          <button
-                            type="button"
-                            className="bouton-icone-discret"
-                            aria-label={`${t('fil.supprimer')} ${m.author_name}`}
-                            disabled={suppression.enCours}
-                            onClick={() => setASupprimer(m.id)}
-                          >
-                            <IconePoubelle className="icone-mini" />
-                          </button>
+                          {modifiable && (
+                            <button
+                              type="button"
+                              className="bouton-lien"
+                              onClick={() => {
+                                setEditionId(m.id);
+                                setEditionCorps(m.body);
+                              }}
+                            >
+                              {t('fil.modifier')}
+                            </button>
+                          )}
+                          {supprimable && (
+                            <button
+                              type="button"
+                              className="bouton-icone-discret"
+                              aria-label={`${t('fil.supprimer')} ${m.author_name}`}
+                              disabled={suppression.enCours}
+                              onClick={() => setASupprimer(m.id)}
+                            >
+                              <IconePoubelle className="icone-mini" />
+                            </button>
+                          )}
                         </div>
                       )}
                     </div>
@@ -488,8 +528,26 @@ export function VueMessagerie<T extends MessageChat>({
         <div ref={basRef} aria-hidden="true" />
       </div>
 
+      {reponseA !== null && (
+        <div className="fil-reponse-banniere" role="status">
+          <div className="fil-reponse-banniere-texte">
+            <strong>{t('fil.repondre_a', { nom: reponseA.author_name })}</strong>
+            <span>{reponseA.body}</span>
+          </div>
+          <button
+            type="button"
+            className="bouton-icone-discret"
+            aria-label={t('fil.annuler_reponse')}
+            onClick={() => setReponseA(null)}
+          >
+            {t('fil.fermer_symbole')}
+          </button>
+        </div>
+      )}
+
       <form onSubmit={envoyer} className="fil-compositeur">
         <textarea
+          ref={compositeurRef}
           value={nouveau}
           rows={1}
           maxLength={longueurMax}

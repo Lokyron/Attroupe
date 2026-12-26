@@ -16,6 +16,7 @@ import {
 import { notifierMembresGroupe, type DestinatairePush } from '../db/queries/notifications.js';
 import type { GroupScope } from '../db/scope.js';
 import { versInstant } from '../domain/instant.js';
+import { modificationAutoriseeDansDelai } from '../domain/messages.js';
 import type { ReactionMessage } from '../domain/reactions.js';
 import type { Contexte } from '../http/contexte.js';
 import { ErreurHttp } from '../http/erreurs.js';
@@ -39,11 +40,20 @@ export function listerMessagesDuFil(scope: GroupScope, filId: string, avant?: st
   return listerMessages(scope, filId, avant, limite);
 }
 
-export function posterMessageDansFil(contexte: Contexte, scope: GroupScope, filId: string, body: string): Message {
+export function posterMessageDansFil(
+  contexte: Contexte,
+  scope: GroupScope,
+  filId: string,
+  body: string,
+  replyToMessageId?: string,
+): Message {
   const fil = lireFil(scope, filId);
   if (fil === undefined) throw new ErreurHttp(404, 'fil.introuvable');
   // 409 : un état du fil, pas un droit manquant (403 est réservé aux droits, ADR-0006).
   if (fil.is_locked) throw new ErreurHttp(409, 'fil.verrouille');
+  if (replyToMessageId !== undefined && lireMessage(scope, filId, replyToMessageId) === undefined) {
+    throw new ErreurHttp(404, 'message.introuvable');
+  }
 
   const maintenant = versInstant(contexte.horloge());
   const payload = {
@@ -52,7 +62,7 @@ export function posterMessageDansFil(contexte: Contexte, scope: GroupScope, filI
     ...(fil.title !== null ? { thread_title: fil.title } : {}),
   };
   const { message, destinataires } = scope.transaction(() => {
-    const cree = creerMessage(scope, filId, body, maintenant);
+    const cree = creerMessage(scope, filId, body, maintenant, replyToMessageId);
     const lienChemin =
       fil.kind === 'event' && fil.event_id !== null
         ? `/#/groupe/${encodeURIComponent(scope.groupId)}/evenement/${encodeURIComponent(fil.event_id)}`
@@ -80,11 +90,16 @@ export function posterMessageDansFil(contexte: Contexte, scope: GroupScope, filI
   return message;
 }
 
-function exigerFilEtMessage(scope: GroupScope, filId: string, messageId: string): Message {
+function exigerFilEtMessage(
+  scope: GroupScope,
+  filId: string,
+  messageId: string,
+  autoriserAdmin: boolean,
+): Message {
   if (lireFil(scope, filId) === undefined) throw new ErreurHttp(404, 'fil.introuvable');
   const message = lireMessage(scope, filId, messageId);
   if (message === undefined) throw new ErreurHttp(404, 'message.introuvable');
-  if (message.author_membership_id !== scope.membershipId && scope.role !== 'admin') {
+  if (message.author_membership_id !== scope.membershipId && (!autoriserAdmin || scope.role !== 'admin')) {
     throw new ErreurHttp(403, 'droit.message_requis');
   }
   return message;
@@ -97,8 +112,11 @@ export function modifierMessageDansFil(
   messageId: string,
   body: string,
 ): Message {
-  exigerFilEtMessage(scope, filId, messageId);
+  const message = exigerFilEtMessage(scope, filId, messageId, false);
   const maintenant = versInstant(contexte.horloge());
+  if (!modificationAutoriseeDansDelai(message.created_at, maintenant)) {
+    throw new ErreurHttp(409, 'message.delai_modification_depasse');
+  }
   const modifie = modifierMessage(scope, filId, messageId, body, maintenant);
   if (modifie === undefined) throw new ErreurHttp(404, 'message.introuvable');
   contexte.diffuseur.diffuser(scope, {
@@ -111,7 +129,7 @@ export function modifierMessageDansFil(
 }
 
 export function supprimerMessageDansFil(contexte: Contexte, scope: GroupScope, filId: string, messageId: string): void {
-  exigerFilEtMessage(scope, filId, messageId);
+  exigerFilEtMessage(scope, filId, messageId, true);
   if (!supprimerMessage(scope, messageId)) throw new ErreurHttp(404, 'message.introuvable');
   contexte.diffuseur.diffuser(scope, {
     type: 'message.supprime',

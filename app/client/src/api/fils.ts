@@ -30,6 +30,23 @@ export interface Fil {
   event_title: string | null;
 }
 
+export interface ApercuReponseMessage {
+  readonly id: string;
+  readonly author_name: string;
+  readonly body_preview: string;
+  readonly deleted: boolean;
+}
+
+export function parserApercuReponse(valeur: unknown): ApercuReponseMessage | null {
+  if (valeur === null || valeur === undefined) return null;
+  return {
+    id: texte(champ(valeur, 'id')),
+    author_name: texte(champ(valeur, 'author_name')),
+    body_preview: texte(champ(valeur, 'body_preview')),
+    deleted: booleen(champ(valeur, 'deleted')),
+  };
+}
+
 export interface Message {
   id: string;
   thread_id: string;
@@ -37,6 +54,7 @@ export interface Message {
   author_name: string;
   body: string;
   reply_to_message_id: string | null;
+  reply_to: ApercuReponseMessage | null;
   created_at: string;
   edited_at: string | null;
   reactions: ReactionMessage[];
@@ -74,6 +92,7 @@ function message(m: unknown): Message {
     author_name: texte(champ(m, 'author_name')),
     body: texte(champ(m, 'body')),
     reply_to_message_id: texteOuNul(champ(m, 'reply_to_message_id')),
+    reply_to: parserApercuReponse(champ(m, 'reply_to')),
     created_at: texte(champ(m, 'created_at')),
     edited_at: texteOuNul(champ(m, 'edited_at')),
     reactions: parserReactions(champ(m, 'reactions')),
@@ -101,8 +120,16 @@ export async function listerMessages(groupId: string, filId: string, avant?: str
   };
 }
 
-export async function posterMessage(groupId: string, filId: string, body: string): Promise<Message> {
-  const r = await appeler('POST', `/api/groupes/${encodeURIComponent(groupId)}/fils/${encodeURIComponent(filId)}/messages`, { body });
+export async function posterMessage(
+  groupId: string,
+  filId: string,
+  body: string,
+  replyToMessageId?: string,
+): Promise<Message> {
+  const r = await appeler('POST', `/api/groupes/${encodeURIComponent(groupId)}/fils/${encodeURIComponent(filId)}/messages`, {
+    body,
+    ...(replyToMessageId !== undefined ? { reply_to_message_id: replyToMessageId } : {}),
+  });
   return message(r);
 }
 

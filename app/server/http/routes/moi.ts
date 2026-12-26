@@ -565,8 +565,10 @@ export function routesMoi(contexte: Contexte): Router {
 
   routeur.post('/conversations/direct/:conversationId/messages', (req, res) => {
     const { portee } = exigerSession(req);
-    const { body } = analyser(schemaMessageDirect, req.body);
-    res.status(201).json(posterMessageConversationDirecte(contexte, portee, parametre(req, 'conversationId'), body));
+    const { body, reply_to_message_id } = analyser(schemaMessageDirect, req.body);
+    res
+      .status(201)
+      .json(posterMessageConversationDirecte(contexte, portee, parametre(req, 'conversationId'), body, reply_to_message_id));
   });
 
   routeur.patch('/conversations/direct/:conversationId/messages/:messageId', (req, res) => {

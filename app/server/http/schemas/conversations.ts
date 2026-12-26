@@ -6,6 +6,7 @@ export const schemaNouvelleConversationDirecte = z.strictObject({
 
 export const schemaMessageDirect = z.strictObject({
   body: z.string().trim().min(1).max(4000),
+  reply_to_message_id: z.string().trim().min(1).max(128).optional(),
 });
 
 export const schemaRequeteMessagesDirects = z.strictObject({

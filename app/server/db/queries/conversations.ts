@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { tronquerApercuMessage, type ApercuReponseMessage } from '../../domain/messages.js';
 import { regrouperReactions, type ReactionMessage } from '../../domain/reactions.js';
 import type { Base } from '../base.js';
 import { nouvelIdentifiant } from '../identifiant.js';
@@ -66,6 +67,10 @@ const ligneMessageDirect = z.object({
   author_name: z.string(),
   author_avatar_updated_at: z.string().nullable(),
   body: z.string(),
+  reply_to_message_id: z.string().nullable(),
+  parent_author_name: z.string().nullable(),
+  parent_body: z.string().nullable(),
+  parent_deleted_at: z.string().nullable(),
   created_at: z.string(),
   edited_at: z.string().nullable(),
 });
@@ -77,6 +82,8 @@ export interface MessageDirect {
   readonly author_name: string;
   readonly author_avatar_url: string | null;
   readonly body: string;
+  readonly reply_to_message_id: string | null;
+  readonly reply_to: ApercuReponseMessage | null;
   readonly created_at: string;
   readonly edited_at: string | null;
   readonly reactions: readonly ReactionMessage[];
@@ -149,6 +156,18 @@ function versMessageDirect(
   ligne: z.infer<typeof ligneMessageDirect>,
   reactions: readonly ReactionMessage[] = [],
 ): MessageDirect {
+  const replyTo: ApercuReponseMessage | null =
+    ligne.reply_to_message_id === null
+      ? null
+      : {
+          id: ligne.reply_to_message_id,
+          author_name: ligne.parent_author_name ?? '',
+          body_preview:
+            ligne.parent_deleted_at !== null || ligne.parent_body === null
+              ? ''
+              : tronquerApercuMessage(ligne.parent_body),
+          deleted: ligne.parent_deleted_at !== null || ligne.parent_body === null,
+        };
   return {
     id: ligne.id,
     conversation_id: ligne.conversation_id,
@@ -156,6 +175,8 @@ function versMessageDirect(
     author_name: ligne.author_name,
     author_avatar_url: urlAvatar(ligne.author_user_id, ligne.author_avatar_updated_at),
     body: ligne.body,
+    reply_to_message_id: ligne.reply_to_message_id,
+    reply_to: replyTo,
     created_at: ligne.created_at,
     edited_at: ligne.edited_at,
     reactions,
@@ -567,9 +588,14 @@ export function listerMessagesDirects(
     lignes = preparer(
       base,
       `SELECT dm.id, dm.conversation_id, dm.author_user_id, u.display_name AS author_name,
-              u.avatar_updated_at AS author_avatar_updated_at, dm.body, dm.created_at, dm.edited_at
+              u.avatar_updated_at AS author_avatar_updated_at, dm.body,
+              dm.reply_to_message_id, pu.display_name AS parent_author_name,
+              parent.body AS parent_body, parent.deleted_at AS parent_deleted_at,
+              dm.created_at, dm.edited_at
        FROM direct_messages AS dm
        JOIN users AS u ON u.id = dm.author_user_id
+       LEFT JOIN direct_messages AS parent ON parent.id = dm.reply_to_message_id AND parent.conversation_id = dm.conversation_id
+       LEFT JOIN users AS pu ON pu.id = parent.author_user_id
        WHERE dm.conversation_id = ? AND dm.deleted_at IS NULL AND dm.created_at < ?
        ORDER BY dm.created_at DESC, dm.id DESC
        LIMIT ?`,
@@ -578,9 +604,14 @@ export function listerMessagesDirects(
     lignes = preparer(
       base,
       `SELECT dm.id, dm.conversation_id, dm.author_user_id, u.display_name AS author_name,
-              u.avatar_updated_at AS author_avatar_updated_at, dm.body, dm.created_at, dm.edited_at
+              u.avatar_updated_at AS author_avatar_updated_at, dm.body,
+              dm.reply_to_message_id, pu.display_name AS parent_author_name,
+              parent.body AS parent_body, parent.deleted_at AS parent_deleted_at,
+              dm.created_at, dm.edited_at
        FROM direct_messages AS dm
        JOIN users AS u ON u.id = dm.author_user_id
+       LEFT JOIN direct_messages AS parent ON parent.id = dm.reply_to_message_id AND parent.conversation_id = dm.conversation_id
+       LEFT JOIN users AS pu ON pu.id = parent.author_user_id
        WHERE dm.conversation_id = ? AND dm.deleted_at IS NULL AND dm.id < ?
        ORDER BY dm.created_at DESC, dm.id DESC
        LIMIT ?`,
@@ -589,9 +620,14 @@ export function listerMessagesDirects(
     lignes = preparer(
       base,
       `SELECT dm.id, dm.conversation_id, dm.author_user_id, u.display_name AS author_name,
-              u.avatar_updated_at AS author_avatar_updated_at, dm.body, dm.created_at, dm.edited_at
+              u.avatar_updated_at AS author_avatar_updated_at, dm.body,
+              dm.reply_to_message_id, pu.display_name AS parent_author_name,
+              parent.body AS parent_body, parent.deleted_at AS parent_deleted_at,
+              dm.created_at, dm.edited_at
        FROM direct_messages AS dm
        JOIN users AS u ON u.id = dm.author_user_id
+       LEFT JOIN direct_messages AS parent ON parent.id = dm.reply_to_message_id AND parent.conversation_id = dm.conversation_id
+       LEFT JOIN users AS pu ON pu.id = parent.author_user_id
        WHERE dm.conversation_id = ? AND dm.deleted_at IS NULL
        ORDER BY dm.created_at DESC, dm.id DESC
        LIMIT ?`,
@@ -620,9 +656,14 @@ export function lireMessageDirect(portee: PorteeUtilisateur, conversationId: str
   const brute = preparer(
     baseDe(portee),
     `SELECT dm.id, dm.conversation_id, dm.author_user_id, u.display_name AS author_name,
-            u.avatar_updated_at AS author_avatar_updated_at, dm.body, dm.created_at, dm.edited_at
+            u.avatar_updated_at AS author_avatar_updated_at, dm.body,
+            dm.reply_to_message_id, pu.display_name AS parent_author_name,
+            parent.body AS parent_body, parent.deleted_at AS parent_deleted_at,
+            dm.created_at, dm.edited_at
      FROM direct_messages AS dm
      JOIN users AS u ON u.id = dm.author_user_id
+     LEFT JOIN direct_messages AS parent ON parent.id = dm.reply_to_message_id AND parent.conversation_id = dm.conversation_id
+     LEFT JOIN users AS pu ON pu.id = parent.author_user_id
      WHERE dm.conversation_id = ? AND dm.id = ? AND dm.deleted_at IS NULL`,
   ).get(conversationId, messageId);
   if (brute === undefined) return undefined;
@@ -637,14 +678,15 @@ export function creerMessageDirect(
   otherUserId: string,
   body: string,
   maintenant: string,
+  replyToMessageId?: string,
 ): MessageDirect {
   const base = baseDe(portee);
   return portee.transaction(() => {
     const id = nouvelIdentifiant();
     preparer(
       base,
-      'INSERT INTO direct_messages (id, conversation_id, author_user_id, body, created_at) VALUES (?, ?, ?, ?, ?)',
-    ).run(id, conversationId, portee.userId, body, maintenant);
+      'INSERT INTO direct_messages (id, conversation_id, author_user_id, body, reply_to_message_id, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    ).run(id, conversationId, portee.userId, body, replyToMessageId ?? null, maintenant);
     preparer(base, 'UPDATE direct_conversations SET last_message_at = ? WHERE id = ?').run(maintenant, conversationId);
 
     const auteurLigne = preparer(base, 'SELECT display_name FROM users WHERE id = ?').get(portee.userId) as

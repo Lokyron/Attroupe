@@ -49,8 +49,8 @@ export function routesFils(contexte: Contexte): Router {
   });
 
   routeur.post('/:filId/messages', (req, res) => {
-    const { body } = analyser(schemaMessage, req.body);
-    res.status(201).json(posterMessageDansFil(contexte, scopeDe(req), parametre(req, 'filId'), body));
+    const { body, reply_to_message_id } = analyser(schemaMessage, req.body);
+    res.status(201).json(posterMessageDansFil(contexte, scopeDe(req), parametre(req, 'filId'), body, reply_to_message_id));
   });
 
   routeur.patch('/:filId/messages/:messageId', (req, res) => {

@@ -89,8 +89,8 @@ export function MessagerieDirecte({
   }, [conversationId, suivant]);
 
   const envoyer = useCallback(
-    async (body: string): Promise<void> => {
-      const m = await posterMessageDirect(conversationId, body);
+    async (body: string, replyToMessageId?: string): Promise<void> => {
+      const m = await posterMessageDirect(conversationId, body, replyToMessageId);
       setMessages((deja) => (deja.some((c) => c.id === m.id) ? deja : [...deja, m]));
     },
     [conversationId],
@@ -135,6 +135,12 @@ export function MessagerieDirecte({
     [autreUtilisateurId],
   );
 
+  const peutModifier = useCallback(
+    (m: MessageDirect): boolean =>
+      m.author_user_id !== autreUtilisateurId && Date.now() - Date.parse(m.created_at) <= 15 * 60 * 1000,
+    [autreUtilisateurId],
+  );
+
   return (
     <VueMessagerie
       messages={messages}
@@ -146,7 +152,8 @@ export function MessagerieDirecte({
       longueurMax={LONGUEUR_MAX_DIRECT}
       pleinEcran={pleinEcran}
       estMien={estMien}
-      peutGerer={estMien}
+      peutModifier={peutModifier}
+      peutSupprimer={estMien}
       onChargerPrecedents={chargerPrecedents}
       onEnvoyer={envoyer}
       onModifier={modifier}

@@ -22,6 +22,7 @@ import {
 } from '../db/queries/conversations.js';
 import { marquerNotificationsParSujetLues } from '../db/queries/notifications.js';
 import { versInstant } from '../domain/instant.js';
+import { modificationAutoriseeDansDelai } from '../domain/messages.js';
 import type { ReactionMessage } from '../domain/reactions.js';
 import type { Contexte } from '../http/contexte.js';
 import { ErreurHttp } from '../http/erreurs.js';
@@ -71,12 +72,16 @@ export function posterMessageConversationDirecte(
   portee: PorteeUtilisateur,
   conversationId: string,
   body: string,
+  replyToMessageId?: string,
 ): MessageDirect {
   const conv = lireConversationDirecte(portee, conversationId);
   if (conv === undefined) throw new ErreurHttp(404, 'conversation.introuvable');
+  if (replyToMessageId !== undefined && lireMessageDirect(portee, conversationId, replyToMessageId) === undefined) {
+    throw new ErreurHttp(404, 'message.introuvable');
+  }
   const otherUserId = conv.user_a_id === portee.userId ? conv.user_b_id : conv.user_a_id;
   const maintenant = versInstant(contexte.horloge());
-  const message = creerMessageDirect(portee, conversationId, otherUserId, body, maintenant);
+  const message = creerMessageDirect(portee, conversationId, otherUserId, body, maintenant, replyToMessageId);
   pousserNotificationsWebPush(
     contexte,
     [
@@ -104,7 +109,11 @@ export function modifierMessageConversationDirecte(
   const existant = lireMessageDirect(portee, conversationId, messageId);
   if (existant === undefined) throw new ErreurHttp(404, 'message.introuvable');
   if (existant.author_user_id !== portee.userId) throw new ErreurHttp(403, 'droit.message_requis');
-  const modifie = modifierMessageDirect(portee, conversationId, messageId, body, versInstant(contexte.horloge()));
+  const maintenant = versInstant(contexte.horloge());
+  if (!modificationAutoriseeDansDelai(existant.created_at, maintenant)) {
+    throw new ErreurHttp(409, 'message.delai_modification_depasse');
+  }
+  const modifie = modifierMessageDirect(portee, conversationId, messageId, body, maintenant);
   if (modifie === undefined) throw new ErreurHttp(404, 'message.introuvable');
   return modifie;
 }

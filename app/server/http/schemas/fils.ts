@@ -11,4 +11,5 @@ export const schemaRequeteMessages = z.object({
 
 export const schemaMessage = z.object({
   body: z.string().trim().min(1).max(8000),
+  reply_to_message_id: z.string().trim().min(1).max(128).optional(),
 });
