@@ -4270,7 +4270,8 @@ a.bouton-compact {
   }
 }
 
-.fil-reaction-barre {
+.fil-reaction-barre,
+.fil-menu-contextuel {
   align-self: flex-start;
   transform-origin: top left;
   scroll-margin-top: var(--espace-4);
@@ -4287,13 +4288,56 @@ a.bouton-compact {
   animation: apparition-barre-reaction 220ms cubic-bezier(0.22, 1.28, 0.36, 1) both;
 }
 
-.fil-reaction-barre.est-mien {
+.fil-reaction-barre.est-mien,
+.fil-menu-contextuel.est-mien {
   align-self: flex-end;
   transform-origin: top right;
 }
 
+.fil-menu-contextuel-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding-top: 0.25rem;
+  border-top: 1px solid var(--bordure);
+}
+
+.fil-menu-action {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-2);
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  border: 0;
+  border-radius: var(--rayon-s);
+  background: transparent;
+  color: var(--texte);
+  font-size: var(--taille-xs);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--transition-rapide);
+}
+
+.fil-menu-action:hover {
+  background: var(--surface-douce);
+}
+
+.fil-menu-action.est-danger {
+  color: var(--accent-negatif-texte);
+}
+
+.fil-menu-action.est-danger:hover {
+  background: var(--accent-negatif-clair);
+}
+
+.fil-reaction-plus {
+  color: var(--texte-doux);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .fil-reaction-barre {
+  .fil-reaction-barre,
+  .fil-menu-contextuel {
     animation: none;
   }
 }

@@ -5,7 +5,7 @@ import { t } from '../i18n';
 import { CATALOGUE_EMOJIS, EMOJIS_RAPIDES, formaterCorpsMessage } from '../lib/formatage-message';
 import { DialogueConfirmation } from './DialogueConfirmation';
 import { Erreur, messageDe } from './Erreur';
-import { IconeCrayon, IconePoubelle, IconeReagir, IconeRepondre } from './Icones';
+import { IconeCrayon, IconePoints, IconePoubelle, IconeReagir, IconeRepondre } from './Icones';
 
 const MOTIF_EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u;
 
@@ -139,6 +139,7 @@ export function VueMessagerie<T extends MessageChat>({
   const [aSupprimer, setASupprimer] = useState<string | null>(null);
   const [reponseA, setReponseA] = useState<T | null>(null);
   const [reactionOuverteId, setReactionOuverteId] = useState<string | null>(null);
+  const [menuMessageId, setMenuMessageId] = useState<string | null>(null);
   const [emojiLibre, setEmojiLibre] = useState('');
   const [premierNonLuId, setPremierNonLuId] = useState<string | null>(null);
   const appuiLongRef = useRef<{ timer: ReturnType<typeof setTimeout> | null; x: number; y: number }>({
@@ -155,6 +156,7 @@ export function VueMessagerie<T extends MessageChat>({
   const separateurRef = useRef<HTMLDivElement>(null);
   const basRef = useRef<HTMLDivElement>(null);
   const barreReactionRef = useRef<HTMLDivElement>(null);
+  const menuMessageRef = useRef<HTMLDivElement>(null);
   const compositeurRef = useRef<HTMLTextAreaElement>(null);
 
   const scrollInitialFait = useRef(false);
@@ -215,20 +217,26 @@ export function VueMessagerie<T extends MessageChat>({
   useEffect(() => annulerAppuiLong, []);
 
   useEffect(() => {
-    if (reactionOuverteId === null) return;
+    if (reactionOuverteId === null && menuMessageId === null) return;
     const idFrame = requestAnimationFrame(() => {
-      barreReactionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+      const cible = reactionOuverteId !== null ? barreReactionRef.current : menuMessageRef.current;
+      cible?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
     });
     const surTouche = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') {
         setReactionOuverteId(null);
+        setMenuMessageId(null);
         setEmojiLibre('');
       }
     };
     const surClicExterieur = (e: MouseEvent): void => {
       const cible = e.target;
-      if (cible instanceof Element && cible.closest('.fil-reaction-barre, .fil-outils-exterieurs') === null) {
+      if (
+        cible instanceof Element &&
+        cible.closest('.fil-reaction-barre, .fil-menu-contextuel, .fil-outils-exterieurs') === null
+      ) {
         setReactionOuverteId(null);
+        setMenuMessageId(null);
         setEmojiLibre('');
       }
     };
@@ -239,7 +247,7 @@ export function VueMessagerie<T extends MessageChat>({
       document.removeEventListener('keydown', surTouche);
       document.removeEventListener('mousedown', surClicExterieur);
     };
-  }, [reactionOuverteId]);
+  }, [reactionOuverteId, menuMessageId]);
 
   const envoyerReaction = async (messageId: string, brut: string): Promise<void> => {
     if (onReagir === undefined) return;
@@ -252,6 +260,7 @@ export function VueMessagerie<T extends MessageChat>({
     try {
       await onReagir(messageId, propre);
       setReactionOuverteId(null);
+      setMenuMessageId(null);
       setEmojiLibre('');
     } catch (err) {
       onDefinirErreur(messageDe(err));
@@ -347,7 +356,7 @@ export function VueMessagerie<T extends MessageChat>({
                       className={`fil-message${estAuteur ? ' fil-message-mien' : ''}${memeBloc ? ' suite-bloc' : ''}`}
                       title={memeBloc ? `${m.author_name} — ${horodatage(m.created_at)}` : undefined}
                       onPointerDown={
-                        onReagir !== undefined && editionId !== m.id
+                        editionId !== m.id
                           ? (e) => {
                               if (e.pointerType === 'mouse' && e.button !== 0) return;
                               const cible = e.target;
@@ -358,7 +367,8 @@ export function VueMessagerie<T extends MessageChat>({
                               appuiLongRef.current.timer = setTimeout(() => {
                                 appuiLongRef.current.timer = null;
                                 setEmojiLibre('');
-                                setReactionOuverteId(m.id);
+                                setReactionOuverteId(null);
+                                setMenuMessageId(m.id);
                               }, 450);
                             }
                           : undefined
@@ -446,7 +456,11 @@ export function VueMessagerie<T extends MessageChat>({
                       )}
                     </div>
                     {editionId !== m.id && (
-                      <div className={`fil-outils-exterieurs${reactionOuverteId === m.id ? ' ouvert' : ''}`}>
+                      <div
+                        className={`fil-outils-exterieurs${
+                          reactionOuverteId === m.id || menuMessageId === m.id ? ' ouvert' : ''
+                        }`}
+                      >
                         {onReagir !== undefined && (
                           <button
                             type="button"
@@ -456,6 +470,7 @@ export function VueMessagerie<T extends MessageChat>({
                             aria-expanded={reactionOuverteId === m.id}
                             onClick={() => {
                               setEmojiLibre('');
+                              setMenuMessageId(null);
                               setReactionOuverteId((courant) => (courant === m.id ? null : m.id));
                             }}
                           >
@@ -465,44 +480,101 @@ export function VueMessagerie<T extends MessageChat>({
                         <button
                           type="button"
                           className="fil-reaction-ajouter"
-                          aria-label={t('fil.repondre')}
-                          title={t('fil.repondre')}
+                          aria-label={t('fil.plus_actions')}
+                          title={t('fil.plus_actions')}
+                          aria-expanded={menuMessageId === m.id}
                           onClick={() => {
+                            setReactionOuverteId(null);
+                            setMenuMessageId((courant) => (courant === m.id ? null : m.id));
+                          }}
+                        >
+                          <IconePoints className="icone-mini" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  {menuMessageId === m.id && (
+                    <div
+                      ref={menuMessageRef}
+                      className={`fil-menu-contextuel${estAuteur ? ' est-mien' : ''}`}
+                      role="menu"
+                      aria-label={t('fil.plus_actions')}
+                    >
+                      {onReagir !== undefined && (
+                        <div className="fil-reaction-rapides">
+                          {EMOJIS_RAPIDES.map((emoji) => (
+                            <button
+                              key={emoji}
+                              type="button"
+                              className="fil-reaction-choix"
+                              aria-label={emoji}
+                              onClick={() => void envoyerReaction(m.id, emoji)}
+                            >
+                              {emoji}
+                            </button>
+                          ))}
+                          <button
+                            type="button"
+                            className="fil-reaction-choix fil-reaction-plus"
+                            aria-label={t('fil.plus_emojis')}
+                            title={t('fil.plus_emojis')}
+                            onClick={() => {
+                              setMenuMessageId(null);
+                              setEmojiLibre('');
+                              setReactionOuverteId(m.id);
+                            }}
+                          >
+                            <IconeReagir className="icone-mini" />
+                          </button>
+                        </div>
+                      )}
+                      <div className="fil-menu-contextuel-actions">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="fil-menu-action"
+                          onClick={() => {
+                            setMenuMessageId(null);
                             setReponseA(m);
                             requestAnimationFrame(() => compositeurRef.current?.focus());
                           }}
                         >
                           <IconeRepondre className="icone-mini" />
+                          <span>{t('fil.repondre')}</span>
                         </button>
                         {modifiable && (
                           <button
                             type="button"
-                            className="fil-reaction-ajouter"
-                            aria-label={t('fil.modifier')}
-                            title={t('fil.modifier')}
+                            role="menuitem"
+                            className="fil-menu-action"
                             onClick={() => {
+                              setMenuMessageId(null);
                               setEditionId(m.id);
                               setEditionCorps(m.body);
                             }}
                           >
                             <IconeCrayon className="icone-mini" />
+                            <span>{t('fil.modifier')}</span>
                           </button>
                         )}
                         {supprimable && (
                           <button
                             type="button"
-                            className="fil-reaction-ajouter"
-                            aria-label={`${t('fil.supprimer')} ${m.author_name}`}
-                            title={t('fil.supprimer')}
+                            role="menuitem"
+                            className="fil-menu-action est-danger"
                             disabled={suppression.enCours}
-                            onClick={() => setASupprimer(m.id)}
+                            onClick={() => {
+                              setMenuMessageId(null);
+                              setASupprimer(m.id);
+                            }}
                           >
                             <IconePoubelle className="icone-mini" />
+                            <span>{t('fil.supprimer')}</span>
                           </button>
                         )}
                       </div>
-                    )}
-                  </div>
+                    </div>
+                  )}
                   {reactionOuverteId === m.id && (
                     <div
                       ref={barreReactionRef}

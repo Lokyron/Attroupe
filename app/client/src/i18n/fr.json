@@ -634,6 +634,8 @@
   "fil.message_supprime": "Message supprimé",
   "fil.aller_au_message": "Aller au message cité de {nom}",
   "fil.reagir": "Réagir au message",
+  "fil.plus_actions": "Plus d’actions sur le message",
+  "fil.plus_emojis": "Choisir un autre emoji",
   "fil.reaction_bouton_symbole": "☺+",
   "fil.emoji_libre_placeholder": "Autre emoji…",
   "fil.emoji_recherche_placeholder": "Rechercher (ex : fête, rire) ou coller…",
