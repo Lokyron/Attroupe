@@ -922,7 +922,12 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--espace-3);
-  flex-wrap: wrap;
+}
+
+.d-carte-head .link-btn,
+.d-carte-head .badge {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .d-carte-title {
@@ -932,6 +937,7 @@
   align-items: center;
   gap: var(--espace-2);
   color: var(--texte);
+  min-width: 0;
 }
 
 .d-carte-title .icone {
@@ -1037,7 +1043,21 @@
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.1fr) minmax(0, 0.95fr);
   gap: var(--espace-5);
-  align-items: start;
+  align-items: stretch;
+}
+
+.d-bento-full {
+  grid-column: 1 / -1;
+}
+
+.d-bento-solde-large {
+  grid-column: span 2;
+}
+
+.d-amis-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: var(--espace-2);
 }
 
 .d-hero-event {
@@ -1046,6 +1066,8 @@
   border: 1px solid var(--verre-bordure);
   background: var(--verre-fond-fort);
   box-shadow: var(--ombre);
+  display: flex;
+  flex-direction: column;
 }
 
 .d-hero-banner {
@@ -1113,6 +1135,8 @@
   padding: var(--espace-4) var(--espace-5);
   display: grid;
   gap: var(--espace-3);
+  flex: 1;
+  align-content: space-between;
 }
 
 .d-rsvp-seg {
@@ -2333,11 +2357,8 @@ a.d-notif-row {
   .d-bento-grid {
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   }
-  .d-bento-col-side {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--espace-4);
+  .d-bento-solde-large {
+    grid-column: auto;
   }
   .d-agenda-layout {
     grid-template-columns: minmax(0, 1fr) 310px;
@@ -2371,9 +2392,6 @@ a.d-notif-row {
   .d-master-pane {
     position: static;
     max-height: none;
-  }
-  .d-bento-col-side {
-    grid-template-columns: 1fr;
   }
 }
 

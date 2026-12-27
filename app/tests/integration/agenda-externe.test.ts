@@ -530,4 +530,27 @@ describe('agenda externe : synchronisation entrante', () => {
       expect(importes(id)).toHaveLength(1);
     });
   });
+
+  describe('tableau de bord propriétaire', () => {
+    it('déchiffre titre et lieu des créneaux importés dans GET /api/moi/tableau-de-bord', async () => {
+      faux.reponse = {
+        statut: 200,
+        corps: ICS_UN_EVENEMENT.replace('SUMMARY:Secret médical', 'SUMMARY:Secret médical\r\nLOCATION:Cabinet A'),
+        entetes: { 'content-type': 'text/calendar', etag: '"v1"' },
+      };
+      const rCreer = await creer();
+      expect(rCreer.statut).toBe(201);
+
+      const rTableau = await alice.client.get(
+        '/api/moi/tableau-de-bord?du=2026-11-19&au=2026-11-22',
+      );
+      expect(rTableau.statut).toBe(200);
+      const perso = rTableau.corps['evenements_perso'] as Array<Record<string, unknown>>;
+      expect(perso).toHaveLength(1);
+      expect(perso[0]).toMatchObject({
+        title: 'Secret médical',
+        location_name: 'Cabinet A',
+      });
+    });
+  });
 });

@@ -15,8 +15,8 @@ import {
   enregistrerAbonnementPush,
   supprimerAbonnementsPush,
 } from '../../db/queries/push.js';
-import { lireTableauDeBord } from '../../db/queries/tableau-de-bord.js';
 import { mesConnaissances, mesConnexionsCroisees, mesGroupes } from '../../db/queries/transverse.js';
+import { lireTableauDeBordService } from '../../services/tableau-de-bord.js';
 import { normaliserUrlSource, publierSource, synchroniserSource, type BilanSynchro } from '../../services/agenda-externe.js';
 import {
   creerDansMonAgenda,
@@ -161,7 +161,7 @@ export function routesMoi(contexte: Contexte): Router {
     const { portee } = exigerSession(req);
     const fenetre = analyser(schemaFenetreOptionnelle, req.query);
     res.json(
-      lireTableauDeBord(contexte.base, portee, {
+      lireTableauDeBordService(contexte, portee, {
         maintenant: contexte.horloge(),
         signedUrlSecret: contexte.env.ATTROUPE_SIGNED_URL_SECRET,
         ...(fenetre.du !== undefined && fenetre.au !== undefined ? { du: fenetre.du, au: fenetre.au } : {}),

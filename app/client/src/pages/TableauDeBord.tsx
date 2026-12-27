@@ -646,484 +646,481 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
             </section>
 
             <div className="d-bento-grid">
-              <div className="d-col-stack">
-                {prochain !== null ? (
-                  <article className={`d-hero-event couleur-${couleurProchain}`}>
-                    <div
-                      className="d-hero-banner"
-                      style={{
-                        background:
-                          'linear-gradient(135deg, var(--c, var(--primaire)) 0%, var(--accent-agenda) 55%, var(--primaire-degrade) 100%)',
-                      }}
-                    >
-                      <div className="d-hero-top">
+              {prochain !== null ? (
+                <article className={`d-hero-event couleur-${couleurProchain}`}>
+                  <div
+                    className="d-hero-banner"
+                    style={{
+                      background:
+                        'linear-gradient(135deg, var(--c, var(--primaire)) 0%, var(--accent-agenda) 55%, var(--primaire-degrade) 100%)',
+                    }}
+                  >
+                    <div className="d-hero-top">
+                      <span className="d-glass-chip">
+                        <span className="d-group-dot" aria-hidden="true" />
+                        <span>{prochain.sorte === 'groupe' ? prochain.group_name : t('tableau.badge_perso')}</span>
+                      </span>
+                      {prochain.sorte === 'groupe' && (prochain.nb_presents ?? 0) > 0 && (
                         <span className="d-glass-chip">
-                          <span className="d-group-dot" aria-hidden="true" />
-                          <span>{prochain.sorte === 'groupe' ? prochain.group_name : t('tableau.badge_perso')}</span>
+                          {t(cleAccord('tableau.prochain_presents', prochain.nb_presents ?? 0), {
+                            n: String(prochain.nb_presents ?? 0),
+                          })}
                         </span>
-                        {prochain.sorte === 'groupe' && (prochain.nb_presents ?? 0) > 0 && (
-                          <span className="d-glass-chip">
-                            {t(cleAccord('tableau.prochain_presents', prochain.nb_presents ?? 0), {
-                              n: String(prochain.nb_presents ?? 0),
-                            })}
+                      )}
+                    </div>
+                    <div>
+                      <h2 className="d-hero-title">{prochain.title}</h2>
+                      <div className="d-hero-meta">
+                        <span>
+                          <IconeCalendrier className="icone-sm" /> {formaterDateEnClair(prochain, jourActuel)}
+                        </span>
+                        {prochain.location_name !== null && (
+                          <span>
+                            <IconeLieu className="icone-sm" /> {prochain.location_name}
                           </span>
                         )}
-                      </div>
-                      <div>
-                        <h2 className="d-hero-title">{prochain.title}</h2>
-                        <div className="d-hero-meta">
-                          <span>
-                            <IconeCalendrier className="icone-sm" /> {formaterDateEnClair(prochain, jourActuel)}
-                          </span>
-                          {prochain.location_name !== null && (
+                        {prochain.sorte === 'groupe' &&
+                          prochain.created_by_name !== undefined &&
+                          prochain.created_by_name !== '' && (
                             <span>
-                              <IconeLieu className="icone-sm" /> {prochain.location_name}
+                              <IconeUtilisateur className="icone-sm" />{' '}
+                              {t('evenement.organise_par', { nom: prochain.created_by_name })}
                             </span>
                           )}
-                          {prochain.sorte === 'groupe' &&
-                            prochain.created_by_name !== undefined &&
-                            prochain.created_by_name !== '' && (
-                              <span>
-                                <IconeUtilisateur className="icone-sm" />{' '}
-                                {t('evenement.organise_par', { nom: prochain.created_by_name })}
-                              </span>
-                            )}
-                        </div>
                       </div>
                     </div>
-                    <div className="d-hero-body">
-                      {prochain.sorte === 'groupe' && (
-                        <>
-                          <div className="d-rsvp-seg" role="group" aria-label={t('presence.titre')}>
-                            {(['yes', 'maybe', 'no'] as const).map((statut) => {
-                              const actif = prochain.mon_statut === statut;
-                              const classeEtat =
-                                statut === 'yes' && actif
-                                  ? ' is-going'
-                                  : statut === 'maybe' && actif
-                                    ? ' is-maybe'
-                                    : statut === 'no' && actif
-                                      ? ' is-declined'
-                                      : '';
-                              return (
-                                <button
-                                  key={statut}
-                                  type="button"
-                                  disabled={envoiRsvpId === prochain.id}
-                                  aria-pressed={actif}
-                                  className={`d-rsvp-btn${classeEtat}`}
-                                  onClick={() => void repondreDirectement(prochain.group_id, prochain.id, statut)}
-                                >
-                                  {statut === 'yes' && <IconeCoche className="icone-sm" />}
-                                  <span>{t(`presence.${statut}`)}</span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                          {excuseOuverteId === prochain.id && (
-                            <BoiteExcuseAbsence
-                              enCours={envoiRsvpId === prochain.id}
-                              enregistree={excuseEnregistreeId === prochain.id}
-                              onEnregistrer={(raison) => void enregistrerExcuse(prochain.group_id, prochain.id, raison)}
-                              onFermer={() => setExcuseOuverteId(null)}
-                            />
-                          )}
-                        </>
-                      )}
-                      <div className="flex-between gap-2">
-                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => ouvrirElement(prochain)}>
-                          {t('apercu.ouvrir_complet')}
-                        </button>
-                        <a
-                          href={lienElementCalendrier(prochain)}
-                          className="btn btn-primary btn-sm"
-                          style={{ textDecoration: 'none' }}
-                        >
-                          {t('tableau.ouvrir_espace_evenement')}
-                        </a>
-                      </div>
-                    </div>
-                  </article>
-                ) : (
-                  <section className="d-carte" aria-labelledby="prochain-titre">
-                    <div className="d-carte-head">
-                      <h2 id="prochain-titre" className="d-carte-title">
-                        <IconeCalendrier />
-                        <span>{t('tableau.prochain_titre')}</span>
-                      </h2>
-                    </div>
-                    <div className="empty-state">
-                      <p>{donnees.groupes.length === 0 ? t('tableau.groupes_vide') : t('tableau.prochain_vide')}</p>
-                      {donnees.groupes.length === 0 ? (
-                        <a href="#/nouveau" className="btn btn-primary btn-sm" style={{ textDecoration: 'none' }}>
-                          {t('tableau.action_groupe')}
-                        </a>
-                      ) : lienCreation !== null ? (
-                        <a href={lienCreation} className="btn btn-primary btn-sm" style={{ textDecoration: 'none' }}>
-                          {t('tableau.prochain_planifier')}
-                        </a>
-                      ) : null}
-                    </div>
-                  </section>
-                )}
-
-                <section className="d-carte" aria-labelledby="autres-evenements-titre">
-                  <div className="d-carte-head">
-                    <h2 id="autres-evenements-titre" className="d-carte-title">
-                      <IconeCalendrier />
-                      <span>{t('tableau.autres_evenements')}</span>
-                    </h2>
-                    <a href="#/agenda" className="link-btn" style={{ textDecoration: 'none' }}>
-                      <span>{t('tableau.agenda_tout_voir')}</span>
-                      <IconeChevronDroit className="icone-sm" />
-                    </a>
                   </div>
-                  {autresEvenements.length > 0 ? (
-                    <div className="stack-sm">
-                      {autresEvenements.map((ev) => {
-                        const couleur =
-                          ev.sorte === 'perso' ? 'violet' : (couleurParGroupe.get(ev.group_id) ?? 'indigo');
-                        return (
-                          <div key={`${ev.sorte}-${ev.id}`} className={`d-event-row couleur-${couleur}`}>
-                            <div className="d-event-row-head">
-                              <div style={{ minWidth: 0 }}>
-                                <div className="flex gap-2" style={{ marginBottom: '0.2rem' }}>
-                                  <span className="d-group-dot" aria-hidden="true" />
-                                  <span className="text-xs fw-600 text-muted">
-                                    {t('commun.paire_puce', {
-                                      a: ev.sorte === 'groupe' ? ev.group_name : t('tableau.badge_perso'),
-                                      b: formaterDateEvenement(ev.starts_at, ev.all_day, ev.time_zone, ev.ends_at),
-                                    })}
-                                  </span>
-                                </div>
-                                <div className="fw-700">{ev.title}</div>
-                                {(ev.location_name !== null ||
-                                  (ev.sorte === 'groupe' &&
-                                    ev.created_by_name !== undefined &&
-                                    ev.created_by_name !== '')) && (
-                                  <div className="text-xs text-muted truncate">
-                                    {[
-                                      ev.location_name,
-                                      ev.sorte === 'groupe' &&
-                                      ev.created_by_name !== undefined &&
-                                      ev.created_by_name !== ''
-                                        ? t('evenement.organise_par', { nom: ev.created_by_name })
-                                        : null,
-                                    ]
-                                      .filter((x): x is string => x !== null)
-                                      .join(' · ')}
-                                  </div>
-                                )}
-                              </div>
-                              {ev.sorte === 'groupe' && (
-                                <span className={`badge${ev.mon_statut === 'yes' ? ' badge-positif' : ev.mon_statut === 'maybe' ? ' badge-photos' : ev.mon_statut === 'no' ? ' badge-negatif' : ''}`}>
-                                  {t(cleStatutCompact(ev.mon_statut))}
-                                </span>
-                              )}
-                            </div>
-                            <div className="flex-between gap-2">
-                              {ev.sorte === 'groupe' ? (
-                                <div className="flex gap-1">
-                                  {(['yes', 'maybe', 'no'] as const).map((statut) => (
-                                    <button
-                                      key={statut}
-                                      type="button"
-                                      disabled={envoiRsvpId === ev.id}
-                                      className={`btn btn-xs ${
-                                        ev.mon_statut === statut
-                                          ? statut === 'yes'
-                                            ? 'btn-positive'
-                                            : statut === 'maybe'
-                                              ? 'btn-primary'
-                                              : 'btn-danger'
-                                          : 'btn-secondary'
-                                      }`}
-                                      onClick={() => void repondreDirectement(ev.group_id, ev.id, statut)}
-                                    >
-                                      {statut === 'no' ? t('presence.no_court') : t(`presence.${statut}`)}
-                                    </button>
-                                  ))}
-                                </div>
-                              ) : (
-                                <span />
-                              )}
-                              <a
-                                href={lienElementCalendrier(ev)}
-                                className="link-btn"
-                                style={{ textDecoration: 'none' }}
-                                onClick={(e) => ouvrirApercuAuClic(e, ev)}
-                              >
-                                <span>{t('tableau.ouvrir')}</span>
-                                <IconeChevronDroit className="icone-sm" />
-                              </a>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div className="empty-state">{t('tableau.aucun_autre_evenement')}</div>
-                  )}
-                </section>
-              </div>
-
-              <div className="d-col-stack">
-                <section className="d-carte" aria-labelledby="a-faire-titre">
-                  <div className="d-carte-head">
-                    <h2 id="a-faire-titre" className="d-carte-title">
-                      <IconeCoche />
-                      <span>{t('tableau.a_faire_titre')}</span>
-                    </h2>
-                    <span className="badge badge-primary">{aFaire.total}</span>
-                  </div>
-                  <div className="stack-sm">
-                    {aFaire.total === 0 ? (
-                      <div className="banner banner-positive">
-                        <IconeCoche className="icone-sm" />
-                        <span>{t('tableau.a_faire_vide')}</span>
-                      </div>
-                    ) : (
+                  <div className="d-hero-body">
+                    {prochain.sorte === 'groupe' && (
                       <>
-                        {aFaire.invitations > 0 && (
-                          <div className="d-todo-row">
-                            <div className="d-todo-text" style={{ flex: 1 }}>
-                              <span className="d-todo-title">
-                                {t(cleAccord('tableau.a_faire_invitations', aFaire.invitations), {
-                                  n: String(aFaire.invitations),
-                                })}
-                              </span>
-                            </div>
-                            <a href="#/invitations" className="btn btn-primary btn-xs" style={{ textDecoration: 'none' }}>
-                              {t('tableau.a_faire_repondre')}
-                            </a>
-                          </div>
+                        <div className="d-rsvp-seg" role="group" aria-label={t('presence.titre')}>
+                          {(['yes', 'maybe', 'no'] as const).map((statut) => {
+                            const actif = prochain.mon_statut === statut;
+                            const classeEtat =
+                              statut === 'yes' && actif
+                                ? ' is-going'
+                                : statut === 'maybe' && actif
+                                  ? ' is-maybe'
+                                  : statut === 'no' && actif
+                                    ? ' is-declined'
+                                    : '';
+                            return (
+                              <button
+                                key={statut}
+                                type="button"
+                                disabled={envoiRsvpId === prochain.id}
+                                aria-pressed={actif}
+                                className={`d-rsvp-btn${classeEtat}`}
+                                onClick={() => void repondreDirectement(prochain.group_id, prochain.id, statut)}
+                              >
+                                {statut === 'yes' && <IconeCoche className="icone-sm" />}
+                                <span>{t(`presence.${statut}`)}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {excuseOuverteId === prochain.id && (
+                          <BoiteExcuseAbsence
+                            enCours={envoiRsvpId === prochain.id}
+                            enregistree={excuseEnregistreeId === prochain.id}
+                            onEnregistrer={(raison) => void enregistrerExcuse(prochain.group_id, prochain.id, raison)}
+                            onFermer={() => setExcuseOuverteId(null)}
+                          />
                         )}
-                        {aFaire.reponses.map((el) => (
-                          <div key={el.id} className="d-todo-row">
-                            <a
-                              href={lienElementCalendrier(el)}
-                              className="d-todo-text"
-                              style={{ flex: 1, textDecoration: 'none', color: 'inherit' }}
-                              onClick={(e) => ouvrirApercuAuClic(e, el)}
-                            >
-                              <span className="d-todo-title">{el.title}</span>
-                              <span className="text-xxs text-muted">
-                                {t('commun.paire_puce', {
-                                  a: el.group_name,
-                                  b: formaterDateEvenement(el.starts_at, el.all_day, el.time_zone, el.ends_at),
-                                })}
-                              </span>
-                            </a>
-                            <div className="flex gap-1">
-                              <button
-                                type="button"
-                                disabled={envoiRsvpId === el.id}
-                                className="btn btn-positive btn-xs"
-                                onClick={() => void repondreDirectement(el.group_id, el.id, 'yes')}
-                              >
-                                {t('presence.yes')}
-                              </button>
-                              <button
-                                type="button"
-                                disabled={envoiRsvpId === el.id}
-                                className="btn btn-secondary btn-xs"
-                                onClick={() => void repondreDirectement(el.group_id, el.id, 'no')}
-                              >
-                                {t('presence.no_court')}
-                              </button>
-                            </div>
-                          </div>
-                        ))}
                       </>
                     )}
-                  </div>
-                </section>
-
-                <section className="d-carte" aria-labelledby="solde-titre">
-                  <div className="d-carte-head">
-                    <h2 id="solde-titre" className="d-carte-title">
-                      <IconeBalance />
-                      <span>{t('tableau.solde_titre')}</span>
-                    </h2>
-                    {groupeSoldeId !== null && (
+                    <div className="flex-between gap-2">
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => ouvrirElement(prochain)}>
+                        {t('apercu.ouvrir_complet')}
+                      </button>
                       <a
-                        href={`#/groupe/${encodeURIComponent(groupeSoldeId)}/depenses`}
-                        className="link-btn"
+                        href={lienElementCalendrier(prochain)}
+                        className="btn btn-primary btn-sm"
                         style={{ textDecoration: 'none' }}
                       >
-                        <span>{t('tableau.voir_depenses')}</span>
+                        {t('tableau.ouvrir_espace_evenement')}
                       </a>
-                    )}
+                    </div>
                   </div>
-                  <div className="banner banner-info">
-                    <IconeInfo className="icone-sm" />
-                    <span>{t('depenses.aucun_flux_bancaire')}</span>
+                </article>
+              ) : (
+                <section className="d-carte" aria-labelledby="prochain-titre">
+                  <div className="d-carte-head">
+                    <h2 id="prochain-titre" className="d-carte-title">
+                      <IconeCalendrier />
+                      <span>{t('tableau.prochain_titre')}</span>
+                    </h2>
                   </div>
-                  {soldes.length > 0 ? (
-                    <div className="stack-sm">
-                      {soldes.map((s) => (
+                  <div className="empty-state">
+                    <p>{donnees.groupes.length === 0 ? t('tableau.groupes_vide') : t('tableau.prochain_vide')}</p>
+                    {donnees.groupes.length === 0 ? (
+                      <a href="#/nouveau" className="btn btn-primary btn-sm" style={{ textDecoration: 'none' }}>
+                        {t('tableau.action_groupe')}
+                      </a>
+                    ) : lienCreation !== null ? (
+                      <a href={lienCreation} className="btn btn-primary btn-sm" style={{ textDecoration: 'none' }}>
+                        {t('tableau.prochain_planifier')}
+                      </a>
+                    ) : null}
+                  </div>
+                </section>
+              )}
+
+              <section className="d-carte" aria-labelledby="a-faire-titre">
+                <div className="d-carte-head">
+                  <h2 id="a-faire-titre" className="d-carte-title">
+                    <IconeCoche />
+                    <span>{t('tableau.a_faire_titre')}</span>
+                  </h2>
+                  <span className="badge badge-primary">{aFaire.total}</span>
+                </div>
+                <div className="stack-sm">
+                  {aFaire.total === 0 ? (
+                    <div className="banner banner-positive">
+                      <IconeCoche className="icone-sm" />
+                      <span>{t('tableau.a_faire_vide')}</span>
+                    </div>
+                  ) : (
+                    <>
+                      {aFaire.invitations > 0 && (
+                        <div className="d-todo-row">
+                          <div className="d-todo-text" style={{ flex: 1 }}>
+                            <span className="d-todo-title">
+                              {t(cleAccord('tableau.a_faire_invitations', aFaire.invitations), {
+                                n: String(aFaire.invitations),
+                              })}
+                            </span>
+                          </div>
+                          <a href="#/invitations" className="btn btn-primary btn-xs" style={{ textDecoration: 'none' }}>
+                            {t('tableau.a_faire_repondre')}
+                          </a>
+                        </div>
+                      )}
+                      {aFaire.reponses.map((el) => (
+                        <div key={el.id} className="d-todo-row">
+                          <a
+                            href={lienElementCalendrier(el)}
+                            className="d-todo-text"
+                            style={{ flex: 1, textDecoration: 'none', color: 'inherit' }}
+                            onClick={(e) => ouvrirApercuAuClic(e, el)}
+                          >
+                            <span className="d-todo-title">{el.title}</span>
+                            <span className="text-xxs text-muted">
+                              {t('commun.paire_puce', {
+                                a: el.group_name,
+                                b: formaterDateEvenement(el.starts_at, el.all_day, el.time_zone, el.ends_at),
+                              })}
+                            </span>
+                          </a>
+                          <div className="flex gap-1">
+                            <button
+                              type="button"
+                              disabled={envoiRsvpId === el.id}
+                              className="btn btn-positive btn-xs"
+                              onClick={() => void repondreDirectement(el.group_id, el.id, 'yes')}
+                            >
+                              {t('presence.yes')}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={envoiRsvpId === el.id}
+                              className="btn btn-secondary btn-xs"
+                              onClick={() => void repondreDirectement(el.group_id, el.id, 'no')}
+                            >
+                              {t('presence.no_court')}
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </>
+                  )}
+                </div>
+              </section>
+
+              <section className="d-carte" aria-labelledby="groupes-rapide-titre">
+                <div className="d-carte-head">
+                  <h2 id="groupes-rapide-titre" className="d-carte-title">
+                    <IconeGroupes />
+                    <span>{t('tableau.groupes_titre')}</span>
+                  </h2>
+                  <a href="#/groupes" className="link-btn" style={{ textDecoration: 'none' }}>
+                    <span>{t('tableau.mes_groupes_voir_tous')}</span>
+                    <IconeChevronDroit className="icone-sm" />
+                  </a>
+                </div>
+                <div className="stack-sm">
+                  {donnees.groupes.length === 0 ? (
+                    <p className="text-xs text-muted">{t('tableau.groupes_vide')}</p>
+                  ) : (
+                    donnees.groupes.map((g) => {
+                      const couleur = couleurParGroupe.get(g.group_id) ?? 'indigo';
+                      return (
                         <a
-                          key={s.group_id}
-                          href={`#/groupe/${encodeURIComponent(s.group_id)}/depenses`}
-                          className="d-todo-row"
-                          style={{ textDecoration: 'none', color: 'inherit' }}
+                          key={g.group_id}
+                          href={`#/groupe/${encodeURIComponent(g.group_id)}`}
+                          className={`list-row carte-interactive couleur-${couleur}`}
+                          style={{ textDecoration: 'none', color: 'var(--texte)' }}
                         >
-                          <span className="d-todo-text">
-                            <span className="d-todo-title">{s.group_name}</span>
-                            {partiesSoldeAffichees(s).map((p) => (
-                              <span
-                                key={p.devise}
-                                className={`text-xxs fw-600 ${
-                                  p.sens === 'positif'
-                                    ? 'd-balance-val is-pos'
-                                    : p.sens === 'negatif'
-                                      ? 'd-balance-val is-neg'
-                                      : 'text-muted'
-                                }`}
-                              >
-                                {`${p.etiquette} ${p.montant}`}
+                          <span className="flex gap-2" style={{ minWidth: 0 }}>
+                            <span className="d-group-dot" aria-hidden="true" />
+                            <span style={{ minWidth: 0 }}>
+                              <span className="fw-700 text-sm truncate" style={{ display: 'block' }}>
+                                {g.name}
                               </span>
-                            ))}
+                              <span className="text-xxs text-muted">
+                                {t(g.role === 'admin' ? 'tableau.role_admin' : 'tableau.role_member')}
+                              </span>
+                            </span>
                           </span>
                           <IconeChevronDroit className="icone-sm" />
                         </a>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-xs text-muted">{t('tableau.stats_comptes_equilibre')}</p>
+                      );
+                    })
                   )}
-                </section>
+                </div>
+              </section>
 
-                <section className="d-carte" aria-labelledby="amis-stats-titre">
-                  <div className="d-carte-head">
-                    <h2 id="amis-stats-titre" className="d-carte-title">
-                      <IconeGroupes />
-                      <span>{t('tableau.stats_amis_titre')}</span>
-                    </h2>
-                    <span className="text-xxs text-muted">{t('tableau.stats_periode')}</span>
-                  </div>
-                  {donnees.statistiques.amis_les_plus_vus.length === 0 ? (
-                    <p className="text-xs text-muted">{t('tableau.stats_amis_vide')}</p>
-                  ) : (
-                    <div className="stack-sm">
-                      {donnees.statistiques.amis_les_plus_vus.map((ami, idx) => (
-                        <div key={ami.user_id} className="d-todo-row">
-                          <span className="flex gap-2" style={{ minWidth: 0 }}>
-                            <span className={`pastille-ami pastille-ami-${idx % 3}`} aria-hidden="true">
-                              {initialesAmi(ami.display_name)}
-                            </span>
-                            <strong className="text-sm truncate">{ami.display_name}</strong>
-                          </span>
-                          <span className="badge badge-primary">
-                            {t(cleAccord('tableau.stats_n_sorties', ami.nb_sorties), { n: String(ami.nb_sorties) })}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  {donnees.statistiques.qg_groupe_nom !== null && (
-                    <div className="banner banner-info">
-                      <IconeLieu className="icone-sm" />
-                      <span>
-                        <strong>{t('commun.deux_points', { libelle: t('tableau.stats_qg_titre') })}</strong>{' '}
-                        {t('tableau.stats_qg_bandeau', {
-                          groupe: donnees.statistiques.qg_groupe_nom,
-                          details: t('tableau.stats_qg_details', {
-                            evts: t(cleAccord('tableau.stats_qg_evenements', donnees.statistiques.qg_nb_evenements), {
-                              n: String(donnees.statistiques.qg_nb_evenements),
-                            }),
-                            amis: t(cleAccord('tableau.stats_qg_amis', donnees.statistiques.qg_nb_amis), {
-                              n: String(donnees.statistiques.qg_nb_amis),
-                            }),
-                          }),
-                        })}
-                      </span>
-                    </div>
-                  )}
-                </section>
-              </div>
-
-              <div className="d-col-stack d-bento-col-side">
-                <section className="d-carte" aria-labelledby="groupes-rapide-titre">
-                  <div className="d-carte-head">
-                    <h2 id="groupes-rapide-titre" className="d-carte-title">
-                      <IconeGroupes />
-                      <span>{t('tableau.groupes_titre')}</span>
-                    </h2>
-                    <a href="#/groupes" className="link-btn" style={{ textDecoration: 'none' }}>
-                      <span>{t('tableau.mes_groupes_voir_tous')}</span>
-                      <IconeChevronDroit className="icone-sm" />
-                    </a>
-                  </div>
+              <section className="d-carte" aria-labelledby="autres-evenements-titre">
+                <div className="d-carte-head">
+                  <h2 id="autres-evenements-titre" className="d-carte-title">
+                    <IconeCalendrier />
+                    <span>{t('tableau.autres_evenements')}</span>
+                  </h2>
+                  <a href="#/agenda" className="link-btn" style={{ textDecoration: 'none' }}>
+                    <span>{t('tableau.agenda_tout_voir')}</span>
+                    <IconeChevronDroit className="icone-sm" />
+                  </a>
+                </div>
+                {autresEvenements.length > 0 ? (
                   <div className="stack-sm">
-                    {donnees.groupes.length === 0 ? (
-                      <p className="text-xs text-muted">{t('tableau.groupes_vide')}</p>
-                    ) : (
-                      donnees.groupes.map((g) => {
-                        const couleur = couleurParGroupe.get(g.group_id) ?? 'indigo';
-                        return (
-                          <a
-                            key={g.group_id}
-                            href={`#/groupe/${encodeURIComponent(g.group_id)}`}
-                            className={`list-row carte-interactive couleur-${couleur}`}
-                            style={{ textDecoration: 'none', color: 'var(--texte)' }}
-                          >
-                            <span className="flex gap-2" style={{ minWidth: 0 }}>
-                              <span className="d-group-dot" aria-hidden="true" />
-                              <span style={{ minWidth: 0 }}>
-                                <span className="fw-700 text-sm truncate" style={{ display: 'block' }}>
-                                  {g.name}
+                    {autresEvenements.map((ev) => {
+                      const couleur =
+                        ev.sorte === 'perso' ? 'violet' : (couleurParGroupe.get(ev.group_id) ?? 'indigo');
+                      return (
+                        <div key={`${ev.sorte}-${ev.id}`} className={`d-event-row couleur-${couleur}`}>
+                          <div className="d-event-row-head">
+                            <div style={{ minWidth: 0 }}>
+                              <div className="flex gap-2" style={{ marginBottom: '0.2rem' }}>
+                                <span className="d-group-dot" aria-hidden="true" />
+                                <span className="text-xs fw-600 text-muted">
+                                  {t('commun.paire_puce', {
+                                    a: ev.sorte === 'groupe' ? ev.group_name : t('tableau.badge_perso'),
+                                    b: formaterDateEvenement(ev.starts_at, ev.all_day, ev.time_zone, ev.ends_at),
+                                  })}
                                 </span>
-                                <span className="text-xxs text-muted">
-                                  {t(g.role === 'admin' ? 'tableau.role_admin' : 'tableau.role_member')}
-                                </span>
+                              </div>
+                              <div className="fw-700">{ev.title}</div>
+                              {(ev.location_name !== null ||
+                                (ev.sorte === 'groupe' &&
+                                  ev.created_by_name !== undefined &&
+                                  ev.created_by_name !== '')) && (
+                                <div className="text-xs text-muted truncate">
+                                  {[
+                                    ev.location_name,
+                                    ev.sorte === 'groupe' &&
+                                    ev.created_by_name !== undefined &&
+                                    ev.created_by_name !== ''
+                                      ? t('evenement.organise_par', { nom: ev.created_by_name })
+                                      : null,
+                                  ]
+                                    .filter((x): x is string => x !== null)
+                                    .join(' · ')}
+                                </div>
+                              )}
+                            </div>
+                            {ev.sorte === 'groupe' && (
+                              <span className={`badge${ev.mon_statut === 'yes' ? ' badge-positif' : ev.mon_statut === 'maybe' ? ' badge-photos' : ev.mon_statut === 'no' ? ' badge-negatif' : ''}`}>
+                                {t(cleStatutCompact(ev.mon_statut))}
                               </span>
+                            )}
+                          </div>
+                          <div className="flex-between gap-2">
+                            {ev.sorte === 'groupe' ? (
+                              <div className="flex gap-1">
+                                {(['yes', 'maybe', 'no'] as const).map((statut) => (
+                                  <button
+                                    key={statut}
+                                    type="button"
+                                    disabled={envoiRsvpId === ev.id}
+                                    className={`btn btn-xs ${
+                                      ev.mon_statut === statut
+                                        ? statut === 'yes'
+                                          ? 'btn-positive'
+                                          : statut === 'maybe'
+                                            ? 'btn-primary'
+                                            : 'btn-danger'
+                                        : 'btn-secondary'
+                                    }`}
+                                    onClick={() => void repondreDirectement(ev.group_id, ev.id, statut)}
+                                  >
+                                    {statut === 'no' ? t('presence.no_court') : t(`presence.${statut}`)}
+                                  </button>
+                                ))}
+                              </div>
+                            ) : (
+                              <span />
+                            )}
+                            <a
+                              href={lienElementCalendrier(ev)}
+                              className="link-btn"
+                              style={{ textDecoration: 'none' }}
+                              onClick={(e) => ouvrirApercuAuClic(e, ev)}
+                            >
+                              <span>{t('tableau.ouvrir')}</span>
+                              <IconeChevronDroit className="icone-sm" />
+                            </a>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="empty-state">{t('tableau.aucun_autre_evenement')}</div>
+                )}
+              </section>
+
+              <section
+                className={`d-carte${photos.length === 0 ? ' d-bento-solde-large' : ''}`}
+                aria-labelledby="solde-titre"
+              >
+                <div className="d-carte-head">
+                  <h2 id="solde-titre" className="d-carte-title">
+                    <IconeBalance />
+                    <span>{t('tableau.solde_titre')}</span>
+                  </h2>
+                  {groupeSoldeId !== null && (
+                    <a
+                      href={`#/groupe/${encodeURIComponent(groupeSoldeId)}/depenses`}
+                      className="link-btn"
+                      style={{ textDecoration: 'none' }}
+                    >
+                      <span>{t('tableau.voir_depenses')}</span>
+                    </a>
+                  )}
+                </div>
+                <div className="banner banner-info">
+                  <IconeInfo className="icone-sm" />
+                  <span>{t('depenses.aucun_flux_bancaire')}</span>
+                </div>
+                {soldes.length > 0 ? (
+                  <div className="stack-sm">
+                    {soldes.map((s) => (
+                      <a
+                        key={s.group_id}
+                        href={`#/groupe/${encodeURIComponent(s.group_id)}/depenses`}
+                        className="d-todo-row"
+                        style={{ textDecoration: 'none', color: 'inherit' }}
+                      >
+                        <span className="d-todo-text">
+                          <span className="d-todo-title">{s.group_name}</span>
+                          {partiesSoldeAffichees(s).map((p) => (
+                            <span
+                              key={p.devise}
+                              className={`text-xxs fw-600 ${
+                                p.sens === 'positif'
+                                  ? 'd-balance-val is-pos'
+                                  : p.sens === 'negatif'
+                                    ? 'd-balance-val is-neg'
+                                    : 'text-muted'
+                              }`}
+                            >
+                              {`${p.etiquette} ${p.montant}`}
                             </span>
-                            <IconeChevronDroit className="icone-sm" />
-                          </a>
-                        );
-                      })
+                          ))}
+                        </span>
+                        <IconeChevronDroit className="icone-sm" />
+                      </a>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted">{t('tableau.stats_comptes_equilibre')}</p>
+                )}
+              </section>
+
+              {photos.length > 0 && (
+                <section className="d-carte" aria-labelledby="photos-side-titre">
+                  <div className="d-carte-head">
+                    <h2 id="photos-side-titre" className="d-carte-title">
+                      <IconeCamera />
+                      <span>{t('tableau.photos_titre')}</span>
+                    </h2>
+                    {groupePhotos !== undefined && (
+                      <a
+                        href={`#/groupe/${encodeURIComponent(groupePhotos.group_id)}/albums`}
+                        className="link-btn"
+                        style={{ textDecoration: 'none' }}
+                      >
+                        <span>{t('tableau.photos_galerie')}</span>
+                      </a>
                     )}
                   </div>
+                  <div className="d-photo-strip">
+                    {photos.slice(0, 4).map((p) => (
+                      <a
+                        key={`${p.album_id}-${p.immich_asset_id}`}
+                        href={`#/groupe/${encodeURIComponent(p.group_id)}/albums`}
+                        className="d-photo-thumb photo-gradient"
+                        title={t('tableau.photo_legende', { album: p.album_title, groupe: p.group_name })}
+                      >
+                        <img
+                          src={p.thumbnail_url}
+                          alt={t('tableau.photo_legende', { album: p.album_title, groupe: p.group_name })}
+                          loading="lazy"
+                          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                        />
+                      </a>
+                    ))}
+                  </div>
                 </section>
+              )}
 
-                {photos.length > 0 && (
-                  <section className="d-carte" aria-labelledby="photos-side-titre">
-                    <div className="d-carte-head">
-                      <h2 id="photos-side-titre" className="d-carte-title">
-                        <IconeCamera />
-                        <span>{t('tableau.photos_titre')}</span>
-                      </h2>
-                      {groupePhotos !== undefined && (
-                        <a
-                          href={`#/groupe/${encodeURIComponent(groupePhotos.group_id)}/albums`}
-                          className="link-btn"
-                          style={{ textDecoration: 'none' }}
-                        >
-                          <span>{t('tableau.photos_galerie')}</span>
-                        </a>
-                      )}
-                    </div>
-                    <div className="d-photo-strip">
-                      {photos.slice(0, 4).map((p) => (
-                        <a
-                          key={`${p.album_id}-${p.immich_asset_id}`}
-                          href={`#/groupe/${encodeURIComponent(p.group_id)}/albums`}
-                          className="d-photo-thumb photo-gradient"
-                          title={t('tableau.photo_legende', { album: p.album_title, groupe: p.group_name })}
-                        >
-                          <img
-                            src={p.thumbnail_url}
-                            alt={t('tableau.photo_legende', { album: p.album_title, groupe: p.group_name })}
-                            loading="lazy"
-                            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                          />
-                        </a>
-                      ))}
-                    </div>
-                  </section>
+              <section className="d-carte d-bento-full" aria-labelledby="amis-stats-titre">
+                <div className="d-carte-head">
+                  <h2 id="amis-stats-titre" className="d-carte-title">
+                    <IconeGroupes />
+                    <span>{t('tableau.stats_amis_titre')}</span>
+                  </h2>
+                  <span className="text-xxs text-muted">{t('tableau.stats_periode')}</span>
+                </div>
+                {donnees.statistiques.amis_les_plus_vus.length === 0 ? (
+                  <p className="text-xs text-muted">{t('tableau.stats_amis_vide')}</p>
+                ) : (
+                  <div className="d-amis-grid">
+                    {donnees.statistiques.amis_les_plus_vus.map((ami, idx) => (
+                      <div key={ami.user_id} className="d-todo-row">
+                        <span className="flex gap-2" style={{ minWidth: 0 }}>
+                          <span className={`pastille-ami pastille-ami-${idx % 3}`} aria-hidden="true">
+                            {initialesAmi(ami.display_name)}
+                          </span>
+                          <strong className="text-sm truncate">{ami.display_name}</strong>
+                        </span>
+                        <span className="badge badge-primary">
+                          {t(cleAccord('tableau.stats_n_sorties', ami.nb_sorties), { n: String(ami.nb_sorties) })}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 )}
-              </div>
+                {donnees.statistiques.qg_groupe_nom !== null && (
+                  <div className="banner banner-info">
+                    <IconeLieu className="icone-sm" />
+                    <span>
+                      <strong>{t('commun.deux_points', { libelle: t('tableau.stats_qg_titre') })}</strong>{' '}
+                      {t('tableau.stats_qg_bandeau', {
+                        groupe: donnees.statistiques.qg_groupe_nom,
+                        details: t('tableau.stats_qg_details', {
+                          evts: t(cleAccord('tableau.stats_qg_evenements', donnees.statistiques.qg_nb_evenements), {
+                            n: String(donnees.statistiques.qg_nb_evenements),
+                          }),
+                          amis: t(cleAccord('tableau.stats_qg_amis', donnees.statistiques.qg_nb_amis), {
+                            n: String(donnees.statistiques.qg_nb_amis),
+                          }),
+                        }),
+                      })}
+                    </span>
+                  </div>
+                )}
+              </section>
             </div>
           </>
         )}
