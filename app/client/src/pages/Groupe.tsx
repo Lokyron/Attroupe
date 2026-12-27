@@ -72,6 +72,7 @@ import {
   IconeGroupes,
   IconeHorloge,
   IconeLieu,
+  IconeUtilisateur,
   IconeListe,
   IconeMessage,
   IconeParametres,
@@ -1640,6 +1641,16 @@ export function Groupe({
                           <span className="text-xs m-muted">
                             {t('commun.paire_puce', { a: infoDate, b: infoLieuOuAttendus })}
                           </span>
+                          {(detail?.auteur.display_name ?? ev.created_by_name) !== '' && (
+                            <span className="text-xs m-muted flex gap-1" style={{ alignItems: 'center' }}>
+                              <IconeUtilisateur className="icone-xs" />
+                              <span>
+                                {t('evenement.organise_par', {
+                                  nom: detail?.auteur.display_name ?? ev.created_by_name,
+                                })}
+                              </span>
+                            </span>
+                          )}
                         </a>
                       );
                     })}
@@ -1877,6 +1888,16 @@ export function Groupe({
                                   <div className="text-xs m-muted flex gap-1" style={{ alignItems: 'center', marginTop: '0.15rem' }}>
                                     <IconeLieu className="icone-xs" />
                                     <span>{ev.location_name}</span>
+                                  </div>
+                                )}
+                                {(detail?.auteur.display_name ?? ev.created_by_name) !== '' && (
+                                  <div className="text-xs m-muted flex gap-1" style={{ alignItems: 'center', marginTop: '0.15rem' }}>
+                                    <IconeUtilisateur className="icone-xs" />
+                                    <span>
+                                      {t('evenement.organise_par', {
+                                        nom: detail?.auteur.display_name ?? ev.created_by_name,
+                                      })}
+                                    </span>
                                   </div>
                                 )}
                               </div>

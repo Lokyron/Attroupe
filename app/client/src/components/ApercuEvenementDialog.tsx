@@ -13,7 +13,7 @@ import { cleAccord } from '../lib/pluriel';
 import { BoiteExcuseAbsence } from './BoiteExcuseAbsence';
 import { Erreur, messageDe } from './Erreur';
 import { FormulaireEvenement } from './FormulaireEvenement';
-import { IconeCalendrier, IconeLieu } from './Icones';
+import { IconeCalendrier, IconeLieu, IconeUtilisateur } from './Icones';
 import { TexteAvecLiens } from './TexteAvecLiens';
 
 export type ApercuCible =
@@ -271,6 +271,12 @@ export function ApercuEvenementDialog({
               </h2>
 
               <div className="apercu-evenement-infos">
+                {detail !== null && (
+                  <p className="apercu-evenement-ligne">
+                    <IconeUtilisateur className="icone-mini" />
+                    <span>{t('evenement.organise_par', { nom: detail.auteur.display_name })}</span>
+                  </p>
+                )}
                 <p className="apercu-evenement-ligne">
                   <IconeCalendrier className="icone-mini" />
                   <span>{cible.horaire}</span>

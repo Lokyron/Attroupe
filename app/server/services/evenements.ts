@@ -38,7 +38,10 @@ import { libelleNotificationPush, pousserNotificationsWebPush } from './notifica
 // L'ordre est toujours : trouver (404), puis autoriser (403).
 
 /** L'événement tel que l'API le rend : `all_day` booléen, aucune colonne réservée V2, aucune colonne de purge. */
-export type EvenementPublic = Omit<Evenement, 'all_day'> & { readonly all_day: boolean };
+export type EvenementPublic = Omit<Evenement, 'all_day'> & {
+  readonly all_day: boolean;
+  readonly created_by_name: string;
+};
 
 export interface DetailEvenement extends EvenementPublic {
   readonly thread_id: string | null;
@@ -49,8 +52,12 @@ export interface DetailEvenement extends EvenementPublic {
   readonly ma_presence: Presence | null;
 }
 
-function publier(evenement: Evenement): EvenementPublic {
-  return { ...evenement, all_day: evenement.all_day === 1 };
+function publier(evenement: Evenement, noms: ReadonlyMap<string, string>): EvenementPublic {
+  return {
+    ...evenement,
+    all_day: evenement.all_day === 1,
+    created_by_name: noms.get(evenement.created_by_membership_id) ?? '',
+  };
 }
 
 function trouver(scope: GroupScope, evenementId: string): Evenement {
@@ -73,15 +80,17 @@ function refuserReference(scope: GroupScope, champs: Parameters<typeof verifierR
 }
 
 export function listerEvenements(scope: GroupScope, fenetre: { du?: string | undefined; au?: string | undefined }): EvenementPublic[] {
-  return listerEvenementsEnBase(scope, fenetre).map(publier);
+  const noms = new Map(listerMembres(scope).map((m) => [m.id, m.display_name]));
+  return listerEvenementsEnBase(scope, fenetre).map((e) => publier(e, noms));
 }
 
 export function detailEvenement(scope: GroupScope, evenementId: string): DetailEvenement {
   const evenement = trouver(scope, evenementId);
+  const auteur = auteurDe(scope, evenement);
   return {
-    ...publier(evenement),
+    ...publier(evenement, new Map([[auteur.membership_id, auteur.display_name]])),
     thread_id: filDeEvenement(scope, evenement.id) ?? null,
-    auteur: auteurDe(scope, evenement),
+    auteur,
     organisateurs: listerOrganisateurs(scope, evenement.id),
     peut_modifier: peutModifierEvenement(scope, evenement),
     ma_presence: maPresence(scope, evenement.id) ?? null,

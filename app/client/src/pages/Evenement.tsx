@@ -21,7 +21,7 @@ import { EnteteGroupe } from '../components/EnteteGroupe';
 import { Erreur, messageDe } from '../components/Erreur';
 import { useGroupe } from '../components/FournisseurGroupe';
 import { FormulaireEvenement } from '../components/FormulaireEvenement';
-import { IconeCalendrier, IconeCamera, IconeCoche, IconeGroupes, IconeLieu, IconeListe, IconeMessage, IconeRecu, IconeRetour, IconeSondage } from '../components/Icones';
+import { IconeCalendrier, IconeCamera, IconeCoche, IconeGroupes, IconeLieu, IconeListe, IconeMessage, IconeRecu, IconeRetour, IconeSondage, IconeUtilisateur } from '../components/Icones';
 import { TachesEvenement } from '../components/TachesEvenement';
 import { TexteAvecLiens } from '../components/TexteAvecLiens';
 import { useFragment } from '../hooks/useFragment';
@@ -396,6 +396,10 @@ function CorpsEvenement({
                     <span>{evenement.location_name}</span>
                   </span>
                 )}
+                <span className="m-next-meta-line">
+                  <IconeUtilisateur />
+                  <span>{t('evenement.organise_par', { nom: evenement.auteur.display_name })}</span>
+                </span>
               </div>
             </div>
           </div>
@@ -822,6 +826,10 @@ function CorpsEvenement({
                           <IconeLieu className="icone-sm" /> {evenement.location_name}
                         </span>
                       )}
+                      <span>
+                        <IconeUtilisateur className="icone-sm" />{' '}
+                        {t('evenement.organise_par', { nom: evenement.auteur.display_name })}
+                      </span>
                     </div>
                   </div>
                 </div>

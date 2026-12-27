@@ -279,6 +279,8 @@
   "presence.sans_reponse": "Sans réponse ({n})",
   "organisateurs.titre": "Organisateurs",
   "organisateurs.auteur": "Organisateur principal : {nom}",
+  "evenement.organise_par": "Organisé par {nom}",
+  "evenement.par_court": "Par {nom}",
   "organisateurs.aucun": "Pas de co-organisateur : l’auteur et les administrateurs peuvent modifier.",
   "organisateurs.retirer": "Retirer",
   "organisateurs.choisir": "Ajouter un co-organisateur",

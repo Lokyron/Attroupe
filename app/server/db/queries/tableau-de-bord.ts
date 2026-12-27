@@ -33,6 +33,7 @@ export interface GroupeTableauDeBord {
 export interface EvenementTableauDeBord extends Evenement {
   readonly group_id: string;
   readonly group_name: string;
+  readonly created_by_name: string;
   readonly ma_presence: Presence['status'] | null;
   readonly nb_presents: number;
   readonly presents_apercu: readonly string[];
@@ -168,6 +169,8 @@ export function lireTableauDeBord(
       };
     }
 
+    const nomsMembres = new Map(listerMembres(scope).map((m) => [m.id, m.display_name]));
+
     for (const e of listerEvenements(scope, { du, au })) {
       if (e.status !== 'published') continue;
       const presencesEvt = lirePresences(scope, e.id);
@@ -179,6 +182,7 @@ export function lireTableauDeBord(
         ...e,
         group_id: g.group_id,
         group_name: g.name,
+        created_by_name: nomsMembres.get(e.created_by_membership_id) ?? '',
         ma_presence: maPresence(scope, e.id)?.status ?? null,
         nb_presents: presencesEvt.compteurs.yes,
         presents_apercu: presentsNoms,
@@ -188,7 +192,6 @@ export function lireTableauDeBord(
 
     const depensesGroupe = listerDepenses(scope);
     const remboursementsGroupe = listerRemboursements(scope);
-    const nomsMembres = new Map(listerMembres(scope).map((m) => [m.id, m.display_name]));
 
     for (const d of depensesGroupe) {
       depenses.push({

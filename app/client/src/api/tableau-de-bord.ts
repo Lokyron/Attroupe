@@ -14,6 +14,7 @@ export interface EvenementTableauDeBord {
   readonly id: string;
   readonly group_id: string;
   readonly group_name: string;
+  readonly created_by_name?: string | undefined;
   readonly title: string;
   readonly starts_at: string;
   readonly ends_at: string | null;
@@ -131,6 +132,8 @@ export async function lireTableauDeBord(fenetre?: { du: string; au: string }): P
       id: texte(champ(e, 'id')),
       group_id: texte(champ(e, 'group_id')),
       group_name: texte(champ(e, 'group_name')),
+      created_by_name:
+        typeof e === 'object' && e !== null && 'created_by_name' in e ? texte(champ(e, 'created_by_name')) : '',
       title: texte(champ(e, 'title')),
       starts_at: texte(champ(e, 'starts_at')),
       ends_at: texteOuNul(champ(e, 'ends_at')),

@@ -18,6 +18,7 @@ export type ElementCalendrier =
       readonly id: string;
       readonly group_id: string;
       readonly group_name: string;
+      readonly created_by_name?: string | undefined;
       readonly title: string;
       readonly starts_at: string;
       readonly ends_at: string | null;

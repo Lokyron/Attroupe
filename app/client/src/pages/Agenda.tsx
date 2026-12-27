@@ -66,6 +66,7 @@ function LigneEvenement({
         {horaire}
       </time>{' '}
       {e.title}
+      {court !== true && e.created_by_name !== '' && ` · ${t('evenement.par_court', { nom: e.created_by_name })}`}
       {e.status === 'cancelled' && court !== true && ` (${t('agenda.annule')})`}
     </a>
   );

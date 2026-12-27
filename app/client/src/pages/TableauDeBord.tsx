@@ -14,6 +14,7 @@ import {
   IconeEtincelles,
   IconeGroupes,
   IconeLieu,
+  IconeUtilisateur,
 } from '../components/Icones';
 import { useModeInterface } from '../hooks/useModeInterface';
 import { useTableauDeBord } from '../hooks/useTableauDeBord';
@@ -335,6 +336,16 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
                             <span className="m-truncate">{prochain.location_name}</span>
                           </span>
                         )}
+                        {prochain.sorte === 'groupe' &&
+                          prochain.created_by_name !== undefined &&
+                          prochain.created_by_name !== '' && (
+                            <span className="m-next-meta-line">
+                              <IconeUtilisateur />
+                              <span className="m-truncate">
+                                {t('evenement.organise_par', { nom: prochain.created_by_name })}
+                              </span>
+                            </span>
+                          )}
                       </div>
                     </div>
                   </a>
@@ -669,6 +680,14 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
                               <IconeLieu className="icone-sm" /> {prochain.location_name}
                             </span>
                           )}
+                          {prochain.sorte === 'groupe' &&
+                            prochain.created_by_name !== undefined &&
+                            prochain.created_by_name !== '' && (
+                              <span>
+                                <IconeUtilisateur className="icone-sm" />{' '}
+                                {t('evenement.organise_par', { nom: prochain.created_by_name })}
+                              </span>
+                            )}
                         </div>
                       </div>
                     </div>
@@ -778,8 +797,22 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
                                   </span>
                                 </div>
                                 <div className="fw-700">{ev.title}</div>
-                                {ev.location_name !== null && (
-                                  <div className="text-xs text-muted truncate">{ev.location_name}</div>
+                                {(ev.location_name !== null ||
+                                  (ev.sorte === 'groupe' &&
+                                    ev.created_by_name !== undefined &&
+                                    ev.created_by_name !== '')) && (
+                                  <div className="text-xs text-muted truncate">
+                                    {[
+                                      ev.location_name,
+                                      ev.sorte === 'groupe' &&
+                                      ev.created_by_name !== undefined &&
+                                      ev.created_by_name !== ''
+                                        ? t('evenement.organise_par', { nom: ev.created_by_name })
+                                        : null,
+                                    ]
+                                      .filter((x): x is string => x !== null)
+                                      .join(' · ')}
+                                  </div>
                                 )}
                               </div>
                               {ev.sorte === 'groupe' && (

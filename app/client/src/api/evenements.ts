@@ -19,6 +19,7 @@ export interface Evenement {
   capacity: number | null;
   status: 'draft' | 'published' | 'cancelled';
   source_date_poll_id: string | null;
+  created_by_name: string;
 }
 
 export interface MaPresence {
@@ -91,6 +92,8 @@ function evenement(e: unknown): Evenement {
     capacity: nombreOuNul(champ(e, 'capacity')),
     status,
     source_date_poll_id: texteOuNul(champ(e, 'source_date_poll_id')),
+    created_by_name:
+      typeof e === 'object' && e !== null && 'created_by_name' in e ? texte(champ(e, 'created_by_name')) : '',
   };
 }
 
