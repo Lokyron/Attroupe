@@ -6,15 +6,17 @@ import {
   listerMessagesDuFil,
   modifierMessageDansFil,
   posterMessageDansFil,
+  recupererPieceJointeFil,
   supprimerMessageDansFil,
 } from '../../services/fils.js';
+import { estMimeImage } from '../../domain/pieces-jointes.js';
 import type { Contexte } from '../contexte.js';
 import { scopeDe } from '../middleware/appartenance.js';
 import { exigerSession } from '../middleware/session.js';
 import { lireLectureConversation } from '../../db/queries/conversations.js';
 import { marquerSujetLu } from '../../services/notifications.js';
 import { parametre } from '../parametres.js';
-import { schemaCreationFil, schemaMessage, schemaRequeteMessages } from '../schemas/fils.js';
+import { schemaCreationFil, schemaMessage, schemaNouveauMessage, schemaRequeteMessages } from '../schemas/fils.js';
 import { schemaReaction } from '../schemas/reaction.js';
 import { analyser } from '../schemas/valider.js';
 
@@ -49,8 +51,25 @@ export function routesFils(contexte: Contexte): Router {
   });
 
   routeur.post('/:filId/messages', (req, res) => {
-    const { body, reply_to_message_id } = analyser(schemaMessage, req.body);
-    res.status(201).json(posterMessageDansFil(contexte, scopeDe(req), parametre(req, 'filId'), body, reply_to_message_id));
+    const { body, reply_to_message_id, attachments } = analyser(schemaNouveauMessage, req.body);
+    res
+      .status(201)
+      .json(posterMessageDansFil(contexte, scopeDe(req), parametre(req, 'filId'), body, reply_to_message_id, attachments));
+  });
+
+  routeur.get('/:filId/messages/:messageId/pieces-jointes/:pieceId', (req, res) => {
+    const piece = recupererPieceJointeFil(
+      scopeDe(req),
+      parametre(req, 'filId'),
+      parametre(req, 'messageId'),
+      parametre(req, 'pieceId'),
+    );
+    const disposition = estMimeImage(piece.mime) ? 'inline' : 'attachment';
+    res.setHeader('Content-Type', piece.mime);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+    res.setHeader('Content-Disposition', `${disposition}; filename="${piece.filename}"`);
+    res.send(piece.data);
   });
 
   routeur.patch('/:filId/messages/:messageId', (req, res) => {

@@ -16,6 +16,7 @@ import { colonnesDe, listerTables } from '../fixtures/schema.js';
 const TABLES_TRANSVERSES = [
   'currencies',
   'direct_conversations',
+  'direct_message_attachments',
   'direct_message_reactions',
   'direct_messages',
   'email_verification_tokens',
@@ -52,8 +53,8 @@ describe('schéma : cloisonnement structurel', () => {
     listerTables(t.sql).filter((n) => !TABLES_TRANSVERSES.includes(n));
   const aGroupe = (table: string): boolean => colonnesDe(t.sql, table).some((c) => c.name === 'group_id');
 
-  it('la base compte les 44 tables du modèle', () => {
-    expect(listerTables(t.sql)).toHaveLength(44);
+  it('la base compte les 46 tables du modèle', () => {
+    expect(listerTables(t.sql)).toHaveLength(46);
   });
 
   it('chaque table métier porte group_id, sauf l’exception inscrite en dur', () => {

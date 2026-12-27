@@ -171,7 +171,7 @@ describe('suite générique de cloisonnement : une attaque par route du registre
           // Sur une route de compte (`/api/moi/*`), Manon est légitimement membre de B : un fil de B lui est ouvert. Seule Alice est étrangère à B.
           if (e.exige === 'session' && nature === 'fil' && client !== w.alice.client) continue;
           // Une conversation directe de A (Alice↔Carole) n'appartient pas à Manon : elle reçoit `conversation.introuvable` avant `message.introuvable`.
-          if (nature === 'messageDirect' && client !== w.alice.client) continue;
+          if ((nature === 'messageDirect' || nature === 'pieceJointeDirecte') && client !== w.alice.client) continue;
           // Un code QR est un secret au porteur multi-utilisateurs : tout compte authentifié qui détient ce secret rejoint le groupe (testé dans qr-invitation.test.ts).
           if (nature === 'codeQr') continue;
           const forges: Identifiants = { ...idsA, [endroit]: { ...idsA[endroit], [cleForgee]: w.ressources.b[nature] } };

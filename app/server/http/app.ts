@@ -125,11 +125,18 @@ export function creerApp(options: OptionsApp): Express {
     app.use('/api', declarerIntergiciel('transversal', csrf(env.ATTROUPE_BASE_URL)));
     const jsonStandard = express.json({ limit: '16kb', strict: true });
     const jsonAvatar = express.json({ limit: '2mb', strict: true });
+    const jsonPieceJointe = express.json({ limit: '15mb', strict: true });
     app.use(
       '/api',
       declarerIntergiciel('transversal', (req: Request, res: Response, next: NextFunction) => {
         if (req.method === 'PUT' && (req.path === '/moi/avatar' || /^\/groupes\/[^/]+\/couverture$/.test(req.path))) {
           jsonAvatar(req, res, next);
+        } else if (
+          req.method === 'POST' &&
+          (/^\/groupes\/[^/]+\/fils\/[^/]+\/messages$/.test(req.path) ||
+            /^\/moi\/conversations\/direct\/[^/]+\/messages$/.test(req.path))
+        ) {
+          jsonPieceJointe(req, res, next);
         } else {
           jsonStandard(req, res, next);
         }

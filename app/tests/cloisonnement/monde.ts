@@ -262,18 +262,25 @@ export async function monde(): Promise<Monde> {
   };
   const financeA = await depenseEtRemboursement(alice, a, evenementA, 'Dépense secrète A', alice, carole);
   const financeB = await depenseEtRemboursement(bob, b, evenementB, 'Dépense secrète de B', bob, dave);
+  const PNG_MINIMAL_B64 =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+
   const filEtMessage = async (
     auteur: Personne,
     g: GroupeAmorce,
     titre: string,
     texte: string,
-  ): Promise<{ fil: string; message: string }> => {
+  ): Promise<{ fil: string; message: string; pieceJointe: string }> => {
     const fRes = await auteur.client.post(`/api/groupes/${g.groupId}/fils`, { title: titre });
     if (fRes.statut !== 201) throw new Error(`Fil refusé : ${JSON.stringify(fRes.corps)}`);
     const filId = fRes.corps['id'] as string;
-    const mRes = await auteur.client.post(`/api/groupes/${g.groupId}/fils/${filId}/messages`, { body: texte });
+    const mRes = await auteur.client.post(`/api/groupes/${g.groupId}/fils/${filId}/messages`, {
+      body: texte,
+      attachments: [{ filename: 'pixel.png', mime: 'image/png', data_base64: PNG_MINIMAL_B64 }],
+    });
     if (mRes.statut !== 201) throw new Error(`Message refusé : ${JSON.stringify(mRes.corps)}`);
-    return { fil: filId, message: mRes.corps['id'] as string };
+    const pjs = mRes.corps['attachments'] as Array<{ id: string }>;
+    return { fil: filId, message: mRes.corps['id'] as string, pieceJointe: pjs[0]?.id ?? '' };
   };
   const filA = await filEtMessage(alice, a, 'Fil libre de A', 'Message initial de A');
   const filB = await filEtMessage(bob, b, 'Fil libre secret de B', 'Message secret de B');
@@ -383,13 +390,21 @@ export async function monde(): Promise<Monde> {
   ]);
 
   // Messagerie directe 1-à-1 : Alice↔Carole dans A, Bob↔Dave dans B.
-  const convDirecte = async (auteur: Personne, destinataire: Personne, texte: string): Promise<{ conversationDirecte: string; messageDirect: string }> => {
+  const convDirecte = async (
+    auteur: Personne,
+    destinataire: Personne,
+    texte: string,
+  ): Promise<{ conversationDirecte: string; messageDirect: string; pieceJointeDirecte: string }> => {
     const conv = await auteur.client.post('/api/moi/conversations/direct', { recipient_user_id: destinataire.userId });
     if (conv.statut !== 200 && conv.statut !== 201) throw new Error(`Conversation directe refusée : ${JSON.stringify(conv.corps)}`);
     const convId = conv.corps['id'] as string;
-    const msg = await auteur.client.post(`/api/moi/conversations/direct/${convId}/messages`, { body: texte });
+    const msg = await auteur.client.post(`/api/moi/conversations/direct/${convId}/messages`, {
+      body: texte,
+      attachments: [{ filename: 'pixel.png', mime: 'image/png', data_base64: PNG_MINIMAL_B64 }],
+    });
     if (msg.statut !== 201) throw new Error(`Message direct refusé : ${JSON.stringify(msg.corps)}`);
-    return { conversationDirecte: convId, messageDirect: msg.corps['id'] as string };
+    const pjs = msg.corps['attachments'] as Array<{ id: string }>;
+    return { conversationDirecte: convId, messageDirect: msg.corps['id'] as string, pieceJointeDirecte: pjs[0]?.id ?? '' };
   };
   const directA = await convDirecte(alice, carole, 'Message direct de A');
   const directB = await convDirecte(bob, dave, 'Message direct secret de B');

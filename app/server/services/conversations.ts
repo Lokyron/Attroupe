@@ -5,6 +5,7 @@ import {
   creerOuLireConversationDirecte,
   enregistrerLectureConversation,
   filEstAccessibleAuCompte,
+  lireContenuPieceJointeDirecte,
   lireConversationDirecte,
   lireMessageDirect,
   listerContactsMessagerie,
@@ -23,6 +24,11 @@ import {
 import { marquerNotificationsParSujetLues } from '../db/queries/notifications.js';
 import { versInstant } from '../domain/instant.js';
 import { modificationAutoriseeDansDelai } from '../domain/messages.js';
+import {
+  validerPieceJointe,
+  type PieceJointeDecodee,
+  type PieceJointeEntree,
+} from '../domain/pieces-jointes.js';
 import type { ReactionMessage } from '../domain/reactions.js';
 import type { Contexte } from '../http/contexte.js';
 import { ErreurHttp } from '../http/erreurs.js';
@@ -73,15 +79,31 @@ export function posterMessageConversationDirecte(
   conversationId: string,
   body: string,
   replyToMessageId?: string,
+  attachments: readonly PieceJointeEntree[] = [],
 ): MessageDirect {
   const conv = lireConversationDirecte(portee, conversationId);
   if (conv === undefined) throw new ErreurHttp(404, 'conversation.introuvable');
   if (replyToMessageId !== undefined && lireMessageDirect(portee, conversationId, replyToMessageId) === undefined) {
     throw new ErreurHttp(404, 'message.introuvable');
   }
+  const piecesValidees: PieceJointeDecodee[] = [];
+  for (const entree of attachments) {
+    const res = validerPieceJointe(entree);
+    if (res === 'trop_volumineux') throw new ErreurHttp(413, 'piece_jointe.trop_volumineuse');
+    if (res === 'invalide') throw new ErreurHttp(400, 'piece_jointe.invalide');
+    piecesValidees.push(res);
+  }
   const otherUserId = conv.user_a_id === portee.userId ? conv.user_b_id : conv.user_a_id;
   const maintenant = versInstant(contexte.horloge());
-  const message = creerMessageDirect(portee, conversationId, otherUserId, body, maintenant, replyToMessageId);
+  const message = creerMessageDirect(
+    portee,
+    conversationId,
+    otherUserId,
+    body,
+    maintenant,
+    replyToMessageId,
+    piecesValidees,
+  );
   pousserNotificationsWebPush(
     contexte,
     [
@@ -172,6 +194,23 @@ export function basculerReactionMessageConversationDirecte(
   }
 
   return { action, reactions };
+}
+
+export function recupererPieceJointeDirecte(
+  portee: PorteeUtilisateur,
+  conversationId: string,
+  messageId: string,
+  pieceId: string,
+): { readonly filename: string; readonly mime: string; readonly data: Buffer } {
+  if (lireConversationDirecte(portee, conversationId) === undefined) {
+    throw new ErreurHttp(404, 'conversation.introuvable');
+  }
+  if (lireMessageDirect(portee, conversationId, messageId) === undefined) {
+    throw new ErreurHttp(404, 'message.introuvable');
+  }
+  const piece = lireContenuPieceJointeDirecte(portee, conversationId, messageId, pieceId);
+  if (piece === undefined) throw new ErreurHttp(404, 'piece_jointe.introuvable');
+  return piece;
 }
 
 export function marquerConversationLue(

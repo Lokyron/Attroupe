@@ -1,5 +1,10 @@
 import { z } from 'zod';
 import { tronquerApercuMessage, type ApercuReponseMessage } from '../../domain/messages.js';
+import {
+  estMimeImage,
+  type PieceJointeDecodee,
+  type PieceJointeVue,
+} from '../../domain/pieces-jointes.js';
 import { regrouperReactions, type ReactionMessage } from '../../domain/reactions.js';
 import { baseDeScope, type GroupScope } from '../scope.js';
 import { preparer } from '../sql.js';
@@ -47,12 +52,15 @@ export type Message = {
   readonly created_at: string;
   readonly edited_at: string | null;
   readonly reactions: readonly ReactionMessage[];
+  readonly attachments: readonly PieceJointeVue[];
 };
 
 function versMessage(
   ligne: z.infer<typeof ligneMessage>,
   reactions: readonly ReactionMessage[] = [],
+  attachments: readonly PieceJointeVue[] = [],
 ): Message {
+  const corpsVisible = ligne.body === '\u200B' ? '' : ligne.body;
   const replyTo: ApercuReponseMessage | null =
     ligne.reply_to_message_id === null
       ? null
@@ -62,7 +70,7 @@ function versMessage(
           body_preview:
             ligne.parent_deleted_at !== null || ligne.parent_body === null
               ? ''
-              : tronquerApercuMessage(ligne.parent_body),
+              : tronquerApercuMessage(ligne.parent_body === '\u200B' ? '' : ligne.parent_body),
           deleted: ligne.parent_deleted_at !== null || ligne.parent_body === null,
         };
   return {
@@ -70,13 +78,82 @@ function versMessage(
     thread_id: ligne.thread_id,
     author_membership_id: ligne.author_membership_id,
     author_name: ligne.author_name,
-    body: ligne.body,
+    body: corpsVisible,
     reply_to_message_id: ligne.reply_to_message_id,
     reply_to: replyTo,
     created_at: ligne.created_at,
     edited_at: ligne.edited_at,
     reactions,
+    attachments,
   };
+}
+
+const lignePieceJointe = z.object({
+  id: z.string(),
+  message_id: z.string(),
+  filename: z.string(),
+  mime: z.string(),
+  size_bytes: z.number(),
+});
+
+/** Charge les métadonnées des pièces jointes pour une liste de messages du fil. */
+export function lirePiecesJointesMessages(
+  scope: GroupScope,
+  filId: string,
+  messageIds: readonly string[],
+): Map<string, PieceJointeVue[]> {
+  const carte = new Map<string, PieceJointeVue[]>();
+  if (messageIds.length === 0) return carte;
+  const placeholders = messageIds.map(() => '?').join(', ');
+  const lignes = preparer(
+    baseDeScope(scope),
+    `SELECT id, message_id, filename, mime, size_bytes
+     FROM message_attachments
+     WHERE group_id = ? AND message_id IN (${placeholders})
+     ORDER BY created_at ASC, id ASC`,
+  )
+    .all(scope.groupId, ...messageIds)
+    .map((l) => lignePieceJointe.parse(l));
+
+  for (const l of lignes) {
+    let liste = carte.get(l.message_id);
+    if (liste === undefined) {
+      liste = [];
+      carte.set(l.message_id, liste);
+    }
+    liste.push({
+      id: l.id,
+      filename: l.filename,
+      mime: l.mime,
+      size_bytes: l.size_bytes,
+      is_image: estMimeImage(l.mime),
+      url: `/api/groupes/${encodeURIComponent(scope.groupId)}/fils/${encodeURIComponent(filId)}/messages/${encodeURIComponent(l.message_id)}/pieces-jointes/${encodeURIComponent(l.id)}`,
+    });
+  }
+  return carte;
+}
+
+const ligneContenuPieceJointe = z.object({
+  filename: z.string(),
+  mime: z.string(),
+  data: z.instanceof(Buffer),
+});
+
+/** Lit le contenu binaire d'une pièce jointe d'un message non supprimé du fil. */
+export function lireContenuPieceJointeMessage(
+  scope: GroupScope,
+  filId: string,
+  messageId: string,
+  pieceId: string,
+): { readonly filename: string; readonly mime: string; readonly data: Buffer } | undefined {
+  const ligne = preparer(
+    baseDeScope(scope),
+    `SELECT a.filename, a.mime, a.data
+     FROM message_attachments AS a
+     JOIN messages AS m ON m.id = a.message_id AND m.group_id = a.group_id
+     WHERE a.group_id = ? AND a.id = ? AND a.message_id = ? AND m.thread_id = ? AND m.deleted_at IS NULL`,
+  ).get(scope.groupId, pieceId, messageId, filId);
+  return ligne === undefined ? undefined : ligneContenuPieceJointe.parse(ligne);
 }
 
 const ligneReaction = z.object({
@@ -207,11 +284,12 @@ export function listerMessages(scope: GroupScope, filId: string, avant?: string,
 
   const aSuite = lignes.length > plafond;
   const bruts = (aSuite ? lignes.slice(0, plafond) : lignes).map((l) => ligneMessage.parse(l)).reverse();
-  const reactionsParMessage = lireReactionsMessages(
-    scope,
-    bruts.map((m) => m.id),
+  const ids = bruts.map((m) => m.id);
+  const reactionsParMessage = lireReactionsMessages(scope, ids);
+  const piecesParMessage = lirePiecesJointesMessages(scope, filId, ids);
+  const page: Message[] = bruts.map((m) =>
+    versMessage(m, reactionsParMessage.get(m.id) ?? [], piecesParMessage.get(m.id) ?? []),
   );
-  const page: Message[] = bruts.map((m) => versMessage(m, reactionsParMessage.get(m.id) ?? []));
   const premier = page[0];
   return {
     messages: page,
@@ -240,23 +318,35 @@ export function lireMessage(scope: GroupScope, filId: string, messageId: string)
   if (ligne === undefined) return undefined;
   const parsed = ligneMessage.parse(ligne);
   const reactions = lireReactionsMessages(scope, [parsed.id]).get(parsed.id) ?? [];
-  return versMessage(parsed, reactions);
+  const pieces = lirePiecesJointesMessages(scope, filId, [parsed.id]).get(parsed.id) ?? [];
+  return versMessage(parsed, reactions, pieces);
 }
 
-/** Crée un message dans le fil et met à jour `threads.last_message_at` dans la même transaction. */
+/** Crée un message dans le fil (avec pièces jointes éventuelles) et met à jour `threads.last_message_at`. */
 export function creerMessage(
   scope: GroupScope,
   filId: string,
   body: string,
   maintenant: string,
   replyToMessageId?: string,
+  attachments: readonly PieceJointeDecodee[] = [],
 ): Message {
   return scope.transaction(() => {
+    const corpsStocke = body === '' && attachments.length > 0 ? '\u200B' : body;
     const id = scope.inserer('messages', {
       thread_id: filId,
-      body,
+      body: corpsStocke,
       reply_to_message_id: replyToMessageId ?? null,
     });
+    for (const pj of attachments) {
+      scope.inserer('message_attachments', {
+        message_id: id,
+        filename: pj.filename,
+        mime: pj.mime,
+        size_bytes: pj.size_bytes,
+        data: pj.data,
+      });
+    }
     scope.modifier('threads', filId, { last_message_at: maintenant });
     const message = lireMessage(scope, filId, id);
     if (message === undefined) throw new Error('Message introuvable après insertion.');
@@ -278,6 +368,10 @@ export function supprimerMessage(scope: GroupScope, messageId: string): boolean 
     if (!supprime) return false;
     // Effacement après `deleted_at` pour satisfaire CHECK (deleted_at IS NOT NULL OR length(body) >= 1).
     preparer(baseDeScope(scope), "UPDATE messages SET body = '' WHERE id = ? AND group_id = ?").run(messageId, scope.groupId);
+    preparer(baseDeScope(scope), 'DELETE FROM message_attachments WHERE group_id = ? AND message_id = ?').run(
+      scope.groupId,
+      messageId,
+    );
     return true;
   });
 }

@@ -8,6 +8,7 @@ import {
   supprimerMessageDirect,
   type MessageDirect,
 } from '../api/conversations';
+import type { PieceJointeEnvoi } from '../api/fils';
 import { useRechargement } from '../api/rechargement';
 import { messageDe } from './Erreur';
 import { fusionnerMessages, VueMessagerie } from './VueMessagerie';
@@ -89,8 +90,12 @@ export function MessagerieDirecte({
   }, [conversationId, suivant]);
 
   const envoyer = useCallback(
-    async (body: string, replyToMessageId?: string): Promise<void> => {
-      const m = await posterMessageDirect(conversationId, body, replyToMessageId);
+    async (
+      body: string,
+      replyToMessageId?: string,
+      attachments?: readonly PieceJointeEnvoi[],
+    ): Promise<void> => {
+      const m = await posterMessageDirect(conversationId, body, replyToMessageId, attachments);
       setMessages((deja) => (deja.some((c) => c.id === m.id) ? deja : [...deja, m]));
     },
     [conversationId],

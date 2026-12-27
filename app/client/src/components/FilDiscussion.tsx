@@ -7,6 +7,7 @@ import {
   posterMessage,
   supprimerMessage,
   type Message,
+  type PieceJointeEnvoi,
 } from '../api/fils';
 import { useRechargement } from '../api/rechargement';
 import { premiereErreur } from '../hooks/etatsLecture';
@@ -86,8 +87,12 @@ export function FilDiscussion({
   }, [groupId, filId, suivant]);
 
   const envoyer = useCallback(
-    async (body: string, replyToMessageId?: string): Promise<void> => {
-      const m = await posterMessage(groupId, filId, body, replyToMessageId);
+    async (
+      body: string,
+      replyToMessageId?: string,
+      attachments?: readonly PieceJointeEnvoi[],
+    ): Promise<void> => {
+      const m = await posterMessage(groupId, filId, body, replyToMessageId, attachments);
       setMessages((deja) => (deja.some((c) => c.id === m.id) ? deja : [...deja, m]));
     },
     [groupId, filId],

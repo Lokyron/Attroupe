@@ -1,11 +1,31 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import type { ApercuReponseMessage, ReactionMessage } from '../api/fils';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import type {
+  ApercuReponseMessage,
+  PieceJointeEnvoi,
+  PieceJointeMessage,
+  ReactionMessage,
+} from '../api/fils';
 import { useSoumission } from '../hooks/useSoumission';
 import { t } from '../i18n';
 import { CATALOGUE_EMOJIS, EMOJIS_RAPIDES, formaterCorpsMessage } from '../lib/formatage-message';
+import {
+  formaterTailleFichier,
+  MAX_PIECES_PAR_MESSAGE,
+  MIMES_ACCEPTES_INPUT,
+  preparerPieceJointe,
+  type BrouillonPieceJointe,
+} from '../lib/pieces-jointes';
 import { DialogueConfirmation } from './DialogueConfirmation';
 import { Erreur, messageDe } from './Erreur';
-import { IconeCrayon, IconePoints, IconePoubelle, IconeReagir, IconeRepondre } from './Icones';
+import {
+  IconeCrayon,
+  IconeDocument,
+  IconePoints,
+  IconePoubelle,
+  IconeReagir,
+  IconeRepondre,
+  IconeTrombone,
+} from './Icones';
 
 const MOTIF_EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u;
 
@@ -26,6 +46,7 @@ export interface MessageChat {
   readonly created_at: string;
   readonly edited_at: string | null;
   readonly reactions?: readonly ReactionMessage[] | undefined;
+  readonly attachments?: readonly PieceJointeMessage[] | undefined;
 }
 
 function horodatage(iso: string): string {
@@ -99,7 +120,11 @@ export interface PropsVueMessagerie<T extends MessageChat> {
   readonly peutModifier: (m: T) => boolean;
   readonly peutSupprimer: (m: T) => boolean;
   readonly onChargerPrecedents: () => void;
-  readonly onEnvoyer: (body: string, replyToMessageId?: string) => Promise<void>;
+  readonly onEnvoyer: (
+    body: string,
+    replyToMessageId?: string,
+    attachments?: readonly PieceJointeEnvoi[],
+  ) => Promise<void>;
   readonly onModifier: (messageId: string, body: string) => Promise<void>;
   readonly onSupprimer: (messageId: string) => Promise<void>;
   readonly onReagir?: ((messageId: string, emoji: string) => Promise<void>) | undefined;
@@ -138,6 +163,9 @@ export function VueMessagerie<T extends MessageChat>({
   const [editionCorps, setEditionCorps] = useState('');
   const [aSupprimer, setASupprimer] = useState<string | null>(null);
   const [reponseA, setReponseA] = useState<T | null>(null);
+  const [piecesBrouillon, setPiecesBrouillon] = useState<BrouillonPieceJointe[]>([]);
+  const [preparationPj, setPreparationPj] = useState(false);
+  const [imageAgrandie, setImageAgrandie] = useState<PieceJointeMessage | null>(null);
   const [reactionOuverteId, setReactionOuverteId] = useState<string | null>(null);
   const [menuMessageId, setMenuMessageId] = useState<string | null>(null);
   const [emojiLibre, setEmojiLibre] = useState('');
@@ -158,6 +186,7 @@ export function VueMessagerie<T extends MessageChat>({
   const barreReactionRef = useRef<HTMLDivElement>(null);
   const menuMessageRef = useRef<HTMLDivElement>(null);
   const compositeurRef = useRef<HTMLTextAreaElement>(null);
+  const fichierInputRef = useRef<HTMLInputElement>(null);
 
   const scrollInitialFait = useRef(false);
   const dernierMarqueId = useRef<string | null | undefined>(undefined);
@@ -267,17 +296,53 @@ export function VueMessagerie<T extends MessageChat>({
     }
   };
 
+  const surSelectionFichiers = async (e: ChangeEvent<HTMLInputElement>): Promise<void> => {
+    const fichiers = e.target.files;
+    if (fichiers === null || fichiers.length === 0) return;
+    onEffacerErreur();
+    const restants = MAX_PIECES_PAR_MESSAGE - piecesBrouillon.length;
+    if (restants <= 0) {
+      onDefinirErreur(t('fil.limite_pieces_jointes'));
+      e.target.value = '';
+      return;
+    }
+    setPreparationPj(true);
+    try {
+      const ajouts: BrouillonPieceJointe[] = [];
+      const aTraiter = Array.from(fichiers).slice(0, restants);
+      for (const f of aTraiter) {
+        ajouts.push(await preparerPieceJointe(f));
+      }
+      if (fichiers.length > restants) {
+        onDefinirErreur(t('fil.limite_pieces_jointes'));
+      }
+      setPiecesBrouillon((deja) => [...deja, ...ajouts]);
+    } catch (err) {
+      onDefinirErreur(messageDe(err));
+    } finally {
+      setPreparationPj(false);
+      e.target.value = '';
+    }
+  };
+
   const envoyer = (e: FormEvent): void => {
     e.preventDefault();
-    if (nouveau.trim() === '') return;
+    if (nouveau.trim() === '' && piecesBrouillon.length === 0) return;
     onEffacerErreur();
     etaitEnBas.current = true;
     const parentId = reponseA?.id;
+    const pjsEnvoi: PieceJointeEnvoi[] = piecesBrouillon.map((p) => ({
+      filename: p.filename,
+      mime: p.mime,
+      data_base64: p.data_base64,
+    }));
     envoi
       .lancer(() =>
-        onEnvoyer(nouveau.trim(), parentId).then(() => {
+        onEnvoyer(nouveau.trim(), parentId, pjsEnvoi).then(() => {
           setNouveau('');
           setReponseA(null);
+          setPiecesBrouillon([]);
+          if (compositeurRef.current !== null) compositeurRef.current.style.height = 'auto';
           requestAnimationFrame(() => {
             basRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
           });
@@ -429,7 +494,30 @@ export function VueMessagerie<T extends MessageChat>({
                               </span>
                             </button>
                           )}
-                          <p className="fil-message-corps">{formaterCorpsMessage(m.body)}</p>
+                          {m.body !== '' && <p className="fil-message-corps">{formaterCorpsMessage(m.body)}</p>}
+                          {m.attachments !== undefined && m.attachments.length > 0 && (
+                            <div className="fil-pieces-jointes">
+                              {m.attachments.map((pj) =>
+                                pj.is_image ? (
+                                  <button
+                                    key={pj.id}
+                                    type="button"
+                                    className="fil-piece-image-btn"
+                                    aria-label={t('fil.agrandir_image', { nom: pj.filename })}
+                                    onClick={() => setImageAgrandie(pj)}
+                                  >
+                                    <img src={pj.url} alt={pj.filename} loading="lazy" />
+                                  </button>
+                                ) : (
+                                  <a key={pj.id} href={pj.url} download={pj.filename} className="fil-piece-doc">
+                                    <IconeDocument className="icone-mini" />
+                                    <span className="fil-piece-doc-nom">{pj.filename}</span>
+                                    <span className="fil-piece-doc-taille">{formaterTailleFichier(pj.size_bytes)}</span>
+                                  </a>
+                                ),
+                              )}
+                            </div>
+                          )}
                         </>
                       )}
                       {editionId !== m.id && m.reactions !== undefined && m.reactions.length > 0 && (
@@ -630,7 +718,49 @@ export function VueMessagerie<T extends MessageChat>({
         </div>
       )}
 
+      {piecesBrouillon.length > 0 && (
+        <div className="fil-pieces-brouillon">
+          {piecesBrouillon.map((pj) => (
+            <div key={pj.idLocal} className="fil-piece-brouillon-item">
+              {pj.previewUrl !== null ? (
+                <img src={pj.previewUrl} alt={pj.filename} className="fil-piece-brouillon-thumb" />
+              ) : (
+                <IconeDocument className="icone-mini" />
+              )}
+              <span className="fil-piece-brouillon-nom">{pj.filename}</span>
+              <span className="fil-piece-doc-taille">{formaterTailleFichier(pj.size_bytes)}</span>
+              <button
+                type="button"
+                className="bouton-icone-discret"
+                aria-label={t('fil.retirer_piece_jointe', { nom: pj.filename })}
+                onClick={() => setPiecesBrouillon((liste) => liste.filter((x) => x.idLocal !== pj.idLocal))}
+              >
+                {t('fil.fermer_symbole')}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
       <form onSubmit={envoyer} className="fil-compositeur">
+        <input
+          ref={fichierInputRef}
+          type="file"
+          multiple
+          accept={MIMES_ACCEPTES_INPUT}
+          className="sr-only"
+          onChange={(e) => void surSelectionFichiers(e)}
+        />
+        <button
+          type="button"
+          className="fil-compositeur-joindre"
+          disabled={preparationPj || envoi.enCours || piecesBrouillon.length >= MAX_PIECES_PAR_MESSAGE}
+          aria-label={t('fil.joindre_fichier')}
+          title={t('fil.joindre_fichier')}
+          onClick={() => fichierInputRef.current?.click()}
+        >
+          <IconeTrombone className="icone-mini" />
+        </button>
         <textarea
           ref={compositeurRef}
           value={nouveau}
@@ -645,18 +775,17 @@ export function VueMessagerie<T extends MessageChat>({
           }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && window.innerWidth >= 1024) {
-              if (nouveau.trim() !== '' && !envoi.enCours) {
+              if ((nouveau.trim() !== '' || piecesBrouillon.length > 0) && !envoi.enCours && !preparationPj) {
                 e.preventDefault();
                 e.currentTarget.form?.requestSubmit();
               }
             }
           }}
-          required
         />
         <button
           type="submit"
           className="fil-compositeur-envoyer"
-          disabled={nouveau.trim() === '' || envoi.enCours}
+          disabled={(nouveau.trim() === '' && piecesBrouillon.length === 0) || envoi.enCours || preparationPj}
           aria-label={envoi.enCours ? t('commun.envoi') : t('fil.envoyer')}
           title={envoi.enCours ? t('commun.envoi') : t('fil.envoyer')}
         >
@@ -691,6 +820,30 @@ export function VueMessagerie<T extends MessageChat>({
         }}
         onAnnuler={() => setASupprimer(null)}
       />
+
+      {imageAgrandie !== null && (
+        <div
+          className="fil-visionneuse-pj"
+          role="dialog"
+          aria-modal="true"
+          aria-label={imageAgrandie.filename}
+          onClick={() => setImageAgrandie(null)}
+        >
+          <button
+            type="button"
+            className="fil-visionneuse-pj-fermer"
+            aria-label={t('fil.fermer_image')}
+            onClick={() => setImageAgrandie(null)}
+          >
+            {t('fil.fermer_symbole')}
+          </button>
+          <img
+            src={imageAgrandie.url}
+            alt={imageAgrandie.filename}
+            onClick={(e) => e.stopPropagation()}
+          />
+        </div>
+      )}
     </div>
   );
 }

@@ -35,8 +35,10 @@ import {
   modifierMessageConversationDirecte,
   ouvrirConversationDirecte,
   posterMessageConversationDirecte,
+  recupererPieceJointeDirecte,
   supprimerMessageConversationDirecte,
 } from '../../services/conversations.js';
+import { estMimeImage } from '../../domain/pieces-jointes.js';
 import { lireMonCreneau } from '../../services/agenda-personnel-lecture.js';
 import { accepter, mesInvitations, refuser } from '../../services/invitations.js';
 import { listerSessions, lireProfil, revoquerAutresSessions, revoquerSession } from '../../db/queries/comptes.js';
@@ -76,6 +78,7 @@ import {
 import {
   schemaLectureConversation,
   schemaMessageDirect,
+  schemaNouveauMessageDirect,
   schemaNouvelleConversationDirecte,
   schemaRequeteMessagesDirects,
 } from '../schemas/conversations.js';
@@ -565,10 +568,35 @@ export function routesMoi(contexte: Contexte): Router {
 
   routeur.post('/conversations/direct/:conversationId/messages', (req, res) => {
     const { portee } = exigerSession(req);
-    const { body, reply_to_message_id } = analyser(schemaMessageDirect, req.body);
+    const { body, reply_to_message_id, attachments } = analyser(schemaNouveauMessageDirect, req.body);
     res
       .status(201)
-      .json(posterMessageConversationDirecte(contexte, portee, parametre(req, 'conversationId'), body, reply_to_message_id));
+      .json(
+        posterMessageConversationDirecte(
+          contexte,
+          portee,
+          parametre(req, 'conversationId'),
+          body,
+          reply_to_message_id,
+          attachments,
+        ),
+      );
+  });
+
+  routeur.get('/conversations/direct/:conversationId/messages/:messageId/pieces-jointes/:pieceId', (req, res) => {
+    const { portee } = exigerSession(req);
+    const piece = recupererPieceJointeDirecte(
+      portee,
+      parametre(req, 'conversationId'),
+      parametre(req, 'messageId'),
+      parametre(req, 'pieceId'),
+    );
+    const disposition = estMimeImage(piece.mime) ? 'inline' : 'attachment';
+    res.setHeader('Content-Type', piece.mime);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+    res.setHeader('Content-Disposition', `${disposition}; filename="${piece.filename}"`);
+    res.send(piece.data);
   });
 
   routeur.patch('/conversations/direct/:conversationId/messages/:messageId', (req, res) => {

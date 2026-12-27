@@ -2,6 +2,7 @@ import {
   basculerReactionMessage,
   creerFilLibre,
   creerMessage,
+  lireContenuPieceJointeMessage,
   lireFil,
   lireMessage,
   listerFils,
@@ -17,6 +18,11 @@ import { notifierMembresGroupe, type DestinatairePush } from '../db/queries/noti
 import type { GroupScope } from '../db/scope.js';
 import { versInstant } from '../domain/instant.js';
 import { modificationAutoriseeDansDelai } from '../domain/messages.js';
+import {
+  validerPieceJointe,
+  type PieceJointeDecodee,
+  type PieceJointeEntree,
+} from '../domain/pieces-jointes.js';
 import type { ReactionMessage } from '../domain/reactions.js';
 import type { Contexte } from '../http/contexte.js';
 import { ErreurHttp } from '../http/erreurs.js';
@@ -46,6 +52,7 @@ export function posterMessageDansFil(
   filId: string,
   body: string,
   replyToMessageId?: string,
+  attachments: readonly PieceJointeEntree[] = [],
 ): Message {
   const fil = lireFil(scope, filId);
   if (fil === undefined) throw new ErreurHttp(404, 'fil.introuvable');
@@ -55,6 +62,14 @@ export function posterMessageDansFil(
     throw new ErreurHttp(404, 'message.introuvable');
   }
 
+  const piecesValidees: PieceJointeDecodee[] = [];
+  for (const entree of attachments) {
+    const res = validerPieceJointe(entree);
+    if (res === 'trop_volumineux') throw new ErreurHttp(413, 'piece_jointe.trop_volumineuse');
+    if (res === 'invalide') throw new ErreurHttp(400, 'piece_jointe.invalide');
+    piecesValidees.push(res);
+  }
+
   const maintenant = versInstant(contexte.horloge());
   const payload = {
     thread_id: filId,
@@ -62,7 +77,7 @@ export function posterMessageDansFil(
     ...(fil.title !== null ? { thread_title: fil.title } : {}),
   };
   const { message, destinataires } = scope.transaction(() => {
-    const cree = creerMessage(scope, filId, body, maintenant, replyToMessageId);
+    const cree = creerMessage(scope, filId, body, maintenant, replyToMessageId, piecesValidees);
     const lienChemin =
       fil.kind === 'event' && fil.event_id !== null
         ? `/#/groupe/${encodeURIComponent(scope.groupId)}/evenement/${encodeURIComponent(fil.event_id)}`
@@ -196,4 +211,17 @@ export function basculerReactionDansFil(
   });
 
   return resultat;
+}
+
+export function recupererPieceJointeFil(
+  scope: GroupScope,
+  filId: string,
+  messageId: string,
+  pieceId: string,
+): { readonly filename: string; readonly mime: string; readonly data: Buffer } {
+  if (lireFil(scope, filId) === undefined) throw new ErreurHttp(404, 'fil.introuvable');
+  if (lireMessage(scope, filId, messageId) === undefined) throw new ErreurHttp(404, 'message.introuvable');
+  const piece = lireContenuPieceJointeMessage(scope, filId, messageId, pieceId);
+  if (piece === undefined) throw new ErreurHttp(404, 'piece_jointe.introuvable');
+  return piece;
 }

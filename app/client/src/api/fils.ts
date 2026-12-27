@@ -47,6 +47,33 @@ export function parserApercuReponse(valeur: unknown): ApercuReponseMessage | nul
   };
 }
 
+export interface PieceJointeMessage {
+  readonly id: string;
+  readonly filename: string;
+  readonly mime: string;
+  readonly size_bytes: number;
+  readonly is_image: boolean;
+  readonly url: string;
+}
+
+export interface PieceJointeEnvoi {
+  readonly filename: string;
+  readonly mime: string;
+  readonly data_base64: string;
+}
+
+export function parserPiecesJointes(valeur: unknown): PieceJointeMessage[] {
+  if (valeur === undefined || valeur === null) return [];
+  return liste(valeur).map((p) => ({
+    id: texte(champ(p, 'id')),
+    filename: texte(champ(p, 'filename')),
+    mime: texte(champ(p, 'mime')),
+    size_bytes: nombre(champ(p, 'size_bytes')),
+    is_image: booleen(champ(p, 'is_image')),
+    url: texte(champ(p, 'url')),
+  }));
+}
+
 export interface Message {
   id: string;
   thread_id: string;
@@ -58,6 +85,7 @@ export interface Message {
   created_at: string;
   edited_at: string | null;
   reactions: ReactionMessage[];
+  attachments: PieceJointeMessage[];
 }
 
 export interface PageMessages {
@@ -96,6 +124,7 @@ function message(m: unknown): Message {
     created_at: texte(champ(m, 'created_at')),
     edited_at: texteOuNul(champ(m, 'edited_at')),
     reactions: parserReactions(champ(m, 'reactions')),
+    attachments: parserPiecesJointes(champ(m, 'attachments')),
   };
 }
 
@@ -125,10 +154,12 @@ export async function posterMessage(
   filId: string,
   body: string,
   replyToMessageId?: string,
+  attachments?: readonly PieceJointeEnvoi[],
 ): Promise<Message> {
   const r = await appeler('POST', `/api/groupes/${encodeURIComponent(groupId)}/fils/${encodeURIComponent(filId)}/messages`, {
     body,
     ...(replyToMessageId !== undefined ? { reply_to_message_id: replyToMessageId } : {}),
+    ...(attachments !== undefined && attachments.length > 0 ? { attachments } : {}),
   });
   return message(r);
 }

@@ -53,6 +53,7 @@ export type Ressource =
   | 'remboursement'
   | 'fil'
   | 'message'
+  | 'pieceJointe'
   | 'album'
   | 'photo'
   | 'utilisateur'
@@ -61,7 +62,8 @@ export type Ressource =
   | 'groupeSupprime'
   | 'destinataire'
   | 'conversationDirecte'
-  | 'messageDirect';
+  | 'messageDirect'
+  | 'pieceJointeDirecte';
 
 export interface EntreeRoute {
   readonly methode: Methode;
@@ -111,6 +113,7 @@ export const INTROUVABLE: Readonly<Record<Ressource, string>> = {
   remboursement: 'remboursement.introuvable',
   fil: 'fil.introuvable',
   message: 'message.introuvable',
+  pieceJointe: 'piece_jointe.introuvable',
   album: 'album.introuvable',
   photo: 'photo.introuvable',
   utilisateur: 'avatar.introuvable',
@@ -120,6 +123,7 @@ export const INTROUVABLE: Readonly<Record<Ressource, string>> = {
   destinataire: 'utilisateur.introuvable',
   conversationDirecte: 'conversation.introuvable',
   messageDirect: 'message.introuvable',
+  pieceJointeDirecte: 'piece_jointe.introuvable',
 };
 
 export const PREFIXE_GROUPE = '/api/groupes/:groupId';
@@ -184,6 +188,12 @@ export const REGISTRE: readonly EntreeRoute[] = [
     exige: 'session',
     ressources: { conversationId: 'conversationDirecte', messageId: 'messageDirect' },
     corps: { emoji: '👍' },
+  },
+  {
+    methode: 'GET',
+    chemin: '/api/moi/conversations/direct/:conversationId/messages/:messageId/pieces-jointes/:pieceId',
+    exige: 'session',
+    ressources: { conversationId: 'conversationDirecte', messageId: 'messageDirect', pieceId: 'pieceJointeDirecte' },
   },
   {
     methode: 'POST',
@@ -406,6 +416,7 @@ export const REGISTRE: readonly EntreeRoute[] = [
   { methode: 'PATCH', chemin: '/api/groupes/:groupId/fils/:filId/messages/:messageId', exige: 'appartenance', droitFin: 'droit.message_requis', ressources: { filId: 'fil', messageId: 'message' }, corps: { body: 'Message modifié' } },
   { methode: 'DELETE', chemin: '/api/groupes/:groupId/fils/:filId/messages/:messageId', exige: 'appartenance', droitFin: 'droit.message_requis', ressources: { filId: 'fil', messageId: 'message' } },
   { methode: 'POST', chemin: '/api/groupes/:groupId/fils/:filId/messages/:messageId/reactions', exige: 'appartenance', ressources: { filId: 'fil', messageId: 'message' }, corps: { emoji: '👍' } },
+  { methode: 'GET', chemin: '/api/groupes/:groupId/fils/:filId/messages/:messageId/pieces-jointes/:pieceId', exige: 'appartenance', ressources: { filId: 'fil', messageId: 'message', pieceId: 'pieceJointe' } },
 
   // --- Photos / Immich (lot 11) ---------------------------------------------------------------------------
   { methode: 'GET', chemin: '/api/groupes/:groupId/immich', exige: 'admin' },

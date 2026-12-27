@@ -1,5 +1,10 @@
 import { z } from 'zod';
 import { tronquerApercuMessage, type ApercuReponseMessage } from '../../domain/messages.js';
+import {
+  estMimeImage,
+  type PieceJointeDecodee,
+  type PieceJointeVue,
+} from '../../domain/pieces-jointes.js';
 import { regrouperReactions, type ReactionMessage } from '../../domain/reactions.js';
 import type { Base } from '../base.js';
 import { nouvelIdentifiant } from '../identifiant.js';
@@ -87,6 +92,7 @@ export interface MessageDirect {
   readonly created_at: string;
   readonly edited_at: string | null;
   readonly reactions: readonly ReactionMessage[];
+  readonly attachments: readonly PieceJointeVue[];
 }
 
 export interface PageMessagesDirects {
@@ -155,7 +161,9 @@ function apercuMessage(body: string): string {
 function versMessageDirect(
   ligne: z.infer<typeof ligneMessageDirect>,
   reactions: readonly ReactionMessage[] = [],
+  attachments: readonly PieceJointeVue[] = [],
 ): MessageDirect {
+  const corpsVisible = ligne.body === '\u200B' ? '' : ligne.body;
   const replyTo: ApercuReponseMessage | null =
     ligne.reply_to_message_id === null
       ? null
@@ -165,7 +173,7 @@ function versMessageDirect(
           body_preview:
             ligne.parent_deleted_at !== null || ligne.parent_body === null
               ? ''
-              : tronquerApercuMessage(ligne.parent_body),
+              : tronquerApercuMessage(ligne.parent_body === '\u200B' ? '' : ligne.parent_body),
           deleted: ligne.parent_deleted_at !== null || ligne.parent_body === null,
         };
   return {
@@ -174,13 +182,80 @@ function versMessageDirect(
     author_user_id: ligne.author_user_id,
     author_name: ligne.author_name,
     author_avatar_url: urlAvatar(ligne.author_user_id, ligne.author_avatar_updated_at),
-    body: ligne.body,
+    body: corpsVisible,
     reply_to_message_id: ligne.reply_to_message_id,
     reply_to: replyTo,
     created_at: ligne.created_at,
     edited_at: ligne.edited_at,
     reactions,
+    attachments,
   };
+}
+
+const lignePieceJointeDirecte = z.object({
+  id: z.string(),
+  message_id: z.string(),
+  filename: z.string(),
+  mime: z.string(),
+  size_bytes: z.number(),
+});
+
+function lirePiecesJointesDirectes(
+  base: Base,
+  conversationId: string,
+  messageIds: readonly string[],
+): Map<string, PieceJointeVue[]> {
+  const carte = new Map<string, PieceJointeVue[]>();
+  if (messageIds.length === 0) return carte;
+  const placeholders = messageIds.map(() => '?').join(', ');
+  const lignes = preparer(
+    base,
+    `SELECT id, message_id, filename, mime, size_bytes
+     FROM direct_message_attachments
+     WHERE message_id IN (${placeholders})
+     ORDER BY created_at ASC, id ASC`,
+  )
+    .all(...messageIds)
+    .map((l) => lignePieceJointeDirecte.parse(l));
+
+  for (const l of lignes) {
+    let liste = carte.get(l.message_id);
+    if (liste === undefined) {
+      liste = [];
+      carte.set(l.message_id, liste);
+    }
+    liste.push({
+      id: l.id,
+      filename: l.filename,
+      mime: l.mime,
+      size_bytes: l.size_bytes,
+      is_image: estMimeImage(l.mime),
+      url: `/api/moi/conversations/direct/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(l.message_id)}/pieces-jointes/${encodeURIComponent(l.id)}`,
+    });
+  }
+  return carte;
+}
+
+const ligneContenuPieceJointeDirecte = z.object({
+  filename: z.string(),
+  mime: z.string(),
+  data: z.instanceof(Buffer),
+});
+
+export function lireContenuPieceJointeDirecte(
+  portee: PorteeUtilisateur,
+  conversationId: string,
+  messageId: string,
+  pieceId: string,
+): { readonly filename: string; readonly mime: string; readonly data: Buffer } | undefined {
+  const ligne = preparer(
+    baseDe(portee),
+    `SELECT a.filename, a.mime, a.data
+     FROM direct_message_attachments AS a
+     JOIN direct_messages AS dm ON dm.id = a.message_id
+     WHERE a.id = ? AND a.message_id = ? AND dm.conversation_id = ? AND dm.deleted_at IS NULL`,
+  ).get(pieceId, messageId, conversationId);
+  return ligne === undefined ? undefined : ligneContenuPieceJointeDirecte.parse(ligne);
 }
 
 const ligneReactionDirecte = z.object({
@@ -636,12 +711,12 @@ export function listerMessagesDirects(
 
   const aSuite = lignes.length > plafond;
   const bruts = (aSuite ? lignes.slice(0, plafond) : lignes).map((l) => ligneMessageDirect.parse(l)).reverse();
-  const reactionsParMessage = lireReactionsMessagesDirects(
-    base,
-    portee.userId,
-    bruts.map((m) => m.id),
+  const ids = bruts.map((m) => m.id);
+  const reactionsParMessage = lireReactionsMessagesDirects(base, portee.userId, ids);
+  const piecesParMessage = lirePiecesJointesDirectes(base, conversationId, ids);
+  const page = bruts.map((m) =>
+    versMessageDirect(m, reactionsParMessage.get(m.id) ?? [], piecesParMessage.get(m.id) ?? []),
   );
-  const page = bruts.map((m) => versMessageDirect(m, reactionsParMessage.get(m.id) ?? []));
   const premier = page[0];
   const lecture = lireLectureConversation(portee, 'direct', conversationId);
   return {
@@ -668,8 +743,10 @@ export function lireMessageDirect(portee: PorteeUtilisateur, conversationId: str
   ).get(conversationId, messageId);
   if (brute === undefined) return undefined;
   const parsed = ligneMessageDirect.parse(brute);
-  const reactions = lireReactionsMessagesDirects(baseDe(portee), portee.userId, [parsed.id]).get(parsed.id) ?? [];
-  return versMessageDirect(parsed, reactions);
+  const base = baseDe(portee);
+  const reactions = lireReactionsMessagesDirects(base, portee.userId, [parsed.id]).get(parsed.id) ?? [];
+  const pieces = lirePiecesJointesDirectes(base, conversationId, [parsed.id]).get(parsed.id) ?? [];
+  return versMessageDirect(parsed, reactions, pieces);
 }
 
 export function creerMessageDirect(
@@ -679,14 +756,22 @@ export function creerMessageDirect(
   body: string,
   maintenant: string,
   replyToMessageId?: string,
+  attachments: readonly PieceJointeDecodee[] = [],
 ): MessageDirect {
   const base = baseDe(portee);
   return portee.transaction(() => {
     const id = nouvelIdentifiant();
+    const corpsStocke = body === '' && attachments.length > 0 ? '\u200B' : body;
     preparer(
       base,
       'INSERT INTO direct_messages (id, conversation_id, author_user_id, body, reply_to_message_id, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-    ).run(id, conversationId, portee.userId, body, replyToMessageId ?? null, maintenant);
+    ).run(id, conversationId, portee.userId, corpsStocke, replyToMessageId ?? null, maintenant);
+    for (const pj of attachments) {
+      preparer(
+        base,
+        'INSERT INTO direct_message_attachments (id, message_id, filename, mime, size_bytes, data, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      ).run(nouvelIdentifiant(), id, pj.filename, pj.mime, pj.size_bytes, pj.data, maintenant);
+    }
     preparer(base, 'UPDATE direct_conversations SET last_message_at = ? WHERE id = ?').run(maintenant, conversationId);
 
     const auteurLigne = preparer(base, 'SELECT display_name FROM users WHERE id = ?').get(portee.userId) as
@@ -737,10 +822,14 @@ export function supprimerMessageDirect(
   messageId: string,
   maintenant: string,
 ): boolean {
+  const base = baseDe(portee);
   const res = preparer(
-    baseDe(portee),
+    base,
     "UPDATE direct_messages SET deleted_at = ?, body = '' WHERE id = ? AND conversation_id = ? AND deleted_at IS NULL",
   ).run(maintenant, messageId, conversationId);
+  if (res.changes > 0) {
+    preparer(base, 'DELETE FROM direct_message_attachments WHERE message_id = ?').run(messageId);
+  }
   return res.changes > 0;
 }
 

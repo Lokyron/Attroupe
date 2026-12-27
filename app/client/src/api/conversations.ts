@@ -1,5 +1,13 @@
 import { appeler, booleen, champ, liste, nombre, texte, texteOuNul } from './client';
-import { parserApercuReponse, parserReactions, type ApercuReponseMessage, type ReactionMessage } from './fils';
+import {
+  parserApercuReponse,
+  parserPiecesJointes,
+  parserReactions,
+  type ApercuReponseMessage,
+  type PieceJointeEnvoi,
+  type PieceJointeMessage,
+  type ReactionMessage,
+} from './fils';
 
 export interface ContactMessagerie {
   readonly id: string;
@@ -66,6 +74,7 @@ export interface MessageDirect {
   readonly created_at: string;
   readonly edited_at: string | null;
   readonly reactions: readonly ReactionMessage[];
+  readonly attachments: readonly PieceJointeMessage[];
 }
 
 export interface PageMessagesDirects {
@@ -164,6 +173,7 @@ function messageDirect(m: unknown): MessageDirect {
     created_at: texte(champ(m, 'created_at')),
     edited_at: texteOuNul(champ(m, 'edited_at')),
     reactions: parserReactions(champ(m, 'reactions')),
+    attachments: parserPiecesJointes(champ(m, 'attachments')),
   };
 }
 
@@ -208,10 +218,12 @@ export async function posterMessageDirect(
   conversationId: string,
   body: string,
   replyToMessageId?: string,
+  attachments?: readonly PieceJointeEnvoi[],
 ): Promise<MessageDirect> {
   const r = await appeler('POST', `/api/moi/conversations/direct/${encodeURIComponent(conversationId)}/messages`, {
     body,
     ...(replyToMessageId !== undefined ? { reply_to_message_id: replyToMessageId } : {}),
+    ...(attachments !== undefined && attachments.length > 0 ? { attachments } : {}),
   });
   return messageDirect(r);
 }
