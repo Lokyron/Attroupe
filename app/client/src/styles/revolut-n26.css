@@ -332,14 +332,14 @@ body::before {
 }
 
 /* Cartes de flux (Transaction List style) */
-.rv-card {
+.rv-carte {
   background: var(--surface);
   border: 1px solid var(--bordure);
   border-radius: var(--rayon-l);
   padding: 1.25rem;
 }
 
-.rv-card-head {
+.rv-carte-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -347,7 +347,7 @@ body::before {
   margin-bottom: 0.85rem;
 }
 
-.rv-card-title {
+.rv-carte-title {
   margin: 0;
   font-family: var(--font-display);
   font-size: 1.05rem;

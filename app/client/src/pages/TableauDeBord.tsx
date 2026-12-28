@@ -308,7 +308,7 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
               </div>
 
               {prochain !== null ? (
-                <article className={`rv-card couleur-${couleurProchain}`} style={{ padding: '1.15rem' }}>
+                <article className={`rv-carte couleur-${couleurProchain}`} style={{ padding: '1.15rem' }}>
                   <a
                     href={lienElementCalendrier(prochain)}
                     style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}
@@ -392,7 +392,7 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
                   )}
                 </article>
               ) : (
-                <div className="rv-card" style={{ textAlign: 'center' }}>
+                <div className="rv-carte" style={{ textAlign: 'center' }}>
                   <p className="m-muted" style={{ marginTop: 0 }}>{donnees.groupes.length === 0 ? t('tableau.groupes_vide') : t('tableau.prochain_vide')}</p>
                   {donnees.groupes.length === 0 ? (
                     <a href="#/nouveau" className="m-btn m-btn--primary" style={{ textDecoration: 'none' }}>
@@ -920,11 +920,11 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
 
               <aside className="rv-col">
               <section
-                className="rv-card"
+                className="rv-carte"
                 aria-labelledby="solde-titre"
               >
-                <div className="rv-card-head">
-                  <h2 id="solde-titre" className="rv-card-title">
+                <div className="rv-carte-head">
+                  <h2 id="solde-titre" className="rv-carte-title">
                     {t('tableau.solde_titre')}
                   </h2>
                   {groupeSoldeId !== null && (
