@@ -5,7 +5,7 @@
    et lignes de flux type relevé d'opérations.
    ========================================================================== */
 
-:root {
+:root[data-interface="moderne"] {
   --font-display: 'Poppins', system-ui, -apple-system, sans-serif;
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
 
@@ -67,7 +67,7 @@
   font-family: var(--font-sans);
 }
 
-[data-theme='sombre'] {
+:root[data-interface="moderne"][data-theme="sombre"] {
   --fond-page: #000000;
   --surface: #15171c;
   --surface-douce: #1f222a;
@@ -94,7 +94,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='clair']) {
+  :root[data-interface="moderne"]:not([data-theme="clair"]) {
     --fond-page: #000000;
     --surface: #15171c;
     --surface-douce: #1f222a;
@@ -121,13 +121,13 @@
   }
 }
 
-body {
+:root[data-interface="moderne"] body {
   background: var(--fond-page);
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
 }
 
-body::before {
+:root[data-interface="moderne"] body::before {
   background: var(--fond-page);
 }
 
@@ -135,7 +135,7 @@ body::before {
    1. COQUE PC (N26 / Revolut Web)
    ========================================================================== */
 
-.d-sidebar {
+:root[data-interface="moderne"] .d-sidebar {
   width: 240px;
   background: var(--surface-rail);
   backdrop-filter: none;
@@ -144,32 +144,32 @@ body::before {
   box-shadow: none;
 }
 
-.d-create-btn {
+:root[data-interface="moderne"] .d-create-btn {
   border-radius: var(--rayon-pilule);
   background: var(--texte);
   color: var(--fond-page);
   box-shadow: none;
 }
 
-.d-create-btn:hover {
+:root[data-interface="moderne"] .d-create-btn:hover {
   filter: none;
   opacity: 0.9;
 }
 
-.d-nav-item,
-.d-group-btn {
+:root[data-interface="moderne"] .d-nav-item,
+:root[data-interface="moderne"] .d-group-btn {
   border-radius: var(--rayon-pilule);
   font-weight: 500;
 }
 
-.d-nav-item.is-active,
-.d-group-btn.is-active {
+:root[data-interface="moderne"] .d-nav-item.is-active,
+:root[data-interface="moderne"] .d-group-btn.is-active {
   background: var(--surface-douce);
   color: var(--texte);
   font-weight: 700;
 }
 
-.d-topbar {
+:root[data-interface="moderne"] .d-topbar {
   background: color-mix(in srgb, var(--fond-page) 92%, transparent);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
@@ -177,7 +177,7 @@ body::before {
   padding: 0.85rem 2rem;
 }
 
-.d-content {
+:root[data-interface="moderne"] .d-content {
   padding: 1.75rem 2rem 3rem;
   max-width: 1280px;
 }
@@ -186,14 +186,14 @@ body::before {
    2. HUB FINTECH REVOLUT / N26 (PC & SMARTPHONE)
    ========================================================================== */
 
-.rv-hub {
+:root[data-interface="moderne"] .rv-hub {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.3fr);
   gap: 1.5rem;
   align-items: stretch;
 }
 
-.rv-balance-hero {
+:root[data-interface="moderne"] .rv-balance-hero {
   background: var(--surface);
   border: 1px solid var(--bordure);
   border-radius: var(--rayon-xl);
@@ -204,13 +204,13 @@ body::before {
   gap: 1.5rem;
 }
 
-.rv-kicker {
+:root[data-interface="moderne"] .rv-kicker {
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--texte-doux);
 }
 
-.rv-big-figure {
+:root[data-interface="moderne"] .rv-big-figure {
   margin: 0.25rem 0 0;
   font-family: var(--font-display);
   font-size: clamp(2.1rem, 3.2vw, 2.75rem);
@@ -220,20 +220,20 @@ body::before {
   color: var(--texte);
 }
 
-.rv-big-sub {
+:root[data-interface="moderne"] .rv-big-sub {
   margin: 0.35rem 0 0;
   font-size: 0.875rem;
   color: var(--texte-doux);
 }
 
 /* Rangée d'actions circulaires signature Revolut */
-.rv-actions-row {
+:root[data-interface="moderne"] .rv-actions-row {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.75rem;
 }
 
-.rv-action-btn {
+:root[data-interface="moderne"] .rv-action-btn {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -248,7 +248,7 @@ body::before {
   font-weight: 600;
 }
 
-.rv-action-circle {
+:root[data-interface="moderne"] .rv-action-circle {
   width: 48px;
   height: 48px;
   border-radius: var(--rayon-pilule);
@@ -260,17 +260,17 @@ body::before {
   transition: transform 0.12s ease, background-color 0.15s ease;
 }
 
-.rv-action-circle--primary {
+:root[data-interface="moderne"] .rv-action-circle--primary {
   background: var(--primaire);
   color: var(--texte-inverse);
 }
 
-.rv-action-btn:hover .rv-action-circle {
+:root[data-interface="moderne"] .rv-action-btn:hover .rv-action-circle {
   transform: translateY(-2px);
 }
 
 /* Carte événement style carte bancaire / hub Revolut */
-.rv-event-hub {
+:root[data-interface="moderne"] .rv-event-hub {
   background: var(--surface);
   border: 1px solid var(--bordure);
   border-radius: var(--rayon-xl);
@@ -281,7 +281,7 @@ body::before {
   gap: 1.25rem;
 }
 
-.rv-event-pill {
+:root[data-interface="moderne"] .rv-event-pill {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
@@ -293,7 +293,7 @@ body::before {
   color: var(--texte);
 }
 
-.rv-event-title {
+:root[data-interface="moderne"] .rv-event-title {
   margin: 0.5rem 0 0.4rem;
   font-family: var(--font-display);
   font-size: 1.5rem;
@@ -302,7 +302,7 @@ body::before {
   line-height: 1.2;
 }
 
-.rv-event-meta {
+:root[data-interface="moderne"] .rv-event-meta {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem 1.25rem;
@@ -310,21 +310,21 @@ body::before {
   color: var(--texte-doux);
 }
 
-.rv-event-meta > span {
+:root[data-interface="moderne"] .rv-event-meta > span {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
 }
 
 /* Grille 2 colonnes de flux */
-.rv-columns {
+:root[data-interface="moderne"] .rv-columns {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr);
   gap: 1.5rem;
   align-items: start;
 }
 
-.rv-col {
+:root[data-interface="moderne"] .rv-col {
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
@@ -332,14 +332,14 @@ body::before {
 }
 
 /* Cartes de flux (Transaction List style) */
-.rv-carte {
+:root[data-interface="moderne"] .rv-carte {
   background: var(--surface);
   border: 1px solid var(--bordure);
   border-radius: var(--rayon-l);
   padding: 1.25rem;
 }
 
-.rv-carte-head {
+:root[data-interface="moderne"] .rv-carte-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -347,7 +347,7 @@ body::before {
   margin-bottom: 0.85rem;
 }
 
-.rv-carte-title {
+:root[data-interface="moderne"] .rv-carte-title {
   margin: 0;
   font-family: var(--font-display);
   font-size: 1.05rem;
@@ -359,45 +359,45 @@ body::before {
    3. SMARTPHONE REVOLUT / N26
    ========================================================================== */
 
-.m-header {
+:root[data-interface="moderne"] .m-header {
   background: var(--fond-page);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   border-bottom: none;
 }
 
-.m-tabbar {
+:root[data-interface="moderne"] .m-tabbar {
   background: color-mix(in srgb, var(--surface) 96%, transparent);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   border-top: 1px solid var(--bordure);
 }
 
-.m-tab-create-orb {
+:root[data-interface="moderne"] .m-tab-create-orb {
   background: var(--primaire);
   border-color: var(--surface);
 }
 
-.m-page {
+:root[data-interface="moderne"] .m-page {
   padding: 0.75rem 1rem 2rem;
 }
 
-.m-stack {
+:root[data-interface="moderne"] .m-stack {
   gap: 1.25rem;
 }
 
-.rv-m-hero {
+:root[data-interface="moderne"] .rv-m-hero {
   padding: 0.5rem 0.25rem 0.25rem;
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
 }
 
-.rv-m-hero .rv-actions-row {
+:root[data-interface="moderne"] .rv-m-hero .rv-actions-row {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.rv-m-greeting {
+:root[data-interface="moderne"] .rv-m-greeting {
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--texte-doux);
@@ -407,15 +407,15 @@ body::before {
    4. COHÉRENCE GLOBALE DES PAGES INTERNES
    ========================================================================== */
 
-.d-carte,
-.carte,
-.m-carte,
-.m-carte-soft,
-.m-carte-tap,
-.d-hero-event,
-.d-kpi-tile,
-.m-todo-carte,
-.m-quick-group-carte {
+:root[data-interface="moderne"] .d-carte,
+:root[data-interface="moderne"] .carte,
+:root[data-interface="moderne"] .m-carte,
+:root[data-interface="moderne"] .m-carte-soft,
+:root[data-interface="moderne"] .m-carte-tap,
+:root[data-interface="moderne"] .d-hero-event,
+:root[data-interface="moderne"] .d-kpi-tile,
+:root[data-interface="moderne"] .m-todo-carte,
+:root[data-interface="moderne"] .m-quick-group-carte {
   background: var(--surface);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
@@ -424,42 +424,42 @@ body::before {
   box-shadow: var(--ombre);
 }
 
-.btn,
-.bouton,
-.m-btn {
+:root[data-interface="moderne"] .btn,
+:root[data-interface="moderne"] .bouton,
+:root[data-interface="moderne"] .m-btn {
   border-radius: var(--rayon-pilule);
   font-weight: 600;
 }
 
-.btn-primary,
-.bouton-primaire,
-.m-btn--primary {
+:root[data-interface="moderne"] .btn-primary,
+:root[data-interface="moderne"] .bouton-primaire,
+:root[data-interface="moderne"] .m-btn--primary {
   background: var(--primaire);
   border-color: var(--primaire);
   color: var(--texte-inverse);
 }
 
-.d-group-tabs-bar {
+:root[data-interface="moderne"] .d-group-tabs-bar {
   background: var(--surface-douce);
   border: 1px solid var(--bordure);
   border-radius: var(--rayon-pilule);
   padding: 4px;
 }
 
-.d-group-tab {
+:root[data-interface="moderne"] .d-group-tab {
   border-radius: var(--rayon-pilule);
 }
 
-.d-group-tab.is-active {
+:root[data-interface="moderne"] .d-group-tab.is-active {
   background: var(--surface);
   box-shadow: var(--ombre);
 }
 
-.m-sheet,
-.carte-modale,
-.modale-carte,
-.connexion-carte,
-.d-group-switcher-menu {
+:root[data-interface="moderne"] .m-sheet,
+:root[data-interface="moderne"] .carte-modale,
+:root[data-interface="moderne"] .modale-carte,
+:root[data-interface="moderne"] .connexion-carte,
+:root[data-interface="moderne"] .d-group-switcher-menu {
   background: var(--surface);
   border: 1px solid var(--bordure);
   border-radius: var(--rayon-xl);
@@ -467,8 +467,8 @@ body::before {
 }
 
 @media (max-width: 1120px) {
-  .rv-hub,
-  .rv-columns {
+  :root[data-interface="moderne"] .rv-hub,
+  :root[data-interface="moderne"] .rv-columns {
     grid-template-columns: 1fr;
   }
 }

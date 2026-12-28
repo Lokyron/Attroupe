@@ -41,6 +41,11 @@ import { ChampsPeriode } from '../components/ChampsPeriode';
 import { IconeDeconnexion, IconePoubelle } from '../components/Icones';
 import { initialesDe } from '../lib/initiales';
 import { cleAccord } from '../lib/pluriel';
+import {
+  enregistrerPreferenceInterface,
+  lirePreferenceInterface,
+  type PreferenceInterface,
+} from '../lib/interface-apercu';
 import { enregistrerPreferenceTheme, lirePreferenceTheme, type PreferenceTheme } from '../lib/theme';
 
 const OPTIONS_THEME: ReadonlyArray<{ valeur: PreferenceTheme; cle: 'compte.theme_clair' | 'compte.theme_sombre' | 'compte.theme_auto' }> = [
@@ -49,12 +54,26 @@ const OPTIONS_THEME: ReadonlyArray<{ valeur: PreferenceTheme; cle: 'compte.theme
   { valeur: 'auto', cle: 'compte.theme_auto' },
 ];
 
+const OPTIONS_INTERFACE: ReadonlyArray<{
+  valeur: PreferenceInterface;
+  cle: 'compte.interface_classique' | 'compte.interface_moderne';
+}> = [
+  { valeur: 'classique', cle: 'compte.interface_classique' },
+  { valeur: 'moderne', cle: 'compte.interface_moderne' },
+];
+
 function CarteApparence() {
   const [preference, setPreference] = useState<PreferenceTheme>(() => lirePreferenceTheme());
+  const [interfacePref, setInterfacePref] = useState<PreferenceInterface>(() => lirePreferenceInterface());
 
   const choisir = (nouvelle: PreferenceTheme): void => {
     setPreference(nouvelle);
     enregistrerPreferenceTheme(nouvelle);
+  };
+
+  const choisirInterface = (nouvelle: PreferenceInterface): void => {
+    setInterfacePref(nouvelle);
+    enregistrerPreferenceInterface(nouvelle);
   };
 
   return (
@@ -75,6 +94,23 @@ function CarteApparence() {
             {t(opt.cle)}
           </button>
         ))}
+      </div>
+      <div style={{ marginTop: 'var(--espace-4)' }}>
+        <p className="fw-600" style={{ marginBottom: '0.25rem' }}>{t('compte.interface_titre')}</p>
+        <p className="texte-doux">{t('compte.interface_aide')}</p>
+        <div className="votes-segmentes" role="group" aria-label={t('compte.interface_titre')}>
+          {OPTIONS_INTERFACE.map((opt) => (
+            <button
+              key={opt.valeur}
+              type="button"
+              className="vote-btn"
+              aria-pressed={interfacePref === opt.valeur}
+              onClick={() => choisirInterface(opt.valeur)}
+            >
+              {t(opt.cle)}
+            </button>
+          ))}
+        </div>
       </div>
     </section>
   );
