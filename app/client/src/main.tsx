@@ -5,7 +5,7 @@ import { initialiserTheme } from './lib/theme';
 import './styles.css';
 import './styles/mobile.css';
 import './styles/desktop.css';
-import './styles/new-interface.css';
+import './styles/revolut-n26.css';
 
 initialiserTheme();
 

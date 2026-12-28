@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { t } from '../i18n';
 
 const RACCOURCIS_EXCUSE = [
-  { libelle: '💼 Boulot', texte: 'Je travaille tard ce soir-là' },
-  { libelle: '🚆 Pas en ville', texte: 'Pas en ville ce week-end' },
-  { libelle: '🛋️ KO technique', texte: 'Soirée canapé obligatoire' },
+  { libelle: 'Boulot', texte: 'Je travaille tard ce soir-là' },
+  { libelle: 'Pas en ville', texte: 'Pas en ville ce week-end' },
+  { libelle: 'KO technique', texte: 'Soirée canapé obligatoire' },
 ] as const;
 
 /**

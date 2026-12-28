@@ -1,0 +1,470 @@
+/* ==========================================================================
+   Attroupe — Preview « Revolut & N26 »
+   Esthétique fintech épurée : fond gris perle / noir OLED, cartes blanches
+   nettes à bords fins, gros chiffres tabulaires, rangée d'actions circulaires
+   et lignes de flux type relevé d'opérations.
+   ========================================================================== */
+
+:root {
+  --font-display: 'Poppins', system-ui, -apple-system, sans-serif;
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
+
+  /* ===== Palette Revolut / N26 Clair ===== */
+  --fond-page: #f3f4f7;
+  --surface: #ffffff;
+  --surface-douce: #eef0f4;
+  --surface-rail: #ffffff;
+  --texte: #111318;
+  --texte-doux: #687082;
+  --texte-inverse: #ffffff;
+
+  /* ===== Accents Revolut Cobalt & N26 Mint ===== */
+  --primaire: #0075eb;
+  --primaire-hover: #0061c2;
+  --primaire-texte: #0061c2;
+  --primaire-trait: #0075eb;
+  --primaire-texte-survol: #004c99;
+  --primaire-degrade: #38bdf8;
+
+  --accent-agenda: #0075eb;
+  --accent-agenda-texte: #0061c2;
+  --accent-perso: #5e5ce6;
+  --accent-perso-texte: #4340c4;
+  --accent-positif: #00a88f;
+  --accent-positif-texte: #007a68;
+  --accent-positif-fort: #008c77;
+  --accent-negatif: #e5484d;
+  --accent-negatif-texte: #c62a2f;
+  --accent-negatif-fort: #c62a2f;
+  --accent-photos: #e69d00;
+  --accent-photos-texte: #996600;
+  --accent-photos-fort: #b37700;
+  --accent-cyan: #06b6d4;
+  --accent-cyan-texte: #0e7490;
+  --accent-cyan-fort: #0891b2;
+
+  --teinte-verre: #ffffff;
+  --teinte-gris: #9ca3af;
+  --teinte-ombre: #111318;
+  --bordure: #e6e8ee;
+  --bordure-champ: #c4c9d4;
+
+  /* ===== Ombres ultra-légères ===== */
+  --ombre: 0 1px 2px rgba(17, 19, 24, 0.04);
+  --ombre-survol: 0 4px 12px rgba(17, 19, 24, 0.07);
+  --ombre-laterale: none;
+  --ombre-nav: 0 -1px 0 #e6e8ee;
+  --ombre-primaire: 0 2px 8px rgba(0, 117, 235, 0.22);
+  --ombre-primaire-s: 0 1px 3px rgba(0, 117, 235, 0.16);
+  --ombre-primaire-l: 0 8px 20px rgba(0, 117, 235, 0.24);
+  --ombre-orbe-creation: 0 4px 12px rgba(0, 117, 235, 0.3);
+
+  --rayon-s: 10px;
+  --rayon-m: 14px;
+  --rayon-l: 20px;
+  --rayon-xl: 24px;
+
+  font-family: var(--font-sans);
+}
+
+[data-theme='sombre'] {
+  --fond-page: #000000;
+  --surface: #15171c;
+  --surface-douce: #1f222a;
+  --surface-rail: #0d0f13;
+  --texte: #f5f6f8;
+  --texte-doux: #8e96a8;
+  --texte-inverse: #ffffff;
+  --bordure: #242832;
+  --bordure-champ: #3c4252;
+  --teinte-verre: #15171c;
+  --teinte-gris: #687082;
+  --teinte-ombre: #000000;
+  --primaire: #1a85ff;
+  --primaire-hover: #3b96ff;
+  --primaire-texte: #52a3ff;
+  --primaire-trait: #52a3ff;
+  --primaire-texte-survol: #80bcff;
+  --accent-positif-texte: #2dd4bf;
+  --accent-negatif-texte: #f87171;
+  --accent-photos-texte: #fbbf24;
+  --accent-agenda-texte: #60a5fa;
+  --accent-perso-texte: #a5b4fc;
+  --accent-cyan-texte: #22d3ee;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='clair']) {
+    --fond-page: #000000;
+    --surface: #15171c;
+    --surface-douce: #1f222a;
+    --surface-rail: #0d0f13;
+    --texte: #f5f6f8;
+    --texte-doux: #8e96a8;
+    --texte-inverse: #ffffff;
+    --bordure: #242832;
+    --bordure-champ: #3c4252;
+    --teinte-verre: #15171c;
+    --teinte-gris: #687082;
+    --teinte-ombre: #000000;
+    --primaire: #1a85ff;
+    --primaire-hover: #3b96ff;
+    --primaire-texte: #52a3ff;
+    --primaire-trait: #52a3ff;
+    --primaire-texte-survol: #80bcff;
+    --accent-positif-texte: #2dd4bf;
+    --accent-negatif-texte: #f87171;
+    --accent-photos-texte: #fbbf24;
+    --accent-agenda-texte: #60a5fa;
+    --accent-perso-texte: #a5b4fc;
+    --accent-cyan-texte: #22d3ee;
+  }
+}
+
+body {
+  background: var(--fond-page);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+body::before {
+  background: var(--fond-page);
+}
+
+/* ==========================================================================
+   1. COQUE PC (N26 / Revolut Web)
+   ========================================================================== */
+
+.d-sidebar {
+  width: 240px;
+  background: var(--surface-rail);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-right: 1px solid var(--bordure);
+  box-shadow: none;
+}
+
+.d-create-btn {
+  border-radius: var(--rayon-pilule);
+  background: var(--texte);
+  color: var(--fond-page);
+  box-shadow: none;
+}
+
+.d-create-btn:hover {
+  filter: none;
+  opacity: 0.9;
+}
+
+.d-nav-item,
+.d-group-btn {
+  border-radius: var(--rayon-pilule);
+  font-weight: 500;
+}
+
+.d-nav-item.is-active,
+.d-group-btn.is-active {
+  background: var(--surface-douce);
+  color: var(--texte);
+  font-weight: 700;
+}
+
+.d-topbar {
+  background: color-mix(in srgb, var(--fond-page) 92%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--bordure);
+  padding: 0.85rem 2rem;
+}
+
+.d-content {
+  padding: 1.75rem 2rem 3rem;
+  max-width: 1280px;
+}
+
+/* ==========================================================================
+   2. HUB FINTECH REVOLUT / N26 (PC & SMARTPHONE)
+   ========================================================================== */
+
+.rv-hub {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.3fr);
+  gap: 1.5rem;
+  align-items: stretch;
+}
+
+.rv-balance-hero {
+  background: var(--surface);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-xl);
+  padding: 1.75rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+.rv-kicker {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--texte-doux);
+}
+
+.rv-big-figure {
+  margin: 0.25rem 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(2.1rem, 3.2vw, 2.75rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+  color: var(--texte);
+}
+
+.rv-big-sub {
+  margin: 0.35rem 0 0;
+  font-size: 0.875rem;
+  color: var(--texte-doux);
+}
+
+/* Rangée d'actions circulaires signature Revolut */
+.rv-actions-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.rv-action-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  text-decoration: none;
+  color: var(--texte);
+  background: transparent;
+  border: none;
+  padding: 0.25rem;
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.rv-action-circle {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--rayon-pilule);
+  background: color-mix(in srgb, var(--primaire) 10%, var(--surface-douce));
+  color: var(--primaire-texte);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+
+.rv-action-circle--primary {
+  background: var(--primaire);
+  color: var(--texte-inverse);
+}
+
+.rv-action-btn:hover .rv-action-circle {
+  transform: translateY(-2px);
+}
+
+/* Carte événement style carte bancaire / hub Revolut */
+.rv-event-hub {
+  background: var(--surface);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-xl);
+  padding: 1.75rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.25rem;
+}
+
+.rv-event-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 4px 10px;
+  border-radius: var(--rayon-pilule);
+  background: var(--surface-douce);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--texte);
+}
+
+.rv-event-title {
+  margin: 0.5rem 0 0.4rem;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+.rv-event-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  font-size: 0.875rem;
+  color: var(--texte-doux);
+}
+
+.rv-event-meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+/* Grille 2 colonnes de flux */
+.rv-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.rv-col {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  min-width: 0;
+}
+
+/* Cartes de flux (Transaction List style) */
+.rv-card {
+  background: var(--surface);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-l);
+  padding: 1.25rem;
+}
+
+.rv-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+
+.rv-card-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* ==========================================================================
+   3. SMARTPHONE REVOLUT / N26
+   ========================================================================== */
+
+.m-header {
+  background: var(--fond-page);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom: none;
+}
+
+.m-tabbar {
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-top: 1px solid var(--bordure);
+}
+
+.m-tab-create-orb {
+  background: var(--primaire);
+  border-color: var(--surface);
+}
+
+.m-page {
+  padding: 0.75rem 1rem 2rem;
+}
+
+.m-stack {
+  gap: 1.25rem;
+}
+
+.rv-m-hero {
+  padding: 0.5rem 0.25rem 0.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.rv-m-greeting {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--texte-doux);
+}
+
+/* ==========================================================================
+   4. COHÉRENCE GLOBALE DES PAGES INTERNES
+   ========================================================================== */
+
+.d-carte,
+.carte,
+.m-carte,
+.m-carte-soft,
+.m-carte-tap,
+.d-hero-event,
+.d-kpi-tile,
+.m-todo-carte,
+.m-quick-group-carte {
+  background: var(--surface);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-l);
+  box-shadow: var(--ombre);
+}
+
+.btn,
+.bouton,
+.m-btn {
+  border-radius: var(--rayon-pilule);
+  font-weight: 600;
+}
+
+.btn-primary,
+.bouton-primaire,
+.m-btn--primary {
+  background: var(--primaire);
+  border-color: var(--primaire);
+  color: var(--texte-inverse);
+}
+
+.d-group-tabs-bar {
+  background: var(--surface-douce);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-pilule);
+  padding: 4px;
+}
+
+.d-group-tab {
+  border-radius: var(--rayon-pilule);
+}
+
+.d-group-tab.is-active {
+  background: var(--surface);
+  box-shadow: var(--ombre);
+}
+
+.m-sheet,
+.carte-modale,
+.modale-carte,
+.connexion-carte,
+.d-group-switcher-menu {
+  background: var(--surface);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-xl);
+  box-shadow: 0 20px 48px rgba(17, 19, 24, 0.16);
+}
+
+@media (max-width: 1120px) {
+  .rv-hub,
+  .rv-columns {
+    grid-template-columns: 1fr;
+  }
+}

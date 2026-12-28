@@ -242,180 +242,172 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
         {tableau.etat === 'pret' && <Erreur message={tableau.erreur} onReessayer={tableau.rafraichir} />}
         {donnees !== null && estTelephone && (
           <>
-            <section className={`m-fullbleed-hero couleur-${couleurProchain}`}>
-              <header className="m-hero-greeting">
-                <h2 className="m-hero-title">{t('tableau.bonjour', { nom: moi.display_name })}</h2>
-                <p className="m-hero-sub">{libelleActionsEnAttente}</p>
-              </header>
+            <section className="rv-m-hero">
+              <div>
+                <div className="rv-m-greeting">{t('tableau.bonjour', { nom: moi.display_name })}</div>
+                <a
+                  href={groupeSoldeId !== null ? `#/groupe/${encodeURIComponent(groupeSoldeId)}/depenses` : '#/groupes'}
+                  style={{ textDecoration: 'none', color: 'inherit' }}
+                >
+                  <div className="rv-big-figure">{libelleBalanceKpi}</div>
+                  <p className="rv-big-sub">{sousPiluleSolde}</p>
+                </a>
+              </div>
 
-              <div className="m-stack-sm">
-                <div className="m-section-head" style={{ color: 'var(--texte-sur-photo)' }}>
-                  <h2 className="m-section-title" style={{ color: 'var(--texte-sur-photo)' }}>
-                    <IconeCalendrier />
-                    <span>{t('tableau.prochain_titre')}</span>
-                  </h2>
-                  {prochain !== null && (
-                    <a
-                      href={lienElementCalendrier(prochain)}
-                      className="m-link-action"
-                      style={{ textDecoration: 'none', color: 'var(--texte-sur-photo)' }}
-                      onClick={(e) => ouvrirApercuAuClic(e, prochain)}
-                    >
-                      <span>{t('tableau.prochain_voir')}</span>
-                      <IconeChevronDroit className="icone-sm" />
-                    </a>
-                  )}
-                </div>
-
-                {prochain !== null ? (
-                  <article className={`m-next-carte m-next-carte--glass couleur-${couleurProchain}`}>
-                    <a
-                      href={lienElementCalendrier(prochain)}
-                      className="m-next-cover"
-                      style={{ textDecoration: 'none' }}
-                      onClick={(e) => ouvrirApercuAuClic(e, prochain)}
-                    >
-                      <div className="m-next-cover-inner">
-                        <div className="m-row-between m-wrap">
-                          <span className="m-next-chip">
-                            <span className="m-dot" style={{ background: 'var(--c, var(--primaire-degrade))' }} aria-hidden="true" />
-                            <span>{prochain.sorte === 'groupe' ? prochain.group_name : t('tableau.badge_perso')}</span>
-                          </span>
-                          {prochain.sorte === 'groupe' && (prochain.nb_presents ?? 0) > 0 && (
-                            <span className="m-next-chip">
-                              {t(cleAccord('tableau.prochain_presents', prochain.nb_presents ?? 0), {
-                                n: String(prochain.nb_presents ?? 0),
-                              })}
-                            </span>
-                          )}
-                        </div>
-                        <h3 className="m-next-title">{prochain.title}</h3>
-                        <div className="m-next-meta">
-                          <span className="m-next-meta-line">
-                            <IconeCalendrier />
-                            <span>{formaterDateEnClair(prochain, jourActuel)}</span>
-                          </span>
-                          {prochain.location_name !== null && (
-                            <span className="m-next-meta-line">
-                              <IconeLieu />
-                              <span className="m-truncate">{prochain.location_name}</span>
-                            </span>
-                          )}
-                          {prochain.sorte === 'groupe' &&
-                            prochain.created_by_name !== undefined &&
-                            prochain.created_by_name !== '' && (
-                              <span className="m-next-meta-line">
-                                <IconeUtilisateur />
-                                <span className="m-truncate">
-                                  {t('evenement.organise_par', { nom: prochain.created_by_name })}
-                                </span>
-                              </span>
-                            )}
-                        </div>
-                      </div>
-                    </a>
-
-                    {prochain.sorte === 'groupe' && (
-                      <div className="m-next-body">
-                        <div className="m-rsvp-bar" role="group" aria-label={t('presence.titre')}>
-                          {(['yes', 'maybe', 'no'] as const).map((statut) => {
-                            const actif = prochain.mon_statut === statut;
-                            const classeEtat =
-                              statut === 'yes' && actif
-                                ? ' m-is-going'
-                                : statut === 'maybe' && actif
-                                  ? ' m-is-maybe'
-                                  : statut === 'no' && actif
-                                    ? ' m-is-declined'
-                                    : '';
-                            return (
-                              <button
-                                key={statut}
-                                type="button"
-                                disabled={envoiRsvpId === prochain.id}
-                                aria-pressed={actif}
-                                className={`m-rsvp-btn${classeEtat}`}
-                                onClick={() => void repondreDirectement(prochain.group_id, prochain.id, statut)}
-                              >
-                                {statut === 'yes' && <IconeCoche className="icone-sm" />}
-                                <span>{statut === 'no' ? t('presence.no_court') : t(`presence.${statut}`)}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                        <div className="m-row-between">
-                          <span className="text-xs m-muted">
-                            {t(cleStatutCompact(prochain.mon_statut))}
-                          </span>
-                          <a
-                            href={lienElementCalendrier(prochain)}
-                            className="m-link-action"
-                            style={{ minHeight: '36px', textDecoration: 'none' }}
-                          >
-                            {t('tableau.preciser_reponse')}
-                          </a>
-                        </div>
-                        {excuseOuverteId === prochain.id && (
-                          <BoiteExcuseAbsence
-                            enCours={envoiRsvpId === prochain.id}
-                            enregistree={excuseEnregistreeId === prochain.id}
-                            onEnregistrer={(raison) => void enregistrerExcuse(prochain.group_id, prochain.id, raison)}
-                            onFermer={() => setExcuseOuverteId(null)}
-                          />
-                        )}
-                      </div>
-                    )}
-                  </article>
-                ) : (
-                  <div className="m-empty" style={{ background: 'rgba(255,255,255,0.14)', borderRadius: 'var(--g8-2)', borderColor: 'rgba(255,255,255,0.28)', color: 'var(--texte-sur-photo)' }}>
-                    <p style={{ color: 'var(--texte-sur-photo)' }}>{donnees.groupes.length === 0 ? t('tableau.groupes_vide') : t('tableau.prochain_vide')}</p>
-                    {donnees.groupes.length === 0 ? (
-                      <a href="#/nouveau" className="m-btn m-btn--primary" style={{ textDecoration: 'none' }}>
-                        {t('tableau.action_groupe')}
-                      </a>
-                    ) : lienCreation !== null ? (
-                      <a href={lienCreation} className="m-btn m-btn--primary" style={{ textDecoration: 'none' }}>
-                        {t('tableau.prochain_planifier')}
-                      </a>
-                    ) : (
-                      <p className="text-xs" style={{ color: 'rgba(255,255,255,0.85)' }}>{t('tableau.prochain_vide_aide')}</p>
-                    )}
-                  </div>
-                )}
+              <div className="rv-actions-row">
+                <a
+                  href={lienCreation ?? '#/nouveau'}
+                  className="rv-action-btn"
+                >
+                  <span className="rv-action-circle rv-action-circle--primary" aria-hidden="true">
+                    <IconeEtincelles className="icone-sm" />
+                  </span>
+                  <span>{t('nav.creer_mobile')}</span>
+                </a>
+                <a href="#/agenda" className="rv-action-btn">
+                  <span className="rv-action-circle" aria-hidden="true">
+                    <IconeCalendrier className="icone-sm" />
+                  </span>
+                  <span>{t('agenda.titre')}</span>
+                </a>
+                <a
+                  href={groupeSoldeId !== null ? `#/groupe/${encodeURIComponent(groupeSoldeId)}/depenses` : '#/groupes'}
+                  className="rv-action-btn"
+                >
+                  <span className="rv-action-circle" aria-hidden="true">
+                    <IconeBalance className="icone-sm" />
+                  </span>
+                  <span>{t('tableau.solde_titre')}</span>
+                </a>
+                <a href="#/groupes" className="rv-action-btn">
+                  <span className="rv-action-circle" aria-hidden="true">
+                    <IconeGroupes className="icone-sm" />
+                  </span>
+                  <span>{t('nav.groupes_mobile')}</span>
+                </a>
               </div>
             </section>
 
-            <a
-              href={groupeSoldeId !== null ? `#/groupe/${encodeURIComponent(groupeSoldeId)}/depenses` : '#/groupes'}
-              className="m-balance-pill m-balance-pill--floating"
-              style={{ textDecoration: 'none' }}
-            >
-              <span className="m-row">
-                <span className="m-balance-pill-icon" aria-hidden="true">
-                  <IconeBalance className="icone-sm" />
-                </span>
-                <span>
-                  <span className="fw-700" style={{ display: 'block', fontSize: 'var(--taille-s)' }}>
-                    {t('tableau.solde_titre')}
-                  </span>
-                  <span className="text-xxs m-muted">{sousPiluleSolde}</span>
-                </span>
-              </span>
-              <span className="m-balance-pill-figures">
-                <span
-                  className={`m-balance-net${
-                    resumeSoldes.sens === 'positif'
-                      ? ' m-balance-net--pos'
-                      : resumeSoldes.sens === 'negatif'
-                        ? ' m-balance-net--neg'
-                        : ''
-                  }`}
-                >
-                  {libelleBalanceKpi}
-                </span>
-                <IconeChevronDroit className="icone-sm" />
-              </span>
-            </a>
+            <div className="m-stack-sm">
+              <div className="m-section-head">
+                <h2 className="m-section-title">
+                  <IconeCalendrier />
+                  <span>{t('tableau.prochain_titre')}</span>
+                </h2>
+                {prochain !== null && (
+                  <a
+                    href={lienElementCalendrier(prochain)}
+                    className="m-link-action"
+                    style={{ textDecoration: 'none' }}
+                    onClick={(e) => ouvrirApercuAuClic(e, prochain)}
+                  >
+                    <span>{t('tableau.prochain_voir')}</span>
+                    <IconeChevronDroit className="icone-sm" />
+                  </a>
+                )}
+              </div>
+
+              {prochain !== null ? (
+                <article className={`rv-card couleur-${couleurProchain}`} style={{ padding: '1.15rem' }}>
+                  <a
+                    href={lienElementCalendrier(prochain)}
+                    style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}
+                    onClick={(e) => ouvrirApercuAuClic(e, prochain)}
+                  >
+                    <div className="m-row-between m-wrap" style={{ marginBottom: '0.5rem' }}>
+                      <span className="rv-event-pill">
+                        <span className="m-dot" style={{ background: 'var(--c, var(--primaire))' }} aria-hidden="true" />
+                        <span>{prochain.sorte === 'groupe' ? prochain.group_name : t('tableau.badge_perso')}</span>
+                      </span>
+                      {prochain.sorte === 'groupe' && (prochain.nb_presents ?? 0) > 0 && (
+                        <span className="rv-event-pill">
+                          {t(cleAccord('tableau.prochain_presents', prochain.nb_presents ?? 0), {
+                            n: String(prochain.nb_presents ?? 0),
+                          })}
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="rv-event-title" style={{ fontSize: '1.25rem' }}>{prochain.title}</h3>
+                    <div className="rv-event-meta" style={{ marginBottom: prochain.sorte === 'groupe' ? '0.9rem' : 0 }}>
+                      <span>
+                        <IconeCalendrier className="icone-sm" />
+                        <span>{formaterDateEnClair(prochain, jourActuel)}</span>
+                      </span>
+                      {prochain.location_name !== null && (
+                        <span>
+                          <IconeLieu className="icone-sm" />
+                          <span className="m-truncate">{prochain.location_name}</span>
+                        </span>
+                      )}
+                    </div>
+                  </a>
+
+                  {prochain.sorte === 'groupe' && (
+                    <div>
+                      <div className="m-rsvp-bar" role="group" aria-label={t('presence.titre')}>
+                        {(['yes', 'maybe', 'no'] as const).map((statut) => {
+                          const actif = prochain.mon_statut === statut;
+                          const classeEtat =
+                            statut === 'yes' && actif
+                              ? ' m-is-going'
+                              : statut === 'maybe' && actif
+                                ? ' m-is-maybe'
+                                : statut === 'no' && actif
+                                  ? ' m-is-declined'
+                                  : '';
+                          return (
+                            <button
+                              key={statut}
+                              type="button"
+                              disabled={envoiRsvpId === prochain.id}
+                              aria-pressed={actif}
+                              className={`m-rsvp-btn${classeEtat}`}
+                              onClick={() => void repondreDirectement(prochain.group_id, prochain.id, statut)}
+                            >
+                              {statut === 'yes' && <IconeCoche className="icone-sm" />}
+                              <span>{statut === 'no' ? t('presence.no_court') : t(`presence.${statut}`)}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="m-row-between" style={{ marginTop: '0.5rem' }}>
+                        <span className="text-xs m-muted">{t(cleStatutCompact(prochain.mon_statut))}</span>
+                        <a
+                          href={lienElementCalendrier(prochain)}
+                          className="m-link-action"
+                          style={{ minHeight: '36px', textDecoration: 'none' }}
+                        >
+                          {t('tableau.preciser_reponse')}
+                        </a>
+                      </div>
+                      {excuseOuverteId === prochain.id && (
+                        <BoiteExcuseAbsence
+                          enCours={envoiRsvpId === prochain.id}
+                          enregistree={excuseEnregistreeId === prochain.id}
+                          onEnregistrer={(raison) => void enregistrerExcuse(prochain.group_id, prochain.id, raison)}
+                          onFermer={() => setExcuseOuverteId(null)}
+                        />
+                      )}
+                    </div>
+                  )}
+                </article>
+              ) : (
+                <div className="rv-card" style={{ textAlign: 'center' }}>
+                  <p className="m-muted" style={{ marginTop: 0 }}>{donnees.groupes.length === 0 ? t('tableau.groupes_vide') : t('tableau.prochain_vide')}</p>
+                  {donnees.groupes.length === 0 ? (
+                    <a href="#/nouveau" className="m-btn m-btn--primary" style={{ textDecoration: 'none' }}>
+                      {t('tableau.action_groupe')}
+                    </a>
+                  ) : lienCreation !== null ? (
+                    <a href={lienCreation} className="m-btn m-btn--primary" style={{ textDecoration: 'none' }}>
+                      {t('tableau.prochain_planifier')}
+                    </a>
+                  ) : (
+                    <p className="text-xs m-muted" style={{ marginBottom: 0 }}>{t('tableau.prochain_vide_aide')}</p>
+                  )}
+                </div>
+              )}
+            </div>
 
             <div className="m-stack-sm">
               <div className="m-section-head">
@@ -554,53 +546,88 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
 
         {donnees !== null && !estTelephone && (
           <>
-            <section className={`d-fullbleed-hero couleur-${couleurProchain}`} aria-label={t('tableau.prochain_titre')}>
-              <div className="d-fullbleed-hero-inner">
+            <section className="rv-hub">
+              <div className="rv-balance-hero">
                 <div>
-                  <span className="d-fullbleed-eyebrow">
-                    <IconeCalendrier className="icone-sm" />
-                    <span>{t('tableau.prochain_titre')}</span>
+                  <span className="rv-kicker">
+                    {t('commun.paire_puce', {
+                      a: t('tableau.bonjour', { nom: moi.display_name }),
+                      b: libelleActionsEnAttente,
+                    })}
                   </span>
-                  <h2 className="d-fullbleed-greeting">{t('tableau.bonjour', { nom: moi.display_name })}</h2>
-                  <p className="d-fullbleed-sub">{libelleActionsEnAttente}</p>
+                  <div className="rv-big-figure">{libelleBalanceKpi}</div>
+                  <p className="rv-big-sub">{sousBalanceKpi}</p>
                 </div>
 
-                {prochain !== null ? (
-                  <article className={`d-hero-glass-dock couleur-${couleurProchain}`}>
-                    <div className="d-hero-top">
-                      <span className="d-glass-chip">
+                <div className="rv-actions-row">
+                  <a href={lienCreation ?? '#/nouveau'} className="rv-action-btn">
+                    <span className="rv-action-circle rv-action-circle--primary" aria-hidden="true">
+                      <IconeEtincelles className="icone-sm" />
+                    </span>
+                    <span>{t('tableau.prochain_planifier')}</span>
+                  </a>
+                  <a href="#/agenda" className="rv-action-btn">
+                    <span className="rv-action-circle" aria-hidden="true">
+                      <IconeCalendrier className="icone-sm" />
+                    </span>
+                    <span>{t('agenda.titre')}</span>
+                  </a>
+                  <a
+                    href={groupeSoldeId !== null ? `#/groupe/${encodeURIComponent(groupeSoldeId)}/depenses` : '#/groupes'}
+                    className="rv-action-btn"
+                  >
+                    <span className="rv-action-circle" aria-hidden="true">
+                      <IconeBalance className="icone-sm" />
+                    </span>
+                    <span>{t('tableau.voir_depenses')}</span>
+                  </a>
+                  <a href="#/groupes" className="rv-action-btn">
+                    <span className="rv-action-circle" aria-hidden="true">
+                      <IconeGroupes className="icone-sm" />
+                    </span>
+                    <span>{t('nav.groupes_mobile')}</span>
+                  </a>
+                </div>
+              </div>
+
+              {prochain !== null ? (
+                <article className={`rv-event-hub couleur-${couleurProchain}`}>
+                  <div>
+                    <div className="m-row-between m-wrap" style={{ marginBottom: '0.5rem' }}>
+                      <span className="rv-event-pill">
                         <span className="d-group-dot" aria-hidden="true" />
                         <span>{prochain.sorte === 'groupe' ? prochain.group_name : t('tableau.badge_perso')}</span>
                       </span>
                       {prochain.sorte === 'groupe' && (prochain.nb_presents ?? 0) > 0 && (
-                        <span className="d-glass-chip">
+                        <span className="rv-event-pill">
                           {t(cleAccord('tableau.prochain_presents', prochain.nb_presents ?? 0), {
                             n: String(prochain.nb_presents ?? 0),
                           })}
                         </span>
                       )}
                     </div>
-                    <div>
-                      <h3 className="d-hero-title">{prochain.title}</h3>
-                      <div className="d-hero-meta">
+                    <h2 className="rv-event-title">{prochain.title}</h2>
+                    <div className="rv-event-meta">
+                      <span>
+                        <IconeCalendrier className="icone-sm" /> {formaterDateEnClair(prochain, jourActuel)}
+                      </span>
+                      {prochain.location_name !== null && (
                         <span>
-                          <IconeCalendrier className="icone-sm" /> {formaterDateEnClair(prochain, jourActuel)}
+                          <IconeLieu className="icone-sm" /> {prochain.location_name}
                         </span>
-                        {prochain.location_name !== null && (
+                      )}
+                      {prochain.sorte === 'groupe' &&
+                        prochain.created_by_name !== undefined &&
+                        prochain.created_by_name !== '' && (
                           <span>
-                            <IconeLieu className="icone-sm" /> {prochain.location_name}
+                            <IconeUtilisateur className="icone-sm" />{' '}
+                            {t('evenement.organise_par', { nom: prochain.created_by_name })}
                           </span>
                         )}
-                        {prochain.sorte === 'groupe' &&
-                          prochain.created_by_name !== undefined &&
-                          prochain.created_by_name !== '' && (
-                            <span>
-                              <IconeUtilisateur className="icone-sm" />{' '}
-                              {t('evenement.organise_par', { nom: prochain.created_by_name })}
-                            </span>
-                          )}
-                      </div>
                     </div>
+                  </div>
+
+                  <div className="stack-sm">
                     {prochain.sorte === 'groupe' && (
                       <>
                         <div className="d-rsvp-seg" role="group" aria-label={t('presence.titre')}>
@@ -651,114 +678,31 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
                         {t('tableau.ouvrir_espace_evenement')}
                       </a>
                     </div>
-                  </article>
-                ) : (
-                  <div className="d-hero-glass-dock">
-                    <p style={{ margin: 0 }}>{donnees.groupes.length === 0 ? t('tableau.groupes_vide') : t('tableau.prochain_vide')}</p>
-                    {donnees.groupes.length === 0 ? (
-                      <a href="#/nouveau" className="btn btn-primary btn-sm" style={{ textDecoration: 'none', alignSelf: 'flex-start' }}>
-                        {t('tableau.action_groupe')}
-                      </a>
-                    ) : lienCreation !== null ? (
-                      <a href={lienCreation} className="btn btn-primary btn-sm" style={{ textDecoration: 'none', alignSelf: 'flex-start' }}>
-                        {t('tableau.prochain_planifier')}
-                      </a>
-                    ) : null}
                   </div>
-                )}
-              </div>
+                </article>
+              ) : (
+                <section className="rv-event-hub" aria-label={t('tableau.prochain_titre')}>
+                  <div>
+                    <span className="rv-kicker">{t('tableau.prochain_titre')}</span>
+                    <h2 className="rv-event-title">
+                      {donnees.groupes.length === 0 ? t('tableau.groupes_vide') : t('tableau.prochain_vide')}
+                    </h2>
+                  </div>
+                  {donnees.groupes.length === 0 ? (
+                    <a href="#/nouveau" className="btn btn-primary" style={{ textDecoration: 'none', alignSelf: 'flex-start' }}>
+                      {t('tableau.action_groupe')}
+                    </a>
+                  ) : lienCreation !== null ? (
+                    <a href={lienCreation} className="btn btn-primary" style={{ textDecoration: 'none', alignSelf: 'flex-start' }}>
+                      {t('tableau.prochain_planifier')}
+                    </a>
+                  ) : null}
+                </section>
+              )}
             </section>
 
-            <section className="d-kpi-strip d-kpi-strip--floating" aria-label={t('tableau.stats_titre')}>
-              <a
-                href={prochain !== null ? lienElementCalendrier(prochain) : (lienCreation ?? '#/nouveau')}
-                className="d-kpi-tile tint-agenda"
-                style={{ textDecoration: 'none' }}
-                onClick={prochain !== null ? (e) => ouvrirApercuAuClic(e, prochain) : undefined}
-              >
-                <div className="d-kpi-meta">
-                  <span className="d-kpi-label">{t('tableau.prochain_titre')}</span>
-                  <span className="d-kpi-val">
-                    {prochain !== null ? formaterDateEnClair(prochain, jourActuel) : t('agenda.rien')}
-                  </span>
-                  <span className="d-kpi-sub">
-                    {prochain !== null ? prochain.title : t('tableau.prochain_planifier')}
-                  </span>
-                </div>
-                <span className="d-kpi-icon" aria-hidden="true">
-                  <IconeCalendrier />
-                </span>
-              </a>
-
-              <a
-                href={aFaire.invitations > 0 ? '#/invitations' : '#a-faire-titre'}
-                className="d-kpi-tile tint-photos"
-                style={{ textDecoration: 'none' }}
-                onClick={
-                  aFaire.invitations === 0
-                    ? (e) => {
-                        e.preventDefault();
-                        const reduit = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-                        document.getElementById('a-faire-titre')?.scrollIntoView({ behavior: reduit ? 'auto' : 'smooth' });
-                      }
-                    : undefined
-                }
-              >
-                <div className="d-kpi-meta">
-                  <span className="d-kpi-label">{t('tableau.a_faire_titre')}</span>
-                  <span className="d-kpi-val">{aFaire.total}</span>
-                  <span className="d-kpi-sub">{libelleActionsEnAttente}</span>
-                </div>
-                <span className="d-kpi-icon" aria-hidden="true">
-                  <IconeCoche />
-                </span>
-              </a>
-
-              <a
-                href={groupeSoldeId !== null ? `#/groupe/${encodeURIComponent(groupeSoldeId)}/depenses` : '#/nouveau'}
-                className={`d-kpi-tile ${
-                  resumeSoldes.sens === 'positif'
-                    ? 'tint-positif'
-                    : resumeSoldes.sens === 'negatif'
-                      ? 'tint-negatif'
-                      : 'tint-primary'
-                }`}
-                style={{ textDecoration: 'none' }}
-              >
-                <div className="d-kpi-meta">
-                  <span className="d-kpi-label">{t('tableau.stats_comptes_titre')}</span>
-                  <span className="d-kpi-val">{libelleBalanceKpi}</span>
-                  <span className="d-kpi-sub">{sousBalanceKpi}</span>
-                </div>
-                <span className="d-kpi-icon" aria-hidden="true">
-                  <IconeBalance />
-                </span>
-              </a>
-
-              <a href="#/groupes" className="d-kpi-tile tint-cyan" style={{ textDecoration: 'none' }}>
-                <div className="d-kpi-meta">
-                  <span className="d-kpi-label">{t('tableau.stats_rythme_titre')}</span>
-                  <span className="d-kpi-val">
-                    {t(cleAccord('tableau.stats_n_sorties', donnees.statistiques.nb_sorties), {
-                      n: String(donnees.statistiques.nb_sorties),
-                    })}
-                  </span>
-                  <span className="d-kpi-sub">
-                    {t('tableau.stats_rythme_details', {
-                      taux: String(donnees.statistiques.taux_presence),
-                      hote: t(cleAccord('tableau.stats_hote', donnees.statistiques.nb_hote), {
-                        n: String(donnees.statistiques.nb_hote),
-                      }),
-                    })}
-                  </span>
-                </div>
-                <span className="d-kpi-icon" aria-hidden="true">
-                  <IconeEtincelles />
-                </span>
-              </a>
-            </section>
-
-            <div className="d-bento-grid">
+            <div className="rv-columns">
+              <div className="rv-col">
               <section className="d-carte" aria-labelledby="a-faire-titre">
                 <div className="d-carte-head">
                   <h2 id="a-faire-titre" className="d-carte-title">
@@ -972,14 +916,16 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
                 )}
               </section>
 
+              </div>
+
+              <aside className="rv-col">
               <section
-                className={`d-carte${photos.length === 0 ? ' d-bento-solde-large' : ''}`}
+                className="rv-card"
                 aria-labelledby="solde-titre"
               >
-                <div className="d-carte-head">
-                  <h2 id="solde-titre" className="d-carte-title">
-                    <IconeBalance />
-                    <span>{t('tableau.solde_titre')}</span>
+                <div className="rv-card-head">
+                  <h2 id="solde-titre" className="rv-card-title">
+                    {t('tableau.solde_titre')}
                   </h2>
                   {groupeSoldeId !== null && (
                     <a
@@ -1114,6 +1060,7 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
                   </div>
                 )}
               </section>
+              </aside>
             </div>
           </>
         )}
