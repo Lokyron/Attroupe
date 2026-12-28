@@ -255,15 +255,6 @@ export function TableauDeBord({ moi }: { moi: Moi }) {
               </div>
 
               <div className="rv-actions-row">
-                <a
-                  href={lienCreation ?? '#/nouveau'}
-                  className="rv-action-btn"
-                >
-                  <span className="rv-action-circle rv-action-circle--primary" aria-hidden="true">
-                    <IconeEtincelles className="icone-sm" />
-                  </span>
-                  <span>{t('nav.creer_mobile')}</span>
-                </a>
                 <a href="#/agenda" className="rv-action-btn">
                   <span className="rv-action-circle" aria-hidden="true">
                     <IconeCalendrier className="icone-sm" />

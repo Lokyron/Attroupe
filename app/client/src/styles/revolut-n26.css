@@ -393,6 +393,10 @@ body::before {
   gap: 1.25rem;
 }
 
+.rv-m-hero .rv-actions-row {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .rv-m-greeting {
   font-size: 0.85rem;
   font-weight: 600;
