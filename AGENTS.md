@@ -189,6 +189,10 @@ délai est commenté sur place — ne le retire pas sans lire le commentaire
 - Messages de commit en **français**, à l'impératif, sujet sous 72 caractères, corps qui explique
   *pourquoi*.
 - **Ne commite et ne pousse que si le propriétaire le demande.**
+- **Toujours proposer le provisionnement sur `main` après un push sur `beta`** : après chaque push
+  sur `beta`, demander systématiquement au propriétaire s'il souhaite également provisionner ces
+  changements (uniquement la partie isolée derrière l'option *Bêta test*, sans embarquer les
+  tests backend/migrations en cours) sur `main` pour les bêta-testeurs de production.
 - **Toujours donner le lien GitHub Actions après un push** : après tout `git push`, fournir
   le lien direct vers les workflows GitHub Actions du commit poussé (ou à défaut
   `https://github.com/Lokyron/Attroupe/actions`) afin que le propriétaire puisse suivre la CI

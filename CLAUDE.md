@@ -64,6 +64,7 @@ restent chez les sous-agents, je ne remonte que leurs rapports.
 - Branche de travail par sujet, jamais de commit direct sur `main` sans demande explicite.
 - Messages de commit en français, à l'impératif, sujet sous 72 caractères.
 - Je ne commite et ne pousse **que** si tu me le demandes.
+- Après tout push sur `beta`, je te demande systématiquement si tu veux aussi provisionner la partie isolée (*Bêta test*) sur `main` pour les bêta-testeurs de production.
 
 ## Documentation — à tenir à jour
 
