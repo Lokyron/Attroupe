@@ -16,10 +16,10 @@
   --g8-6: 3rem;       /* 48px */
 
   /* ===== Layered Glass flottant (3 niveaux d'élévation) ===== */
-  --verre-niveau-1: color-mix(in srgb, var(--teinte-verre) 88%, transparent);
-  --verre-niveau-2: color-mix(in srgb, var(--teinte-verre) 76%, transparent);
-  --verre-niveau-3: color-mix(in srgb, var(--teinte-verre) 93%, transparent);
-  --verre-bord-speculaire: color-mix(in srgb, #ffffff 82%, transparent);
+  --verre-niveau-1: color-mix(in srgb, var(--teinte-verre) 92%, transparent);
+  --verre-niveau-2: color-mix(in srgb, var(--teinte-verre) 78%, transparent);
+  --verre-niveau-3: color-mix(in srgb, var(--teinte-verre) 96%, transparent);
+  --verre-bord-speculaire: color-mix(in srgb, #ffffff 84%, transparent);
   --verre-bord-subtil: color-mix(in srgb, var(--teinte-gris) 24%, transparent);
 
   --ombre-flottante-1:
@@ -38,18 +38,18 @@
 }
 
 [data-theme='sombre'] {
-  --verre-niveau-1: color-mix(in srgb, var(--surface) 88%, transparent);
-  --verre-niveau-2: color-mix(in srgb, var(--surface) 74%, transparent);
-  --verre-niveau-3: color-mix(in srgb, var(--surface) 93%, transparent);
+  --verre-niveau-1: color-mix(in srgb, var(--surface) 92%, transparent);
+  --verre-niveau-2: color-mix(in srgb, var(--surface) 78%, transparent);
+  --verre-niveau-3: color-mix(in srgb, var(--surface) 96%, transparent);
   --verre-bord-speculaire: color-mix(in srgb, #ffffff 18%, transparent);
   --verre-bord-subtil: color-mix(in srgb, #ffffff 12%, transparent);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='clair']) {
-    --verre-niveau-1: color-mix(in srgb, var(--surface) 88%, transparent);
-    --verre-niveau-2: color-mix(in srgb, var(--surface) 74%, transparent);
-    --verre-niveau-3: color-mix(in srgb, var(--surface) 93%, transparent);
+    --verre-niveau-1: color-mix(in srgb, var(--surface) 92%, transparent);
+    --verre-niveau-2: color-mix(in srgb, var(--surface) 78%, transparent);
+    --verre-niveau-3: color-mix(in srgb, var(--surface) 96%, transparent);
     --verre-bord-speculaire: color-mix(in srgb, #ffffff 18%, transparent);
     --verre-bord-subtil: color-mix(in srgb, #ffffff 12%, transparent);
   }
@@ -125,7 +125,7 @@ body::before {
   margin: var(--g8-2) var(--g8-1) var(--g8-2);
   padding: var(--g8-2) var(--g8-3);
   border-radius: var(--g8-2);
-  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
   backdrop-filter: var(--flou-niveau-1);
   -webkit-backdrop-filter: var(--flou-niveau-1);
   border: 1px solid var(--verre-bord-subtil);
@@ -365,13 +365,25 @@ body::before {
    2. INTERFACE SMARTPHONE (.m-*) — Full-Bleed Hero & Pill Tabbar flottante
    ========================================================================== */
 
+/* Fond continu derrière le header uniquement sur le tableau de bord (.m-fullbleed-hero) */
+.m-app:has(.m-fullbleed-hero)::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(var(--g8-6) + var(--g8-4) + env(safe-area-inset-top));
+  background:
+    radial-gradient(28rem 18rem at 88% 12%, color-mix(in srgb, var(--primaire-degrade) 52%, transparent), transparent 62%),
+    linear-gradient(145deg, var(--primaire) 0%, var(--accent-agenda) 55%, var(--primaire-hover) 100%);
+  z-index: 0;
+  pointer-events: none;
+}
+
 .m-header {
-  position: fixed;
-  top: calc(var(--g8-1) + env(safe-area-inset-top));
-  left: var(--g8-2);
-  right: var(--g8-2);
-  margin: 0;
+  position: relative;
   z-index: var(--z-entete);
+  margin: var(--g8-1) var(--g8-2);
   border-radius: var(--g8-3);
   min-height: var(--g8-6);
   padding: var(--g8-1) var(--g8-2);
@@ -385,8 +397,10 @@ body::before {
 }
 
 .m-main {
-  padding-top: calc(var(--g8-6) + var(--g8-2) + env(safe-area-inset-top));
-  padding-bottom: calc(var(--g8-6) + var(--g8-5) + env(safe-area-inset-bottom));
+  position: relative;
+  z-index: 1;
+  padding-top: 0;
+  padding-bottom: calc(var(--g8-6) + var(--g8-6) + env(safe-area-inset-bottom));
 }
 
 .m-main--chat {
@@ -406,7 +420,6 @@ body::before {
 }
 
 /* ---------- Full-Bleed Hero Smartphone (.m-fullbleed-hero) ---------- */
-/* Fond complètement derrière le bandeau supérieur flottant pour supprimer toute coupure nette */
 .m-fullbleed-hero {
   position: relative;
   margin: calc(var(--g8-2) * -1) calc(var(--g8-2) * -1) 0;
@@ -421,10 +434,10 @@ body::before {
   box-shadow: var(--ombre-flottante-2);
 }
 
-.m-page > .m-stack:first-child > .m-fullbleed-hero:first-child,
-.m-page > .m-fullbleed-hero:first-child {
-  margin-top: calc((var(--g8-6) + var(--g8-4) + env(safe-area-inset-top)) * -1);
-  padding-top: calc(var(--g8-6) + var(--g8-5) + env(safe-area-inset-top));
+/* Quand le hero est tout en haut, son sommet fond avec la bande d'en-tête sans coupure */
+.m-page > .m-stack:first-child > .m-fullbleed-hero:first-child {
+  margin-top: calc((var(--g8-2) + var(--g8-1)) * -1);
+  padding-top: var(--g8-3);
 }
 
 .m-fullbleed-hero::after {
@@ -612,17 +625,10 @@ body::before {
   box-shadow: var(--ombre-flottante-1);
 }
 
-/* En-tête de groupe sur mobile : fond aussi sous le header flottant quand il est en tête */
+/* En-tête de groupe sur mobile : reste sagement sous le header sans chevauchement */
 .m-group-hero {
   border-radius: var(--g8-3);
   box-shadow: var(--ombre-flottante-2);
-}
-
-.m-page > .m-group-hero:first-child,
-.m-stack > .m-group-hero:first-child {
-  margin: calc((var(--g8-6) + var(--g8-4) + env(safe-area-inset-top)) * -1) calc(var(--g8-2) * -1) 0;
-  padding-top: calc(var(--g8-6) + var(--g8-5) + env(safe-area-inset-top));
-  border-radius: 0 0 var(--g8-4) var(--g8-4);
 }
 
 /* Carte événement (page Événement) */
