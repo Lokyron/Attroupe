@@ -1,0 +1,82 @@
+/* Lot accueil, groupes et compte. Arrondi des blocs : 22px pour les tuiles et lignes, 28px pour les aplats. */
+.gr-titre { margin-bottom: 12px; }
+.gr-centre { text-align: center; }
+.gr-barre { text-decoration: line-through; color: var(--texte-2); }
+.gr-discret { min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; color: var(--texte-2); }
+.gr-creux { background: var(--creux); border-radius: 22px; padding: 18px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.marge.gr-creux { margin-inline: var(--bord); padding-inline: 18px; }
+.gr-fichier:focus-within { outline: 3px solid var(--curacao); outline-offset: 2px; }
+.gr-fichier { cursor: pointer; }
+
+.gr-rond { flex: none; display: grid; place-items: center; border-radius: 50%; line-height: 1; font-family: var(--titre); font-weight: 800; }
+.gr-plus { width: 66px; height: 66px; background: var(--creux); }
+.gr-ronds > a { width: 78px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
+.gr-ronds > a > span:last-child { max-width: 100%; }
+.gr-suivant { width: 272px; display: flex; }
+.gr-case { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 9px; border: 2px solid var(--texte-2); }
+[aria-checked='true'] > .gr-case { background: var(--ok); border-color: var(--ok); color: var(--surface); }
+.gr-vote { display: flex; flex-direction: column; gap: 4px; padding: 18px 20px; border-radius: 28px; }
+.gr-souvenir { position: relative; width: 220px; height: 260px; border-radius: 28px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
+.gr-souvenir img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.gr-souvenir > span { position: relative; display: flex; flex-direction: column; background: var(--sirop); padding: 12px 16px; }
+
+.gr-invit { border-radius: 28px; padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; }
+.gr-mot { font-style: italic; }
+.btn.gr-encre { background: var(--encre); color: var(--sirop); }
+.btn.danger.gr-refus { color: var(--encre); }
+
+.gr-aplat { display: flex; flex-direction: column; gap: 4px; min-height: 176px; padding: 20px 20px 0; border-radius: 28px; overflow: hidden; }
+.gr-aplat h2 { font-size: 32px; }
+.gr-aplat .foule { margin-top: auto; padding-top: 14px; }
+.gr-emoji { font-size: 44px; line-height: 1; flex: none; }
+.gr-sirops { border: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.gr-sirops legend { font-weight: 600; font-size: 15px; margin-bottom: 6px; }
+.gr-sirops button { min-height: 48px; border-radius: 16px; text-align: center; font-weight: 600; font-size: 15px; border: 3px solid transparent; }
+.gr-sirops button[aria-pressed='true'] { border-color: var(--texte); font-weight: 800; text-decoration: underline; text-underline-offset: 4px; }
+
+.ecran > .tete.gr-tete { background: var(--sirop); color: var(--encre); }
+.gr-hero { display: flex; flex-direction: column; gap: 12px; border-radius: 0 0 28px 28px; overflow: hidden; }
+.gr-hero h1 { font-size: 40px; }
+.gr-couverture { width: 100%; height: 160px; object-fit: cover; }
+.gr-bande { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; min-height: 76px; }
+.gr-bande strong { padding-bottom: 12px; white-space: nowrap; text-decoration: underline; text-underline-offset: 4px; }
+.gr-tuiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.gr-tuile { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; min-height: 104px; padding: 16px; border-radius: 22px; background: var(--surface); overflow: hidden; }
+.gr-tuile.sirop { background: var(--sirop); }
+.gr-tuile > span { display: flex; flex-direction: column; font-size: 15px; }
+.gr-tuile strong { font: 800 21px/1.15 var(--titre); }
+.gr-large { grid-column: 1 / -1; }
+.gr-haute { grid-row: span 2; }
+.gr-haute strong { font-size: 27px; }
+.gr-comptes { flex-direction: row; align-items: center; justify-content: flex-start; min-height: 84px; background: var(--bouteille); color: var(--menthe); }
+.gr-photos { flex-direction: row; align-items: center; justify-content: flex-start; min-height: 84px; }
+.gr-photos.gr-avec-image { flex-direction: column; align-items: stretch; padding: 0 0 14px; }
+.gr-photos.gr-avec-image img { width: 100%; height: 150px; object-fit: cover; }
+.gr-avec-image > span { padding-inline: 16px; }
+.gr-nonlu { min-width: 26px; height: 26px; padding: 0 7px; border-radius: 13px; background: var(--grenadine); color: var(--encre); font-weight: 700; font-size: 14px; display: grid; place-items: center; }
+
+.gr-qr { width: 220px; margin-inline: auto; border-radius: 16px; }
+.gr-url { overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.gr-apercu { width: 100%; height: 160px; object-fit: cover; border-radius: 22px; }
+
+.gr-chiffre { border-radius: 28px; padding: 22px 20px; display: flex; flex-direction: column; font-weight: 600; }
+.gr-chiffre strong { font: 800 88px/1 var(--titre); }
+.gr-sous { margin-bottom: 14px; }
+.gr-legende { display: flex; justify-content: space-between; gap: 8px; }
+.gr-barre-fond { display: block; height: 14px; margin-top: 4px; border-radius: 7px; background: var(--creux); overflow: hidden; }
+.gr-barre-fond > span { display: block; height: 100%; border-radius: 7px; }
+.gr-somme { font: 800 30px/1.2 var(--titre); }
+
+
+.gr-point { width: 12px; height: 12px; flex: none; border-radius: 50%; background: var(--grenadine); }
+
+.gr-graphe { display: block; width: 100%; }
+.gr-graphe text { text-anchor: middle; dominant-baseline: central; fill: var(--texte); font: 600 11px var(--corps); paint-order: stroke; }
+.gr-graphe .gr-nom { stroke: var(--fond); stroke-width: 4px; }
+.gr-graphe .gr-initiale { fill: var(--encre); font: 800 15px var(--titre); }
+.gr-graphe .gr-moi { fill: var(--sur-action); font: 800 16px var(--titre); }
+.gr-noeud { cursor: pointer; }
+
+.gr-profil { display: flex; flex-direction: column; align-items: center; gap: 10px; padding-inline: var(--bord); text-align: center; }
+.gr-genres .rang { min-height: 52px; }
+.gr-profil .gr-discret { display: inline; }

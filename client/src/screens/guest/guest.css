@@ -1,0 +1,22 @@
+/* Invité : le comptoir vert bouteille, plein écran, quel que soit le mode du téléphone. */
+.ecran.gst { --contour: var(--bouteille); --gst-clair: color-mix(in srgb, var(--menthe) 12%, white); --gst-doux: color-mix(in srgb, var(--menthe) 55%, white); background: var(--bouteille); color: var(--gst-clair); }
+.gst .tete { min-height: calc(60px + var(--haut)); }
+.gst .rond:active { background: color-mix(in srgb, var(--menthe) 20%, transparent); }
+.gst .doux, .gst .champ small, .gst .vide p { color: var(--gst-doux); }
+.gst .saisie { background: var(--gst-clair); border-color: transparent; color: var(--encre); }
+.gst .saisie:focus { border-color: var(--pastis); }
+.gst .btn:not(.creux) { background: var(--pastis); color: var(--encre); }
+.gst .btn.creux { background: transparent; color: var(--gst-clair); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--menthe) 50%, transparent); }
+.gst-lien { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.gst-corps { display: flex; flex-direction: column; gap: 18px; padding: 8px var(--bord) 0; }
+.gst-corps h2 { font-size: 36px; }
+.ecran.gst-accueil .defile { display: flex; flex-direction: column; padding-bottom: 0; }
+.gst-haut { display: flex; flex-direction: column; gap: 22px; padding: calc(40px + var(--haut)) var(--bord) 0; }
+.gst-haut p { font: 800 30px/1.12 var(--titre); text-wrap: balance; max-width: 13em; }
+.gst-actions { display: flex; flex-direction: column; gap: 10px; padding: 28px var(--bord) 8px; margin-top: auto; }
+.gst-bande { flex: none; position: relative; height: 290px; overflow: hidden; }
+.gst-bande > .foule { position: absolute; bottom: 0; left: 50%; translate: -50% 0; }
+.gst-bande > .foule:first-child { bottom: 96px; }
+.gst-invite { border-radius: 28px; padding: 22px 20px 24px; display: flex; flex-direction: column; gap: 8px; }
+.gst-invite .gst-emoji { font-size: 56px; line-height: 1; }
+.gst .pied { background: var(--bouteille); }

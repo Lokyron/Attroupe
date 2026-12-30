@@ -1,0 +1,70 @@
+/* Lot planning. Préfixe : plan- */
+.plan-deux { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .plan-deux > * { min-width: 0; } .plan-deux .saisie, .plan-creneau .saisie { min-width: 0; padding-inline: 12px; }
+.plan-form { display: flex; flex-direction: column; gap: 16px; } .plan-form .rang { padding-inline: 0; }
+.plan-replie { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; font-weight: 600; } .plan-replie svg { transition: transform .2s var(--elan); } .plan-replie[aria-expanded='true'] svg { transform: rotate(180deg); }
+.plan-note { display: flex; gap: 11px; align-items: flex-start; padding: 13px 16px; border-radius: 16px; background: var(--creux); font-size: 16px; } .plan-note svg { flex: none; margin-top: 2px; }
+.plan-tete { min-width: 0; flex: 1; padding-inline: 4px; } .tete .plan-tete h1 { padding: 0; } .plan-tete span { display: block; font-size: 15px; line-height: 1.2; }
+.sirop .rond:active { background: color-mix(in srgb, var(--encre) 14%, transparent); }
+.plan-corps { padding-top: 18px; } .plan-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.plan-lien { min-height: 44px; display: inline-flex; align-items: center; gap: 7px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+
+/* Billet */
+.plan-billet { gap: 5px; } .billet.plan-billet h2 { font-size: 34px; line-height: .98; margin-bottom: 5px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.plan-billet p { line-height: 1.25; } .plan-billet .quand { font-weight: 600; font-size: 18px; } .plan-billet:active { transform: scale(.985); }
+.plan-billet.hero { min-height: 330px; padding-top: 22px; } .billet.plan-billet.hero h2 { font-size: 46px; line-height: .94; } .plan-billet.hero .quand { font-size: 20px; }
+.plan-compte { font: 800 23px/1.1 var(--titre); margin-top: 8px; }
+.plan-bord { margin-top: auto; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; } .plan-bord .foule { min-height: 60px; min-width: 0; flex: 1; overflow-x: clip; }
+.plan-attendus { flex: none; text-align: right; padding-bottom: 14px; font-size: 15px; line-height: 1.1; } .plan-attendus strong { display: block; font: 800 34px/.95 var(--titre); }
+.plan-billet.annule { background: var(--creux); color: var(--texte-2); min-height: 0; padding-bottom: 20px; } .plan-billet.annule .marque { font: 800 23px/1.1 var(--titre); color: var(--alerte); }
+
+/* Page d'une soirée */
+.plan-affiche { padding: 4px 20px 0; overflow: hidden; } .plan-affiche h1 { font-size: 44px; line-height: .95; margin-bottom: 12px; } .plan-affiche .quand { font-weight: 600; font-size: 19px; line-height: 1.25; }
+.plan-affiche .foule { padding-top: 22px; min-height: 96px; } .plan-affiche.annule h1 { text-decoration: line-through; } .plan-affiche .marque { font: 800 23px/1.1 var(--titre); margin-bottom: 8px; }
+.plan-affiche.plan-saut-a .bonhomme { animation-name: plan-saut-a; animation-duration: .62s; } .plan-affiche.plan-saut-b .bonhomme { animation-name: plan-saut-b; animation-duration: .62s; }
+@keyframes plan-saut-a { 0%, 100% { transform: none; } 22% { transform: scaleY(.86); } 55% { transform: translateY(-24px) scaleY(1.05); } 82% { transform: scaleY(.94); } }
+@keyframes plan-saut-b { 0%, 100% { transform: none; } 22% { transform: scaleY(.86); } 55% { transform: translateY(-24px) scaleY(1.05); } 82% { transform: scaleY(.94); } }
+.plan-onglets { position: sticky; top: 0; z-index: 5; padding-block: 10px; background: var(--fond); flex: none; }
+.plan-nb { font-variant-numeric: tabular-nums; font-weight: 700; } .plan-nb.neuf { min-width: 21px; padding: 0 6px; border-radius: 11px; background: var(--grenadine); color: var(--encre); font-size: 14px; line-height: 21px; text-align: center; }
+.plan-fil > .defile { overflow: hidden; padding: 0; display: flex; flex-direction: column; } .plan-plein { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; } .plan-plein > * { flex: 1; min-height: 0; }
+.plan-presence { display: grid; grid-template-columns: 1.15fr 1.15fr 1fr; gap: 8px; } .plan-presence button { min-height: 62px; border-radius: 26px; background: var(--creux); font: 700 17px/1.1 var(--titre); display: flex; align-items: center; justify-content: center; gap: 6px; text-align: center; padding: 0 6px; transition: transform .15s var(--rebond); }
+.plan-presence button:active { transform: scale(.95); } .plan-presence button[aria-pressed='true'] { background: var(--action); color: var(--sur-action); } .plan-presence button.oui[aria-pressed='true'] { background: var(--pastis); color: var(--encre); }
+.plan-mot { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 7px; font-weight: 600; font-size: 16px; }
+.plan-texte { white-space: pre-wrap; overflow-wrap: anywhere; } .plan-gens { display: flex; flex-wrap: wrap; gap: 10px 16px; } .plan-gens > span { display: inline-flex; align-items: center; gap: 7px; }
+.plan-pas { display: flex; align-items: center; gap: 16px; } .plan-pas output { font: 800 34px/1 var(--titre); min-width: 44px; text-align: center; } .plan-pas .rond { background: var(--creux); width: 52px; height: 52px; }
+
+/* Création */
+.plan-choix { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .plan-choix button { min-height: 92px; padding: 14px 16px; border-radius: 22px; background: var(--creux); display: flex; flex-direction: column; justify-content: space-between; gap: 8px; font: 700 18px/1.1 var(--titre); }
+.plan-choix button:first-child { grid-column: 1 / -1; min-height: 116px; background: var(--pastis); color: var(--encre); font-size: 29px; font-weight: 800; } .plan-choix button:active { transform: scale(.98); }
+.plan-groupe { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; font: 800 20px/1 var(--titre); }
+.plan-creneau { display: grid; grid-template-columns: 1.35fr 1fr 44px; gap: 8px; align-items: center; } .plan-options { display: flex; flex-direction: column; gap: 8px; } .plan-bords { margin-inline: calc(-1 * var(--bord)); }
+
+/* Agenda */
+.plan-mois { display: flex; align-items: center; min-height: 48px; padding: 0 8px 0 var(--bord); } .plan-mois h2 { flex: 1; }
+.plan-jours { display: grid; grid-template-columns: repeat(7, 1fr); padding-inline: 12px; touch-action: pan-y; } .plan-jours > span { text-align: center; font-size: 14px; color: var(--texte-2); padding-bottom: 4px; }
+.plan-jour { height: 52px; display: flex; flex-direction: column; align-items: center; gap: 3px; border-radius: 16px; } .plan-jour b { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font: 600 17px/1 var(--corps); font-variant-numeric: tabular-nums; }
+.plan-jour.hors { color: var(--texte-2); opacity: .55; } .plan-jour[aria-current='date'] b { background: var(--creux); font-weight: 800; } .plan-jour[aria-pressed='true'] b { background: var(--action); color: var(--sur-action); }
+.plan-points { display: flex; gap: 3px; height: 8px; } .plan-point { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--sirop, var(--texte-2)); } .pastille .plan-point { width: 13px; height: 13px; }
+.plan-vers-avant { animation: plan-avant .24s var(--elan); } .plan-vers-arriere { animation: plan-arriere .24s var(--elan); } @keyframes plan-avant { from { transform: translateX(40%); opacity: 0; } } @keyframes plan-arriere { from { transform: translateX(-40%); opacity: 0; } }
+.plan-heure { flex: none; width: 66px; min-height: 40px; padding: 4px; border-radius: 16px; display: grid; place-items: center; text-align: center; background: var(--creux); font: 700 15px/1.1 var(--titre); } .plan-heure.sirop { background: var(--sirop); }
+.plan-barre { text-decoration: line-through; } .plan-journee > h3 { padding: 0 4px 8px; }
+
+/* Listes et tâches */
+.plan-balaie { position: relative; overflow: hidden; background: var(--grenadine); color: var(--encre); } .plan-balaie + .plan-balaie { border-top: 1px solid var(--trait); } .plan-balaie > .dessous { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; gap: 7px; padding-right: 20px; font-weight: 700; }
+.plan-balaie > .dessus { position: relative; display: flex; align-items: center; min-height: 62px; padding-right: 10px; background: var(--surface); color: var(--texte); touch-action: pan-y; } .plan-balaie > .dessus.lache { transition: transform .22s var(--elan); }
+.plan-coche { width: 58px; min-height: 60px; flex: none; display: grid; place-items: center; } .plan-coche i { width: 30px; height: 30px; border-radius: 50%; border: 2.5px solid var(--texte-2); display: grid; place-items: center; } .plan-coche[aria-checked='true'] i { background: var(--ok); border-color: var(--ok); color: var(--surface); animation: plan-pop .3s var(--rebond); } .plan-coche.encours i { border-style: dashed; border-color: var(--ok); }
+@keyframes plan-pop { from { transform: scale(.6); } }
+.plan-nom { flex: 1; min-width: 0; min-height: 60px; padding: 8px 8px 8px 0; display: flex; flex-direction: column; justify-content: center; overflow-wrap: anywhere; } .plan-nom strong { font-weight: 600; line-height: 1.2; } .plan-nom span { font-size: 15px; color: var(--texte-2); line-height: 1.25; } .plan-fait .plan-nom strong { text-decoration: line-through; color: var(--texte-2); }
+.plan-prends { flex: none; min-height: 44px; padding: 0 14px; border-radius: 22px; background: var(--creux); font: 700 16px/1 var(--titre); display: inline-flex; align-items: center; gap: 6px; } .plan-prends[aria-pressed='true'] { background: var(--pastis); color: var(--encre); } .plan-pris { flex: none; max-width: 122px; display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; }
+.plan-rafale { display: flex; gap: 8px; align-items: center; } .plan-rafale .saisie { flex: 1; min-width: 0; border-radius: 26px; background: var(--fond); } .plan-rafale button.rond { width: 52px; height: 52px; background: var(--action); color: var(--sur-action); } .plan-rafale .rond:disabled { opacity: .45; } .plan-bloc-pied { padding: 10px; border-top: 1px solid var(--trait); }
+.plan-avance { height: 10px; border-radius: 5px; background: var(--creux); overflow: hidden; } .plan-avance > i { display: block; height: 100%; border-radius: 5px; background: var(--sirop, var(--ok)); transition: width .3s var(--elan); }
+
+/* Sondages */
+.plan-option { display: flex; align-items: center; gap: 8px; min-height: 78px; padding: 10px 12px 10px 16px; } .plan-option + .plan-option { border-top: 1px solid var(--trait); } .plan-option > button { flex: 1; min-width: 0; min-height: 56px; } .plan-option h3 { overflow-wrap: anywhere; } .plan-option .bilan { display: block; font-size: 15px; line-height: 1.25; }
+.plan-faces { display: flex; margin-top: 5px; min-height: 26px; } .plan-faces > * + * { margin-left: -5px; }
+.plan-vote { display: flex; gap: 4px; flex: none; } .plan-vote button { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--creux); transition: transform .15s var(--rebond); } .plan-vote button:active { transform: scale(.88); } .plan-vote button[aria-pressed='true'] { background: var(--action); color: var(--sur-action); }
+.plan-option.sirop .plan-vote button { background: color-mix(in srgb, var(--encre) 13%, transparent); } .plan-option.sirop .plan-vote button[aria-pressed='true'] { background: var(--encre); color: var(--sirop); }
+
+/* Disponibilités : chaque jour est un verre, rempli de sirop à mesure que les gens sont libres */
+.plan-verres { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px 0; padding-inline: 12px; } .plan-verres > span { text-align: center; font-size: 14px; color: var(--texte-2); }
+.plan-verre { min-height: 80px; padding: 6px 0; border-radius: 16px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 15px; line-height: 1.1; font-variant-numeric: tabular-nums; } .plan-verre[aria-pressed='true'] { background: var(--creux); } .plan-verre i { width: 28px; height: 32px; border-radius: 4px 4px 10px 10px; border: 2px solid var(--texte-2); border-top-width: 0; display: flex; align-items: flex-end; overflow: hidden; } .plan-verre i::before { content: ''; width: 100%; height: var(--plein); background: var(--sirop); }
+.plan-verre strong { font: 700 15px/1 var(--titre); } .plan-verre.retenu i { border-color: var(--action); border-width: 0 4px 4px; }

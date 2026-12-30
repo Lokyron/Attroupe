@@ -1,27 +1,38 @@
-# Installation et mise à jour (ADR-0005) :
-#   docker compose pull && docker compose up -d
-# Le même fichier sert la production (ATTROUPE_TAG=latest) et la pré-production (beta).
+name: attroupe-mobile
 services:
   attroupe:
-    image: ghcr.io/lokyron/attroupe:${ATTROUPE_TAG:-latest}
-    container_name: attroupe
+    build: .
+    image: attroupe-mobile:local
+    container_name: attroupe-mobile
     restart: unless-stopped
-    ports:
-      # Liaison locale par défaut : la confiance au proxy (ATTROUPE_TRUST_PROXY=1) suppose qu'un
-      # proxy inverse est seul à joindre le conteneur. Sinon un client forgerait X-Forwarded-For.
-      - "${ATTROUPE_BIND:-127.0.0.1}:${ATTROUPE_PORT:-3000}:3000"
-    env_file: .env
-    volumes:
-      # base SQLite (+ -wal, -shm) et fichiers déposés. Préparer : mkdir data && chown 1000:1000 data
-      - ./data:/data
-    healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/sante').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
-      interval: 30s
-      timeout: 5s
-      start_period: 20s
-      retries: 3
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    read_only: false # /data doit rester inscriptible
+    init: true
+    ports: ["${ATTROUPE_BIND:-0.0.0.0}:${ATTROUPE_PORT:-3080}:3000"]
+    environment:
+      ATTROUPE_BASE_URL: ${ATTROUPE_BASE_URL:-http://localhost:3080}
+      ATTROUPE_TRUST_PROXY: ${ATTROUPE_TRUST_PROXY:-0}
+      ATTROUPE_BREVO_API_KEY: ${ATTROUPE_BREVO_API_KEY:-}
+      ATTROUPE_MAIL_FROM: ${ATTROUPE_MAIL_FROM:-}
+      ATTROUPE_IMMICH_ALLOW_PRIVATE: ${ATTROUPE_IMMICH_ALLOW_PRIVATE:-0}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    volumes: ["donnees:/data"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+  # Faux amis qui s'activent pendant un test : docker compose --profile demo up -d demo
+  demo:
+    profiles: [demo]
+    image: attroupe-mobile:local
+    container_name: attroupe-mobile-demo
+    command: ["node", "server/demo.ts"]
+    depends_on: { attroupe: { condition: service_healthy } }
+    environment: { SEED_URL: "http://attroupe:3000", TZ: Europe/Paris, DEMO_MINUTES: "${DEMO_MINUTES:-240}" }
+    healthcheck: { disable: true }
+    volumes: ["donnees:/data"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  donnees:

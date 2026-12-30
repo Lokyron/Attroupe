@@ -1,15 +1,9 @@
-.git
-.github
-.claude
-**/.env*
-!.env.example
 node_modules
-**/node_modules
-**/dist
+client/dist
 data
-*.log
+.env
+.git
+.claude
 .DS_Store
-Dossier de conception
-Avancement du projet
+brand
 docs
-app/tests

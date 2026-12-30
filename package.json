@@ -1,34 +1,47 @@
 {
-  "name": "attroupe",
-  "version": "0.1.0",
+  "name": "attroupe-mobile",
+  "version": "1.0.0",
   "private": true,
-  "description": "Attroupe : organisateur auto-hébergé pour groupes d'amis",
-  "license": "AGPL-3.0-only",
   "type": "module",
+  "license": "AGPL-3.0-only",
   "engines": {
     "node": ">=24"
   },
-  "workspaces": [
-    "app/server",
-    "app/client"
-  ],
   "scripts": {
-    "lint": "eslint .",
-    "typecheck": "tsc -p app/server --noEmit && tsc -p app/client --noEmit && tsc -p app/tests --noEmit",
-    "test": "vitest run",
-    "build": "npm run build -w app/server -w app/client",
-    "dev": "npm run dev -w app/server & npm run dev -w app/client & wait",
-    "start": "node --enable-source-maps --env-file-if-exists=.env app/server/dist/index.js"
+    "dev:server": "node --watch server/index.ts",
+    "dev:client": "vite client",
+    "build": "vite build client",
+    "start": "node server/index.ts",
+    "seed": "node server/seed.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test 'server/tests/**/*.test.ts'"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "ical.js": "^2.2.1",
+    "multer": "^2.5.0",
+    "sharp": "^0.35.6",
+    "web-push": "^4.0.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
-    "@types/node": "^24.19.2",
-    "@types/supertest": "^7.2.1",
-    "eslint": "^10.15.0",
-    "globals": "^17.14.0",
-    "supertest": "^7.3.2",
-    "typescript": "~6.0.3",
-    "typescript-eslint": "^8.72.2",
-    "vitest": "^5.1.0"
+    "@fontsource-variable/atkinson-hyperlegible-next": "^6.0.0",
+    "@fontsource-variable/gabarito": "^6.0.0",
+    "@phosphor-icons/react": "^2.1.10",
+    "@tanstack/react-query": "^5.109.0",
+    "@types/express": "^5.0.6",
+    "@types/multer": "^2.3.0",
+    "@types/node": "^26.6.12",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/web-push": "^3.6.4",
+    "@vitejs/plugin-react": "^6.4.0",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.8",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
   }
 }
