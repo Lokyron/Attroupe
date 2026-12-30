@@ -2,7 +2,8 @@ name: attroupe-mobile
 services:
   attroupe:
     build: .
-    image: attroupe-mobile:local
+    # Sur le serveur, .env contient ATTROUPE_IMAGE=ghcr.io/lokyron/attroupe:v2 : l'image vient de GitHub, rien n'est construit sur place.
+    image: ${ATTROUPE_IMAGE:-attroupe-mobile:local}
     container_name: attroupe-mobile
     restart: unless-stopped
     init: true
@@ -23,7 +24,7 @@ services:
   # Faux amis qui s'activent pendant un test : docker compose --profile demo up -d demo
   demo:
     profiles: [demo]
-    image: attroupe-mobile:local
+    image: ${ATTROUPE_IMAGE:-attroupe-mobile:local}
     container_name: attroupe-mobile-demo
     command: ["node", "server/demo.ts"]
     depends_on: { attroupe: { condition: service_healthy } }

@@ -1,4 +1,5 @@
 #!/bin/bash
+# Voie de secours, sans passer par GitHub (la voie normale est dans README.md, « Mettre à jour le serveur »).
 # Met la version de ce dossier en production sur le serveur, à lancer depuis le Mac relié au réseau de la maison.
 # L'image est construite avant : docker buildx build --platform linux/amd64 -t attroupe-mobile:prod --load . && docker save attroupe-mobile:prod | gzip -1 > <archive>
 # Usage : ATTROUPE_HOTE=utilisateur@adresse ATTROUPE_CLE=~/.ssh/ma_cle docs/mise-a-jour.sh <archive.tgz>
@@ -14,6 +15,7 @@ tar -C "$DOSSIER" --no-xattrs --exclude node_modules --exclude client/dist --exc
 "${SSH[@]}" $HOTE 'bash -s' <<'DISTANT'
 set -euo pipefail
 cd /opt/attroupe
+export ATTROUPE_IMAGE=attroupe-mobile:local # l'image envoyée d'ici, même si .env suit celle de GitHub
 DATA=$(docker inspect attroupe-mobile --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Source}}{{end}}{{end}}')
 test -d "$DATA"
 S=/opt/sauvegardes/$(date +%Y%m%d-%H%M%S); mkdir -p "$S"; chmod 700 /opt/sauvegardes "$S"

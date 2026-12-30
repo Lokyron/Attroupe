@@ -13,6 +13,18 @@ Réglages (`.env`) : `ATTROUPE_PORT`, `ATTROUPE_BASE_URL` (adresse publique, ser
 - `docs/IDENTITE.md` charte, `docs/FRONT.md` règles d'interface, `docs/CONTRAT-API.md` API, `brand/` logos
 - `npm test`, `npm run typecheck`
 
+## Mettre à jour le serveur
+
+Chaque envoi sur la branche `V2` lance les tests, puis publie l'image `ghcr.io/lokyron/attroupe:v2` (onglet Actions du dépôt, quelques minutes). Ensuite, sur le serveur, dans le dossier de l'application :
+
+```
+docker compose pull && docker compose up -d
+```
+
+Une seule fois, au départ : reprendre le `docker-compose.yml` de cette branche et ajouter dans `.env` la ligne `ATTROUPE_IMAGE=ghcr.io/lokyron/attroupe:v2`.
+
+Pour revenir en arrière, remplacer `v2` dans cette ligne par l'étiquette d'un envoi précédent (`sha-` suivi des 7 premiers caractères du commit), puis relancer la même commande. Les données, elles, ne reviennent pas en arrière : sauvegarder le volume `/data` avant une mise à jour importante.
+
 ## Espace administrateur
 
 À l'adresse `/admin`, pensé pour un écran d'ordinateur. Un administrateur n'est pas un compte utilisateur : sa session n'ouvre aucun groupe. Pour en créer un, ou lui redonner un mot de passe :
