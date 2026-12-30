@@ -9,7 +9,7 @@ import { notFound, parse } from '../lib/http.ts'
 import { addJob } from '../lib/jobs.ts'
 
 const KINDS = ['invitation_received', 'member_joined', 'event_created', 'event_updated', 'event_cancelled', 'attendance_changed', 'poll_created', 'poll_converted', 'list_changed',
-  'task_assigned', 'message_posted', 'direct_message_posted', 'reaction_added', 'expense_created', 'settlement_created', 'photos_added'] as const satisfies readonly NotificationKind[]
+  'task_assigned', 'message_posted', 'direct_message_posted', 'reaction_added', 'expense_created', 'settlement_created', 'photos_added', 'ticket_updated'] as const satisfies readonly NotificationKind[]
 const PAGE = 30
 
 function view(n: Row): Notification {
@@ -38,7 +38,7 @@ function prefScope(userId: string, groupId: string): void {
 /** Un e-mail par personne avec ce qu'elle n'a pas encore lu (réglage « résumé quotidien »). */
 export async function sendDigests(): Promise<void> {
   const pending = all(`SELECT n.*, u.email FROM notifications n JOIN users u ON u.id = n.user_id
-    WHERE n.emailed = 0 AND u.email_verified_at IS NOT NULL AND u.deleted_at IS NULL ORDER BY n.created_at`)
+    WHERE n.emailed = 0 AND u.email_verified_at IS NOT NULL AND u.deleted_at IS NULL AND u.suspended_at IS NULL ORDER BY n.created_at`)
   run('UPDATE notifications SET emailed = 1 WHERE emailed = 0')
   const byUser = Map.groupBy(pending.filter((n) => !n.read_at), (n) => n.email as string)
   for (const [email, list] of byUser) {

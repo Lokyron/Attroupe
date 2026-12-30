@@ -7,6 +7,7 @@ import { listeRoutes, myListRoutes } from './listes.ts'
 import { mediaRoutes } from './media.ts'
 import { filRoutes, meMessageRoutes } from './messages.ts'
 import { notificationRoutes } from './notifications.ts'
+import { suggestionRoutes } from './suggestions.ts'
 import { pushRoutes } from './push.ts'
 import { tacheRoutes } from './taches.ts'
 
@@ -16,7 +17,7 @@ export function publicRoutes(app: Express): void {
 }
 export function meRoutes(app: Express): void {
   app.get('/api/devises', requireUser, (_req, res) => void res.json(CURRENCIES))
-  meMessageRoutes(app); myListRoutes(app); notificationRoutes(app); pushRoutes(app)
+  meMessageRoutes(app); myListRoutes(app); notificationRoutes(app); pushRoutes(app); suggestionRoutes(app)
 }
 export function groupRoutes(group: Router): void {
   listeRoutes(group); tacheRoutes(group); filRoutes(group); depenseRoutes(group); albumRoutes(group)

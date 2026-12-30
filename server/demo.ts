@@ -1,7 +1,9 @@
 // Fait vivre la démonstration locale : crée le compte de test, étoffe la bande, puis anime les faux amis.
 // `docker compose --profile demo up -d demo` ; suppose `npm run seed` déjà passé.
 import sharp from 'sharp'
-import { db, get, run } from './lib/db.ts'
+import { hashPassword } from './lib/crypto.ts'
+import { all, db, get, insert, now, run, uid } from './lib/db.ts'
+import { parisDay } from './lib/mesures.ts'
 
 const BASE = process.env.SEED_URL ?? 'http://localhost:3080'
 const DEMO = 'attroupe-demo' // même mot de passe que server/seed.ts
@@ -37,6 +39,25 @@ for (const [u, displayName] of Object.entries(names)) {
 }
 const friends = Object.keys(names).filter((u) => u !== 'theo')
 const groups = async (u: string): Promise<any[]> => (await c[u]!('GET', '/moi')).groups
+
+// ---------- Espace administrateur : compte « admin », quelques suggestions et une fréquentation inventée
+if (!get("SELECT 1 FROM admins WHERE login = 'admin'")) insert('admins', { id: uid(), login: 'admin', password_hash: await hashPassword(DEMO), created_at: now() })
+if (!get('SELECT 1 FROM tickets')) {
+  await c.lou!('POST', '/moi/suggestions', { kind: 'idea', title: 'Un compte à rebours avant les soirées', body: 'Ce serait sympa de voir les jours restants sur la page du groupe, surtout pour les week-ends.' })
+  await c.sam!('POST', '/moi/suggestions', { kind: 'bug', title: 'Photo de profil à l’envers', body: 'J’ai pris la photo avec le téléphone couché et elle s’affiche tournée.' })
+  await c.jade!('POST', '/moi/suggestions', { kind: 'change', title: 'Trier les dépenses par personne', body: 'Pour l’instant c’est par date. Par personne, on s’y retrouverait mieux à la fin du séjour.' })
+}
+if (get('SELECT count(*) n FROM active_days')!.n < 50) {
+  const users = all('SELECT id FROM users WHERE deleted_at IS NULL').map((u) => u.id as string)
+  for (let d = 45; d > 0; d--) {
+    const date = new Date(Date.now() - d * 864e5), weekend = [0, 5, 6].includes(date.getDay())
+    for (const u of users) if (Math.random() < (weekend ? .8 : .45)) run('INSERT OR IGNORE INTO active_days (day, user_id) VALUES (?, ?)', parisDay(date), u)
+  }
+  for (let h = 45 * 24; h > 0; h--) {
+    const t = new Date(Date.now() - h * 36e5), busy = [.1, 0, 0, 0, 0, 0, .1, .3, .4, .3, .3, .4, .7, .5, .3, .3, .4, .5, .8, 1, 1, .9, .6, .3][t.getHours()]!
+    run('INSERT OR IGNORE INTO presence (at, users) VALUES (?, ?)', `${t.toISOString().slice(0, 13)}:00:00.000Z`, Math.round(Math.random() * busy * users.length * .7))
+  }
+}
 
 // ---------- Images dessinées (aucune vraie personne)
 const pal = ['#8fe3be', '#ff6b7d', '#ffd23f', '#8abfff', '#ffaa7a', '#dda8ec']; const ink = '#06281e'

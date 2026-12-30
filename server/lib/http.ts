@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { config } from './config.ts'
 import { hash, newToken } from './crypto.ts'
 import { get, insert, now, run, uid, type Row } from './db.ts'
+import { markActive } from './mesures.ts'
 
 export class HttpError extends Error {
   status: number; code: string; details?: unknown
@@ -12,6 +13,7 @@ export class HttpError extends Error {
 }
 export const notFound = (code: string, message: string) => new HttpError(404, code, message)
 export const forbidden = (code = 'droit.requis', message = "Tu n'as pas le droit de faire ça ici.") => new HttpError(403, code, message)
+export const suspended = () => new HttpError(403, 'compte.suspendu', 'Ton compte est suspendu. Écris à la personne qui gère Attroupe pour en savoir plus.')
 export const conflict = (code: string, message: string, details?: unknown) => new HttpError(409, code, message, details)
 
 /** Valide un corps ou des paramètres. Utiliser des schémas `z.strictObject`. */
@@ -33,6 +35,7 @@ export function openSession(req: Request, res: Response, userId: string): void {
   const token = newToken(); const ua = req.get('user-agent') ?? ''
   const device = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Mac OS/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : 'Autre appareil'
   insert('sessions', { id: uid(), user_id: userId, token_hash: hash(token), label: device, created_at: now(), last_seen_at: now(), expires_at: new Date(Date.now() + DAYS * 864e5).toISOString() })
+  markActive(userId)
   res.cookie(COOKIE, token, { httpOnly: true, sameSite: 'lax', secure: config.baseUrl.startsWith('https:'), maxAge: DAYS * 864e5, path: '/' })
 }
 export function closeSession(req: Request, res: Response): void {
@@ -49,10 +52,10 @@ export function readSession(req: Request, _res: Response, next: NextFunction): v
   const token = /(?:^|;\s*)attroupe=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1]
   if (token) {
     const s = get('SELECT * FROM sessions WHERE token_hash = ? AND expires_at > ?', hash(token), now())
-    const u = s && get('SELECT * FROM users WHERE id = ? AND deleted_at IS NULL', s.user_id)
+    const u = s && get('SELECT * FROM users WHERE id = ? AND deleted_at IS NULL AND suspended_at IS NULL', s.user_id)
     if (s && u) {
       req.session = s; req.user = u
-      if (Date.now() - Date.parse(s.last_seen_at) > 300_000) run('UPDATE sessions SET last_seen_at = ? WHERE id = ?', now(), s.id)
+      if (Date.now() - Date.parse(s.last_seen_at) > 300_000) { run('UPDATE sessions SET last_seen_at = ? WHERE id = ?', now(), s.id); markActive(u.id) }
     }
   }
   next()

@@ -2,14 +2,15 @@ import type { Express, Request } from 'express'
 import { z } from 'zod'
 import type { Acquaintances, Me, Session } from '../../shared/api.ts'
 import { config } from '../lib/config.ts'
-import { hashPassword, newToken, verifyPassword } from '../lib/crypto.ts'
-import { all, get, now, run, tx, update, type Row } from '../lib/db.ts'
-import { avatarUrl, emit, groupSummary, journal, myGroups } from '../lib/domain.ts'
+import { hashPassword, verifyPassword } from '../lib/crypto.ts'
+import { all, get, now, run, update, type Row } from '../lib/db.ts'
+import { avatarUrl, groupSummary, myGroups } from '../lib/domain.ts'
 import { removeFile, saveImage, upload } from '../lib/files.ts'
-import { closeSession, conflict, HttpError, notFound, parse, throttle, zDay, zText } from '../lib/http.ts'
+import { closeSession, HttpError, notFound, parse, throttle, zDay, zText } from '../lib/http.ts'
+import { deleteAccount } from './comptes.ts'
 import { sendVerification, zPassword } from './auth.ts'
 import { zTimeZone } from './dates.ts'
-import { revokeInvitations, receivedInvitations } from './invitations.ts'
+import { receivedInvitations } from './invitations.ts'
 
 const unreadMessages = (userId: string): number =>
   get(`SELECT count(*) n FROM messages x JOIN threads t ON t.id = x.thread_id
@@ -74,28 +75,7 @@ export function accountRoutes(app: Express): void {
   app.delete('/api/moi', async (req, res) => {
     const b = parse(z.strictObject({ password: z.string().max(200) }), req.body)
     await checkPassword(req.user, b.password)
-    const id = req.user.id as string
-    const groups = myGroups(id)
-    const scrambled = await hashPassword(newToken())
-    tx(() => {
-      const alone: string[] = []
-      for (const { group, member } of groups) {
-        const others = all("SELECT role FROM memberships WHERE group_id = ? AND status = 'active' AND id <> ?", group.id, member.id)
-        if (!others.length) alone.push(group.id)
-        else if (member.role === 'admin' && !others.some((o) => o.role === 'admin'))
-          throw conflict('groupe.dernier_admin', `Tu es le seul admin de « ${group.name} ». Nomme un autre admin avant de supprimer ton compte.`)
-      }
-      for (const g of alone) update('groups', { deleted_at: now() }, 'id = ?', g)
-      for (const m of all('SELECT * FROM memberships WHERE user_id = ?', id)) {
-        revokeInvitations(m.group_id, m.id)
-        if (m.status === 'active') { update('memberships', { status: 'left', ended_at: now() }, 'id = ?', m.id); journal(m.group_id, m.id, 'Un membre a supprimé son compte.') }
-      }
-      for (const t of ['sessions', 'user_tokens', 'personal_events', 'calendar_sources', 'calendar_feeds', 'push_subscriptions', 'notification_prefs', 'notifications'])
-        run(`DELETE FROM ${t} WHERE user_id = ?`, id)
-      update('users', { email: `supprime-${id}@invalid`, username: `supprime-${id}`, display_name: 'Compte supprimé', password_hash: scrambled, google_sub: null, avatar_file: null, birthday: null, email_verified_at: null, deleted_at: now() }, 'id = ?', id)
-    })
-    await removeFile(req.user.avatar_file)
-    for (const { group } of groups) emit(group.id, { topic: 'group', id: group.id })
+    await deleteAccount(req.user.id, 'user')
     closeSession(req, res)
     res.json({ ok: true })
   })
@@ -118,6 +98,7 @@ export function accountRoutes(app: Express): void {
       messages: mine('SELECT body, created_at FROM messages WHERE author_id = ? AND deleted_at IS NULL'),
       votes: mine('SELECT p.title, o.label, o.starts_at, v.value FROM poll_votes v JOIN poll_options o ON o.id = v.option_id JOIN polls p ON p.id = o.poll_id JOIN memberships m ON m.id = v.membership_id WHERE m.user_id = ?'),
       depensesPayees: mine('SELECT x.label, x.spent_on, x.amount_minor, x.currency FROM expenses x JOIN memberships m ON m.id = x.payer_id WHERE m.user_id = ? AND x.deleted_at IS NULL'),
+      suggestions: mine('SELECT kind, title, body, status, created_at FROM tickets WHERE user_id = ?'),
       taches: mine('SELECT t.title, t.status, t.due_at FROM tasks t JOIN memberships m ON m.id = t.assignee_id WHERE m.user_id = ? AND t.deleted_at IS NULL'),
     })
   })

@@ -12,7 +12,7 @@ self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => P
 self.addEventListener('message', (e) => { if (e.data === 'oublier') e.waitUntil(caches.delete(DATA)) })
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url)
-  if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.endsWith('/temps-reel') || u.pathname.startsWith('/media') || u.pathname.startsWith('/ical') || u.pathname === '/api/moi/export') return
+  if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.endsWith('/temps-reel') || u.pathname.startsWith('/media') || u.pathname.startsWith('/ical') || u.pathname === '/api/moi/export' || u.pathname.startsWith('/api/admin')) return
   if (e.request.mode === 'navigate') { e.respondWith(orCopy(fetch(e.request).then((r) => { if (r.ok) { const c = r.clone(); caches.open(SHELL).then((x) => x.put('/', c)) } return r }), () => caches.match('/'))); return }
   const api = u.pathname.startsWith('/api/')
   if (!api && u.pathname.startsWith('/assets/')) { e.respondWith(caches.match(e.request).then((h) => h || fetch(e.request).then((r) => { if (r.ok) { const c = r.clone(); caches.open(SHELL).then((x) => x.put(e.request, c)) } return r }))); return }

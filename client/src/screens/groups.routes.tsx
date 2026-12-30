@@ -9,11 +9,12 @@ import { MembersScreen } from './groups/Members.tsx'
 import { ProfileScreen } from './groups/Profile.tsx'
 import { PrefsScreen } from './groups/ProfilePrefs.tsx'
 import { SecurityScreen } from './groups/Security.tsx'
+import { SuggestionScreen, SuggestionsScreen } from './groups/Suggestions.tsx'
 import { SettingsScreen } from './groups/Settings.tsx'
 
 export const groupRoutes: RouteList = [
   ['/', HomeScreen], ['/groupes', GroupsScreen], ['/invitations', InvitationsScreen], ['/notifications', NotificationsScreen],
-  ['/connaissances', ConnectionsScreen], ['/moi', ProfileScreen], ['/moi/notifications', PrefsScreen], ['/moi/securite', SecurityScreen],
+  ['/connaissances', ConnectionsScreen], ['/moi', ProfileScreen], ['/moi/notifications', PrefsScreen], ['/moi/securite', SecurityScreen], ['/moi/suggestions', SuggestionsScreen], ['/moi/suggestions/:id', SuggestionScreen],
   ['/g/:g', GroupScreen], ['/g/:g/membres', MembersScreen], ['/g/:g/reglages', SettingsScreen],
   ['/g/:g/journal', JournalScreen], ['/g/:g/corbeille', TrashScreen], ['/g/:g/stats', StatsScreen],
 ]

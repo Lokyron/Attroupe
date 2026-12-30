@@ -12,3 +12,13 @@ Réglages (`.env`) : `ATTROUPE_PORT`, `ATTROUPE_BASE_URL` (adresse publique, ser
 - `client/` React et Vite ; `server/` Node 24, Express, SQLite ; `shared/api.ts` contrat commun
 - `docs/IDENTITE.md` charte, `docs/FRONT.md` règles d'interface, `docs/CONTRAT-API.md` API, `brand/` logos
 - `npm test`, `npm run typecheck`
+
+## Espace administrateur
+
+À l'adresse `/admin`, pensé pour un écran d'ordinateur. Un administrateur n'est pas un compte utilisateur : sa session n'ouvre aucun groupe. Pour en créer un, ou lui redonner un mot de passe :
+
+```
+docker exec -it attroupe-mobile node server/admin.ts <identifiant>
+```
+
+Les comptes et les groupes supprimés restent 30 jours dans la corbeille, puis sont effacés pour de bon.

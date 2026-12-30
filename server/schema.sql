@@ -157,3 +157,19 @@ CREATE INDEX IF NOT EXISTS idx_notifications ON notifications(user_id, created_a
 CREATE TABLE IF NOT EXISTS notification_prefs (user_id TEXT NOT NULL REFERENCES users(id), group_id TEXT NOT NULL, email_mode TEXT, muted_kinds TEXT, PRIMARY KEY (user_id, group_id));
 CREATE TABLE IF NOT EXISTS push_subscriptions (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS journal (id TEXT PRIMARY KEY, group_id TEXT NOT NULL REFERENCES groups(id), actor_id TEXT, text TEXT NOT NULL, created_at TEXT NOT NULL);
+
+-- ---------- Administration de la plateforme. Un administrateur n'est PAS un compte utilisateur : sa session n'ouvre aucun groupe.
+CREATE TABLE IF NOT EXISTS admins (id TEXT PRIMARY KEY, login TEXT NOT NULL UNIQUE COLLATE NOCASE, password_hash TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS admin_sessions (token_hash TEXT PRIMARY KEY, admin_id TEXT NOT NULL REFERENCES admins(id) ON DELETE CASCADE, created_at TEXT NOT NULL, expires_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS admin_log (id TEXT PRIMARY KEY, admin_login TEXT NOT NULL, text TEXT NOT NULL, created_at TEXT NOT NULL);
+-- Comptes supprimés, gardés de côté le temps de pouvoir les rétablir. La ligne de users est anonymisée tout de suite.
+CREATE TABLE IF NOT EXISTS deleted_users (user_id TEXT PRIMARY KEY REFERENCES users(id), data_json TEXT NOT NULL, deleted_by TEXT NOT NULL CHECK (deleted_by IN ('user','admin')), deleted_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS tickets (
+  id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), kind TEXT NOT NULL CHECK (kind IN ('idea','change','bug')),
+  title TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','doing','done','declined')),
+  admin_note TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_tickets_user ON tickets(user_id, updated_at);
+CREATE TABLE IF NOT EXISTS ticket_replies (id TEXT PRIMARY KEY, ticket_id TEXT NOT NULL REFERENCES tickets(id), from_admin INTEGER NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL);
+-- Mesures d'usage : jours où un compte est venu, et plus grand nombre de personnes en ligne par tranche de dix minutes.
+CREATE TABLE IF NOT EXISTS active_days (day TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES users(id), PRIMARY KEY (day, user_id));
+CREATE TABLE IF NOT EXISTS presence (at TEXT PRIMARY KEY, users INTEGER NOT NULL);

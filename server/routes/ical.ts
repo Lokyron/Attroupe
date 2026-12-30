@@ -51,7 +51,7 @@ function calendar(feed: Row, user: Row): string {
 export function icalPublicRoutes(app: Express): void {
   app.get('/ical/:token.ics', (req, res) => {
     const feed = get('SELECT * FROM calendar_feeds WHERE token_hash = ? AND revoked_at IS NULL', hash(String(req.params.token)))
-    const user = feed && get('SELECT * FROM users WHERE id = ? AND deleted_at IS NULL', feed.user_id)
+    const user = feed && get('SELECT * FROM users WHERE id = ? AND deleted_at IS NULL AND suspended_at IS NULL', feed.user_id)
     if (!feed || !user) return void res.status(404).type('text/plain').send('Flux introuvable.')
     run('UPDATE calendar_feeds SET last_used_at = ? WHERE id = ?', now(), feed.id)
     const body = calendar(feed, user)

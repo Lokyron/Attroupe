@@ -57,6 +57,7 @@ export function ProfileScreen() {
           <Row to="/connaissances" title="Mes connaissances" />
           <CrossLinksSwitch />
         </Block></div>
+        <div className="marge"><Block><Row to="/moi/suggestions" title="Suggestions" detail="Une idée, un changement, un problème" /></Block></div>
         <Section title="Mes données"><Block>
           <a className="rang" href="/api/moi/export" download><span className="pousse"><strong>Exporter mes données</strong><span className="detail">Un fichier avec tout ce qui te concerne</span></span></a>
           <button type="button" className="rang alerte" onClick={() => setDeleting(true)}><strong>Supprimer mon compte</strong></button>
@@ -65,7 +66,7 @@ export function ProfileScreen() {
       </div>
       <Sheet open={deleting} onClose={() => { setDeleting(false); setPassword('') }} title="Supprimer mon compte">
         <form className="pile" onSubmit={(e: FormEvent) => { e.preventDefault(); remove.mutate() }}>
-          <p className="doux">Ton nom et ta photo sont effacés, sans retour possible. Ce que tu as fait dans les groupes reste, sans ton identité.</p>
+          <p className="doux">Ton compte est fermé tout de suite : ton nom et ta photo disparaissent, ce que tu as fait dans les groupes reste. Tes données sont effacées pour de bon au bout de 30 jours. D’ici là, la personne qui gère Attroupe peut rétablir ton compte si tu changes d’avis.</p>
           <Field label="Ton mot de passe" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
           <Button wide type="submit" busy={remove.isPending} disabled={!password}>Supprimer mon compte</Button>
           <Button wide look="creux" onClick={() => setDeleting(false)}>Annuler</Button>

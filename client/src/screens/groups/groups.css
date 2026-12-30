@@ -80,3 +80,5 @@
 .gr-profil { display: flex; flex-direction: column; align-items: center; gap: 10px; padding-inline: var(--bord); text-align: center; }
 .gr-genres .rang { min-height: 52px; }
 .gr-profil .gr-discret { display: inline; }
+.gr-texte { white-space: pre-wrap; overflow-wrap: anywhere; }
+.gr-reponse { padding: 12px 16px; border-radius: 18px; background: var(--creux); } .gr-reponse.admin { background: var(--surface); }

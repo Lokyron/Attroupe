@@ -1,5 +1,6 @@
 import './styles.css'
 import { QueryClientProvider } from '@tanstack/react-query'
+import { lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { App } from './App.tsx'
@@ -13,4 +14,7 @@ if (old) {
   history.replaceState(null, '', !g ? '/' : kind === 'fil' ? `/messages/t/${g}/${id}` : `/g/${g}${rest ?? ''}`)
 }
 if ('serviceWorker' in navigator && import.meta.env.PROD) void navigator.serviceWorker.register('/sw.js').catch(() => {})
-createRoot(document.getElementById('root')!).render(<QueryClientProvider client={queryClient}><BrowserRouter><div id="telephone"><App /></div></BrowserRouter></QueryClientProvider>)
+// L'administration est une page d'ordinateur à part : l'application du téléphone ne la télécharge jamais.
+const Admin = lazy(() => import('./admin/Admin.tsx'))
+const admin = /^\/admin(\/|$)/.test(location.pathname)
+createRoot(document.getElementById('root')!).render(<QueryClientProvider client={queryClient}><BrowserRouter>{admin ? <Suspense><Admin /></Suspense> : <div id="telephone"><App /></div>}</BrowserRouter></QueryClientProvider>)

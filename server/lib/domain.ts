@@ -3,6 +3,7 @@ import type { GroupSummary, LiveSignal, MemberRef, NotificationKind } from '../.
 import { mediaUrl } from './crypto.ts'
 import { all, get, insert, now, run, uid, type Row } from './db.ts'
 import { deliver } from './deliver.ts'
+import { recordPresence } from './mesures.ts'
 
 // ---------- Projections communes
 export const avatarUrl = (u: Row) => (u.avatar_file ? mediaUrl('avatar', u.id, 'thumb') : null)
@@ -45,11 +46,18 @@ export function subscribe(groupId: string, c: Client): void {
   c.res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no' })
   c.res.write(': ok\n\n')
   const set = channels.get(groupId) ?? new Set<Client>(); channels.set(groupId, set); set.add(c)
+  if (groupId === userChannel(c.userId)) recordPresence(online().users)
   const beat = setInterval(() => ((groupId === userChannel(c.userId) ? sessionAlive(c) : stillAllowed(groupId, c)) ? c.res.write(': battement\n\n') : c.res.end()), 25_000)
   c.res.on('close', () => { clearInterval(beat); set.delete(c); if (!set.size) channels.delete(groupId) })
 }
 /** Flux unique du compte, tous groupes confondus : HTTP/1.1 ne laisse que six connexions par site au navigateur. */
 export const userChannel = (userId: string) => `compte:${userId}`
+/** Personnes qui ont l'application ouverte en ce moment, et sur combien d'écrans. */
+export function online(): { users: number; screens: number } {
+  let users = 0, screens = 0
+  for (const [k, set] of channels) if (k.startsWith('compte:') && set.size) { users++; screens += set.size }
+  return { users, screens }
+}
 /** Prévient les écrans ouverts du groupe. À appeler APRÈS la transaction. */
 export function emit(groupId: string, signal: LiveSignal): void {
   for (const m of activeMembers(groupId)) for (const c of channels.get(userChannel(m.user_id)) ?? []) sessionAlive(c) ? c.res.write(`data: ${JSON.stringify({ ...signal, groupId })}\n\n`) : c.res.end()

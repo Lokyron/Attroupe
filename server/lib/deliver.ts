@@ -9,6 +9,7 @@ export const setPushSender = (fn: PushSender) => void (push = fn)
 
 /** Envoi en arrière-plan : une panne de canal ne casse jamais l'action de l'utilisateur. */
 export function deliver(d: Delivery): void {
+  if (!get('SELECT 1 FROM users WHERE id = ? AND deleted_at IS NULL AND suspended_at IS NULL', d.userId)) return
   push(d).catch((e) => console.error('[push]', e?.message))
   if (!d.email) return
   const u = get('SELECT email FROM users WHERE id = ? AND email_verified_at IS NOT NULL AND deleted_at IS NULL', d.userId)

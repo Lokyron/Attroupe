@@ -4,7 +4,7 @@ import { config } from '../lib/config.ts'
 import { hash, hashPassword, newToken, verifyPassword } from '../lib/crypto.ts'
 import { get, insert, now, run, tx, uid, update, type Row } from '../lib/db.ts'
 import { sendMail } from '../lib/deliver.ts'
-import { clearThrottle, closeSession, conflict, HttpError, openSession, parse, throttle, zText } from '../lib/http.ts'
+import { clearThrottle, closeSession, conflict, HttpError, openSession, parse, suspended, throttle, zText } from '../lib/http.ts'
 import { meView } from './moi.ts'
 
 export const zPassword = z.string().min(10).max(200)
@@ -46,6 +46,7 @@ export function authRoutes(app: Express): void {
     const ok = await verifyPassword(b.password, user?.password_hash || dummy)
     if (!user || !ok) throw new HttpError(401, 'identifiants.refuses', 'Identifiant ou mot de passe incorrect. Vérifie et réessaie.')
     clearThrottle(key)
+    if (user.suspended_at) throw suspended()
     openSession(req, res, user.id)
     res.json(meView(user))
   })

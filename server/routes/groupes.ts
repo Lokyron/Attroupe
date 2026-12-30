@@ -11,8 +11,8 @@ import { zTimeZone } from './dates.ts'
 import { revokeInvitations } from './invitations.ts'
 
 const KEEP = 30
-const cutoff = () => new Date(Date.now() - KEEP * 864e5).toISOString()
-const daysLeft = (deletedAt: string) => Math.max(0, Math.ceil(KEEP - (Date.now() - Date.parse(deletedAt)) / 864e5))
+export const cutoff = () => new Date(Date.now() - KEEP * 864e5).toISOString()
+export const daysLeft = (deletedAt: string) => Math.max(0, Math.ceil(KEEP - (Date.now() - Date.parse(deletedAt)) / 864e5))
 
 const fields = {
   name: zText(60), emoji: zTextOrNull(16).optional(), color: z.enum(SIROPS as [string, ...string[]]).optional(),

@@ -67,6 +67,7 @@ export function googleRoutes(app: Express): void {
     try {
       const id = accountOf(await profileOf(req.query.code))
       if (!id) return fail(res, 'adresse')
+      if (get('SELECT suspended_at FROM users WHERE id = ?', id)!.suspended_at) return fail(res, 'suspendu')
       openSession(req, res, id)
       res.redirect('/')
     } catch (e) { console.error('[google]', (e as Error).message); fail(res, 'echec') }

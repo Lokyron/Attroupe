@@ -8,7 +8,7 @@ import { enter, GoogleButton, GuestScreen, pendingInvite, useHashToken } from '.
 const values = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); return Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string> }
 
 const GOOGLE_ERRORS: Record<string, string> = {
-  annule: 'Connexion Google annulée.', adresse: "Google n'a pas confirmé cette adresse. Connecte-toi avec ton mot de passe.", echec: 'La connexion Google a échoué. Réessaie.',
+  annule: 'Connexion Google annulée.', adresse: "Google n'a pas confirmé cette adresse. Connecte-toi avec ton mot de passe.", suspendu: 'Ton compte est suspendu. Écris à la personne qui gère Attroupe pour en savoir plus.', echec: 'La connexion Google a échoué. Réessaie.',
 }
 export function Login() {
   const failed = GOOGLE_ERRORS[useSearchParams()[0].get('google') ?? '']

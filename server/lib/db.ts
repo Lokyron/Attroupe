@@ -9,7 +9,7 @@ db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeou
 db.exec(readFileSync(new URL('../schema.sql', import.meta.url), 'utf8'))
 
 // Colonnes ajoutées après la première version : CREATE TABLE IF NOT EXISTS ne les pose pas sur une base existante.
-for (const [table, column] of [['users', 'google_sub'], ['personal_events', 'details_enc']] as const)
+for (const [table, column] of [['users', 'google_sub'], ['users', 'suspended_at'], ['personal_events', 'details_enc']] as const)
   if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT`)
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS uq_users_google ON users(google_sub) WHERE google_sub IS NOT NULL')
 

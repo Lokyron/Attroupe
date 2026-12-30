@@ -195,7 +195,7 @@ export interface ImmichState { connected: boolean; url: string | null; status: '
 export type NotificationKind =
   | 'invitation_received' | 'event_created' | 'event_updated' | 'event_cancelled' | 'attendance_changed'
   | 'poll_created' | 'poll_converted' | 'list_changed' | 'task_assigned' | 'message_posted'
-  | 'member_joined' | 'direct_message_posted' | 'reaction_added' | 'expense_created' | 'settlement_created' | 'photos_added'
+  | 'member_joined' | 'direct_message_posted' | 'reaction_added' | 'expense_created' | 'settlement_created' | 'photos_added' | 'ticket_updated'
 export interface Notification {
   id: Id; kind: NotificationKind; title: string; body: string; groupId: Id | null; groupName: string | null
   link: string // chemin du client, ex. /g/<groupe>/e/<événement>
@@ -214,3 +214,33 @@ export interface Acquaintances {
 
 /** Signal temps réel (SSE) : jamais de contenu, le client recharge. */
 export interface LiveSignal { topic: 'event' | 'poll' | 'list' | 'task' | 'thread' | 'expense' | 'album' | 'group'; id: Id; parentId?: Id; groupId?: Id } // groupId : présent sur /moi/temps-reel
+
+// ---------- Suggestions à l'administrateur
+export type TicketKind = 'idea' | 'change' | 'bug'
+export type TicketStatus = 'new' | 'doing' | 'done' | 'declined'
+export interface Ticket { id: Id; kind: TicketKind; title: string; status: TicketStatus; replies: number; createdAt: string; updatedAt: string }
+export interface TicketDetail extends Ticket { body: string; thread: { id: Id; fromAdmin: boolean; body: string; createdAt: string }[] }
+
+// ---------- Administration de la plateforme : des totaux, jamais l'intérieur d'un groupe
+export interface AdminLive { users: number; screens: number; newTickets: number }
+export interface StatSeries { key: string; label: string; total: number; period: number; previous: number; values: number[] }
+export interface AdminStats {
+  days: string[]; measuredSince: string | null; series: StatSeries[]; actives: number[]; peaks: number[]
+  last24: { at: string; users: number }[]; hours: number[]; adoption: { label: string; groups: number }[]
+  accounts: { total: number; active1: number; active7: number; active30: number; stickiness: number | null; returning: number | null; suspended: number; inTrash: number; verified: number | null; google: number | null; withGroup: number | null; withPush: number | null }
+  groups: { total: number; active: number; inTrash: number; averageSize: number | null; sizes: { label: string; count: number }[] }
+  devices: { label: string; count: number }[]
+  engagement: { notificationsRead: number | null; invitationsAccepted: number | null; itemsDone: number | null; tasksDone: number | null }
+  system: { databaseBytes: number; filesBytes: number; files: number; freeBytes: number; memoryBytes: number; errors: number; startedAt: string }
+  online: { users: number; screens: number }; generatedAt: string
+}
+export interface AdminPage<T> { total: number; pageSize: number; rows: T[] }
+export interface AdminAccount { id: Id; name: string; username: string; email: string; createdAt: string; lastSeenAt: string | null; suspendedAt: string | null; google: boolean; verified: boolean; groups: number }
+export interface AdminGroup { id: Id; name: string; members: number; createdAt: string; lastActivityAt: string | null }
+export interface AdminTrash {
+  accounts: { id: Id; name: string; email: string; by: 'user' | 'admin'; deletedAt: string; daysLeft: number }[]
+  groups: { id: Id; name: string; members: number; deletedAt: string; daysLeft: number }[]
+}
+export interface AdminTicket extends Ticket { author: string; /** La personne attend une réponse. */ waiting: boolean }
+export interface AdminTicketDetail extends AdminTicket, TicketDetail { note: string | null }
+export interface AdminLogEntry { id: Id; login: string; text: string; createdAt: string }
