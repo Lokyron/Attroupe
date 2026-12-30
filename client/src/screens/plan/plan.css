@@ -68,3 +68,6 @@
 .plan-verres { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px 0; padding-inline: 12px; } .plan-verres > span { text-align: center; font-size: 14px; color: var(--texte-2); }
 .plan-verre { min-height: 80px; padding: 6px 0; border-radius: 16px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 15px; line-height: 1.1; font-variant-numeric: tabular-nums; } .plan-verre[aria-pressed='true'] { background: var(--creux); } .plan-verre i { width: 28px; height: 32px; border-radius: 4px 4px 10px 10px; border: 2px solid var(--texte-2); border-top-width: 0; display: flex; align-items: flex-end; overflow: hidden; } .plan-verre i::before { content: ''; width: 100%; height: var(--plein); background: var(--sirop); }
 .plan-verre strong { font: 700 15px/1 var(--titre); } .plan-verre.retenu i { border-color: var(--action); border-width: 0 4px 4px; }
+.plan-saisie { display: grid; gap: 10px; min-width: 0; } .plan-idees { min-width: 0; padding: 0; } .plan-idees .pastille { flex: none; min-height: 46px; gap: 7px; }
+.plan-note-ligne + .plan-note-ligne { border-top: 1px solid var(--trait); } .plan-note-ligne > div:first-child { display: flex; align-items: center; padding-right: 16px; }
+.plan-note-edit { display: grid; gap: 14px; padding: 4px 16px 18px; } .plan-note-pied { display: grid; gap: 10px; }

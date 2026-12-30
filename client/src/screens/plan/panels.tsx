@@ -56,7 +56,7 @@ export function ListsPanel({ groupId, eventId, bare }: { groupId: string; eventI
             {!!over.length && <More label={`Terminées ou passées (${over.length})`} hide="Masquer les terminées" initial={!free.length && !linked.length}><Block>{over.map((l) => <ListRow key={l.id} list={l} detail={l.eventTitle} />)}</Block></More>}
           </>}
       {!!q.data.length && !bare && add}
-      <Sheet open={adding} onClose={() => setAdding(false)} title="Nouvelle liste"><ListForm groupId={groupId} eventId={eventId} onDone={(l) => { setAdding(false); if (!eventId) nav(`/g/${groupId}/listes/${l.id}`) }} /></Sheet>
+      <Sheet open={adding} onClose={() => setAdding(false)} title="Nouvelle liste"><ListForm groupId={groupId} eventId={eventId} onDone={(l, note) => { setAdding(false); if (!eventId || note) nav(`/g/${groupId}/listes/${l.id}`, { state: { note } }) }} /></Sheet>
     </div>
   )
 }

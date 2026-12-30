@@ -1,6 +1,6 @@
 import type { Express, Request, Router } from 'express'
 import { z } from 'zod'
-import type { List, ListItem, ListKind, ListSummary, MemberRef } from '../../shared/api.ts'
+import type { KnownItem, List, ListItem, ListKind, ListSummary, MemberRef } from '../../shared/api.ts'
 import { all, get, insert, now, run, tx, uid, update, type Row } from '../lib/db.ts'
 import { emit, markSubjectRead, memberRefs, myGroups, notify } from '../lib/domain.ts'
 import { conflict, notFound, parse, zText, zTextOrNull } from '../lib/http.ts'
@@ -48,9 +48,13 @@ function addItem(req: Request, listId: string, label: string, quantity: string |
 }
 type What = 'created' | 'added' | 'taken' | 'released' | 'done' | 'undone' | 'removed' | 'edited'
 const UNDOES: Partial<Record<What, What>> = { released: 'taken', undone: 'done', removed: 'added' }
-/** Prévient les écrans ouverts ; avec un geste, prépare aussi la notification (les gestes rapprochés n'en font qu'une). */
+/** Prépare la notification : les gestes rapprochés n'en font qu'une. */
+function told(req: Request, l: Row, what: What, item?: { id: string; label: string }): void {
+  gesture({ groupId: req.group.id, actorId: req.user.id, subject: `list:${l.id}`, item: item?.id ?? 'liste', what, label: item?.label ?? '', text: (g) => announce(req, l.id, g) }, UNDOES[what])
+}
+/** Prévient les écrans ouverts et, s'il y a un geste, le reste du groupe. */
 function changed(req: Request, l: Row, what?: What, item?: { id: string; label: string }): void {
-  if (what) gesture({ groupId: req.group.id, actorId: req.user.id, subject: `list:${l.id}`, item: item?.id ?? 'liste', what, label: item?.label ?? '', text: (g) => announce(req, l.id, g) }, UNDOES[what])
+  if (what) told(req, l, what, item)
   emit(req.group.id, { topic: 'list', id: l.id })
 }
 function announce(req: Request, listId: string, g: Gesture[]) {
@@ -71,6 +75,7 @@ function announce(req: Request, listId: string, g: Gesture[]) {
 const zTitle = zText(120)
 const zKind = z.enum(['courses', 'affaires', 'taches'])
 const zLabel = zText(200)
+const zItemId = z.string().regex(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/)
 const zQuantity = zTextOrNull(60)
 
 /** Mes listes en cours, tous groupes confondus et avec leurs articles : l'accueil les montre, le téléphone les garde pour les moments sans réseau. */
@@ -101,6 +106,12 @@ export function listeRoutes(g: Router): void {
     changed(req, l, 'created')
     res.status(201).json(view(l))
   })
+  /** Habitudes du groupe, pour proposer pendant la saisie. Rien ne vient d'un autre groupe. */
+  g.get('/articles-connus', (req, res) => {
+    const rows = all(`SELECT i.label, count(*) uses FROM list_items i JOIN lists l ON l.id = i.list_id AND l.group_id = i.group_id AND l.kind <> 'taches'
+      WHERE i.group_id = ? AND i.deleted_at IS NULL AND length(i.label) <= 60 GROUP BY lower(i.label) ORDER BY uses DESC, max(i.created_at) DESC LIMIT 400`, req.group.id)
+    res.json(rows.map((r): KnownItem => ({ label: r.label, uses: r.uses })))
+  })
   g.get('/listes/:l', (req, res) => {
     const l = findList(req)
     markSubjectRead(req.user.id, `list:${l.id}`); seen(req.user.id, `list:${l.id}`)
@@ -122,9 +133,25 @@ export function listeRoutes(g: Router): void {
     res.json({ ok: true })
   })
 
+  /** Note collée : tout ou rien, et renvoyer le même lot ne double rien. */
+  g.post('/listes/:l/articles/lot', (req, res) => {
+    const l = findList(req)
+    const { items } = parse(z.strictObject({ items: z.array(z.strictObject({ id: zItemId, label: zLabel, quantity: zQuantity.optional() })).min(1).max(100) }), req.body)
+    const fresh = [...new Map(items.map((i) => [i.id, i])).values()].filter((i) => {
+      const known = get('SELECT group_id, list_id FROM list_items WHERE id = ?', i.id)
+      if (known && (known.group_id !== req.group.id || known.list_id !== l.id)) throw conflict('article.existe', 'Cet article existe déjà ailleurs.')
+      return !known
+    })
+    const c = get('SELECT count(*) n, coalesce(max(position), 0) p FROM list_items WHERE group_id = ? AND list_id = ? AND deleted_at IS NULL', req.group.id, l.id)!
+    if (c.n + fresh.length > MAX_ITEMS) throw tooMany(`Cette liste n'a plus que ${MAX_ITEMS - c.n} places. Retire des articles ou crée une autre liste.`)
+    tx(() => fresh.forEach((i, n) => addItem(req, l.id, i.label, i.quantity ?? null, c.p + 1 + n, i.id)))
+    fresh.forEach((i) => told(req, l, 'added', i))
+    if (fresh.length) emit(req.group.id, { topic: 'list', id: l.id })
+    res.status(201).json(view(l))
+  })
   g.post('/listes/:l/articles', (req, res) => {
     const l = findList(req)
-    const b = parse(z.strictObject({ id: z.string().regex(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/).optional(), label: zLabel, quantity: zQuantity.optional() }), req.body)
+    const b = parse(z.strictObject({ id: zItemId.optional(), label: zLabel, quantity: zQuantity.optional() }), req.body)
     // L'identifiant vient du téléphone : renvoyer le même ajout après une coupure ne crée pas de doublon.
     const known = b.id && get('SELECT group_id, list_id FROM list_items WHERE id = ?', b.id)
     if (known) {

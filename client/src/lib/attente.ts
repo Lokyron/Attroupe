@@ -2,11 +2,11 @@
 import { useSyncExternalStore } from 'react'
 import type { List } from '../../../shared/api.ts'
 import { toast } from '../ui/toast.tsx'
-import { merge, overlay, type ListOp } from './attente-regles.ts'
+import { merge, nextBatch, overlay, type ListOp } from './attente-regles.ts'
 import { api, ApiFailure, keyOf, queryClient, refresh } from './api.ts'
 
 const KEY = 'attente-listes'
-let ops: ListOp[] = [], owner: string | null = null, sending: string | undefined, busy = false, stuck = false, fails = 0
+let ops: ListOp[] = [], owner: string | null = null, sending: ReadonlySet<string> = new Set(), busy = false, stuck = false, fails = 0
 let timer: ReturnType<typeof setTimeout> | undefined
 const watchers = new Set<() => void>()
 const tell = () => watchers.forEach((w) => w())
@@ -20,9 +20,12 @@ export const newId = (): string => {
   return [...b].map((x, i) => ([4, 6, 8, 10].includes(i) ? '-' : '') + x.toString(16).padStart(2, '0')).join('')
 }
 const pathOf = (o: ListOp) => `/groupes/${o.group}/listes/${o.list}`
-function call(o: ListOp): Promise<List> {
+function call(batch: ListOp[]): Promise<List> {
+  const o = batch[0]!
   const items = `${pathOf(o)}/articles`, signal = AbortSignal.timeout(10_000)
-  if (o.kind === 'add') return api('POST', items, { id: o.item, label: o.label }, signal)
+  const added = (x: ListOp) => ({ id: x.item, label: x.label, ...(x.quantity ? { quantity: x.quantity } : {}) })
+  if (batch.length > 1) return api('POST', `${items}/lot`, { items: batch.map(added) }, signal)
+  if (o.kind === 'add') return api('POST', items, added(o), signal)
   if (o.kind === 'remove') return api('DELETE', `${items}/${o.item}`, undefined, signal)
   return o.kind === 'done' ? api('PUT', `${items}/${o.item}/fait`, { done: !!o.value }, signal) : api('PUT', `${items}/${o.item}/preneur`, { take: !!o.value }, signal)
 }
@@ -33,12 +36,12 @@ async function drain(): Promise<void> {
   const touched = new Map<string, ListOp>(); let errors = 0
   for (;;) {
     ops = read()
-    const op = ops.find((o) => o.user === owner)
+    const batch = owner ? nextBatch(ops, owner) : [], op = batch[0]
     if (!op) { stuck = false; fails = 0; break }
-    sending = op.id
-    if (!op.tried) change((l) => l.map((o) => (o.id === op.id ? { ...o, tried: true } : o)))
+    sending = new Set(batch.map((o) => o.id))
+    if (batch.some((o) => !o.tried)) change((l) => l.map((o) => (sending.has(o.id) ? { ...o, tried: true } : o)))
     try {
-      const after = await call(op)
+      const after = await call(batch)
       if (!after?.items) throw new ApiFailure(0, 'reseau', '')
       const path = pathOf(op), key = keyOf(path)
       await queryClient.cancelQueries({ queryKey: key, exact: true })
@@ -50,12 +53,12 @@ async function drain(): Promise<void> {
       if (temporary(e) || ((e as ApiFailure).status >= 500 && ++errors < 3)) { stuck = true; fails++; break }
       const f = e as ApiFailure, listGone = f.status === 404 && f.code !== 'article.introuvable'
       if (listGone) change((l) => l.filter((o) => o.list !== op.list || o.user !== op.user))
-      if (!(op.kind === 'remove' && f.status === 404)) toast(`« ${op.label} » : ${f.message}`, { bad: true })
+      if (!(op.kind === 'remove' && f.status === 404)) toast(`${batch.length > 1 ? `${batch.length} articles` : `« ${op.label} »`} : ${f.message}`, { bad: true })
     }
-    sending = undefined
-    change((l) => l.filter((o) => o.id !== op.id)); touched.set(op.list, op)
+    sending = new Set()
+    change((l) => l.filter((o) => !batch.some((b) => b.id === o.id))); touched.set(op.list, op)
   }
-  sending = undefined
+  sending = new Set()
   if (touched.size) void refresh('/moi/listes', '/moi/accueil', ...[...touched.values()].flatMap((o) => [`/groupes/${o.group}/listes`, `/groupes/${o.group}/evenements`]))
 }
 /** Envoie la file, dans l'ordre, un seul onglet à la fois. */
@@ -65,9 +68,9 @@ export async function flush(): Promise<void> {
   try { await (navigator.locks ? navigator.locks.request('attente-listes', drain) : drain()) } finally { busy = false; tell() }
   if (owner && read().some((o) => o.user === owner)) timer = setTimeout(() => void flush(), Math.min(30_000, 2000 * 2 ** Math.min(fails, 4)))
 }
-export function enqueue(op: Omit<ListOp, 'id' | 'user' | 'tried'>): void {
+export function enqueue(...list: Omit<ListOp, 'id' | 'user' | 'tried'>[]): void {
   if (!owner) return
-  change((l) => merge(l, { ...op, id: newId(), user: owner! }, sending))
+  change((l) => list.reduce((all, op) => merge(all, { ...op, id: newId(), user: owner! }, sending), l))
   void flush()
 }
 /** Démarre pour ce compte ; rend de quoi arrêter. */

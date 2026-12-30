@@ -1,12 +1,15 @@
 import { ArrowDown, ArrowUp, CaretRight, Check, CloudSlash, Plus, Trash } from '@phosphor-icons/react'
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import type { List, ListItem, ListSummary } from '../../../../shared/api.ts'
+import type { KnownItem, List, ListItem, ListSummary } from '../../../../shared/api.ts'
 import { api, buzz, useGet, useSend } from '../../lib/api.ts'
+import { CATALOG } from '../../lib/articles.ts'
 import type { ListOp } from '../../lib/attente-regles.ts'
 import { enqueue, newId, useOverlay, useWaiting } from '../../lib/attente.ts'
+import { suggest, type Suggestion } from '../../lib/suggestions.ts'
 import { Button, Failed, Field, Loading, Sheet } from '../../ui/kit.tsx'
 import { Avatar } from '../../ui/people.tsx'
+import { NoteSheet } from './note-import.tsx'
 import { optimistic, removeLater, useGone, useMyRef, useQuick, useSwipe } from './bits.tsx'
 
 export const Progress = ({ done, total }: { done: number; total: number }) => <span className="plan-avance" style={{ display: 'block', marginTop: 8 }} role="progressbar" aria-label="Avancement" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}><i style={{ width: `${total ? (done / total) * 100 : 0}%` }} /></span>
@@ -24,10 +27,17 @@ export function SwipeRow({ onRemove, className = '', children }: { onRemove: () 
 export const CheckButton = ({ checked, doing, label, onClick, disabled }: { checked: boolean; doing?: boolean; label: string; onClick: () => void; disabled?: boolean }) =>
   <button type="button" role="checkbox" aria-checked={checked} aria-label={label} className={`plan-coche${doing ? ' encours' : ''}`} disabled={disabled} onClick={() => { buzz(); onClick() }}><i>{checked && <Check size={18} weight="bold" />}</i></button>
 /** Saisie en rafale : on valide, le champ se vide et garde le clavier. */
-export function BurstField({ label, onAdd, max = 200 }: { label: string; onAdd: (text: string) => void; max?: number }) {
+export function BurstField({ label, onAdd, onNote, suggest, max = 200 }: { label: string; onAdd: (text: string, quantity?: string | null) => void; /** Propositions pour ce qui est tapé, montrées au-dessus du champ. */ suggest?: (text: string) => Suggestion[]; /** Plusieurs lignes collées d'un coup. */ onNote?: (text: string) => void; max?: number }) {
   const [text, set] = useState(''); const input = useRef<HTMLInputElement>(null)
   const go = (e: FormEvent) => { e.preventDefault(); if (!text.trim()) return; onAdd(text.trim()); set(''); input.current?.focus() }
-  return <form className="plan-rafale" onSubmit={go}><input ref={input} className="saisie" aria-label={label} placeholder={label} value={text} maxLength={max} onChange={(e) => set(e.target.value)} enterKeyHint="send" autoComplete="off" /><button type="submit" className="rond" aria-label="Ajouter" disabled={!text.trim()} onPointerDown={(e) => e.preventDefault()}><Plus size={24} weight="bold" /></button></form>
+  const ideas = suggest && text.trim() ? suggest(text) : []
+  const take = (s: Suggestion) => { buzz(); onAdd(s.label, s.quantity); set(''); input.current?.focus() }
+  const form = <form className="plan-rafale" onSubmit={go}><input ref={input} className="saisie" aria-label={label} placeholder={label} value={text} maxLength={max} onChange={(e) => set(e.target.value)} onPaste={(e) => { const note = e.clipboardData.getData('text'); if (onNote && note.trim().split(/[\r\n]+/).length > 1) { e.preventDefault(); onNote(note) } }} enterKeyHint="send" autoComplete="off" /><button type="submit" className="rond" aria-label="Ajouter" disabled={!text.trim()} onPointerDown={(e) => e.preventDefault()}><Plus size={24} weight="bold" /></button></form>
+  if (!suggest) return form
+  return <div className="plan-saisie">
+    {ideas.length > 0 && <div className="glisse plan-idees" role="group" aria-label="Propositions">{ideas.map((s) => <button type="button" key={s.label} className="pastille" onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()} onClick={() => take(s)}><span className="sr">Ajouter </span>{s.label}{s.quantity && <span className="doux">{s.quantity}</span>}</button>)}</div>}
+    {form}
+  </div>
 }
 
 export function useList(groupId: string, listId: string) {
@@ -36,11 +46,13 @@ export function useList(groupId: string, listId: string) {
   // Jamais ouverte sur ce téléphone et pas de réseau : l'accueil en a gardé une copie.
   const base = read.data ?? (read.isError && read.error.status === 0 ? known.data?.find((l) => l.id === listId) : undefined)
   const data = base && show(base)
-  const send = (item: { id: string; label: string }, op: Pick<ListOp, 'kind' | 'value'>) => enqueue({ group: groupId, list: listId, item: item.id, label: item.label, me, ...op })
-  const move = useQuick()
+  const send = (item: { id: string; label: string }, op: Pick<ListOp, 'kind' | 'value' | 'quantity'>) => enqueue({ group: groupId, list: listId, item: item.id, label: item.label, me, ...op })
+  const move = useQuick(); const habits = useGet<KnownItem[]>(`/groupes/${groupId}/articles-connus`)
   return {
     q: { data, error: read.error, isPending: read.isPending, isError: read.isError && !data, refetch: read.refetch }, me, path, listId,
-    add: (label: string) => send({ id: newId(), label }, { kind: 'add' }),
+    add: (label: string, quantity?: string | null) => send({ id: newId(), label }, { kind: 'add', quantity }),
+    suggest: (text: string) => (!data || data.kind === 'taches' ? [] : suggest(text, habits.data ?? [], CATALOG[data.kind], data.items.filter((i) => !i.done).map((i) => i.label))),
+    addAll: (items: { label: string; quantity: string | null }[]) => enqueue(...items.map((i) => ({ group: groupId, list: listId, item: newId(), me, kind: 'add' as const, ...i }))),
     take: (i: ListItem, value: boolean) => send(i, { kind: 'take', value }),
     done: (i: ListItem, value: boolean) => send(i, { kind: 'done', value }),
     move: (i: ListItem, afterItemId: string | null) => move(() => optimistic<List>(path, (l) => { const rest = l.items.filter((x) => x.id !== i.id); rest.splice(afterItemId ? rest.findIndex((x) => x.id === afterItemId) + 1 : 0, 0, i); return { ...l, items: rest } }, () => api('PATCH', `${path}/articles/${i.id}`, { afterItemId }))),
@@ -96,11 +108,11 @@ export function Items({ list, data, foot }: { list: ListActions; data: List; foo
 
 /** Une liste entière posée dans la page d'une soirée. */
 export function ListCard({ groupId, summary }: { groupId: string; summary: ListSummary }) {
-  const list = useList(groupId, summary.id); const l = list.q.data ?? summary
+  const list = useList(groupId, summary.id); const [note, setNote] = useState<string | null>(null); const l = list.q.data ?? summary
   return (
     <section className="pile">
       <Link className="ligne" to={`/g/${groupId}/listes/${summary.id}`} style={{ minHeight: 44 }}><h2 className="pousse">{l.title}</h2><span className="doux num">{l.total ? `${l.done} sur ${l.total}` : 'Vide'}</span><CaretRight size={18} weight="bold" className="doux" /></Link>
-      {list.q.isPending ? <Loading rows={1} height={120} /> : !list.q.data ? <Failed error={list.q.error!} retry={() => void list.q.refetch()} /> : <><OfflineNote listId={summary.id} /><Items list={list} data={list.q.data} foot={<BurstField label="Ajouter un article" onAdd={list.add} />} /></>}
+      {list.q.isPending ? <Loading rows={1} height={120} /> : !list.q.data ? <Failed error={list.q.error!} retry={() => void list.q.refetch()} /> : <><OfflineNote listId={summary.id} /><Items list={list} data={list.q.data} foot={<BurstField label="Ajouter un article" onAdd={list.add} onNote={setNote} suggest={list.suggest} />} /><NoteSheet note={note} items={list.q.data.items} onAdd={list.addAll} onClose={() => setNote(null)} /></>}
     </section>
   )
 }

@@ -21,10 +21,10 @@ function Flow({ onClose }: { onClose: () => void }) {
   const [groupId, setGroupId] = useState(() => me.groups.find((g) => g.id === here)?.id ?? (me.groups.length === 1 ? me.groups[0]!.id : null))
   const group = me.groups.find((g) => g.id === groupId)
   /** Ferme, retire ?creer de l'adresse, puis va éventuellement voir ce qui vient d'être créé. */
-  const leave = (to?: string) => {
+  const leave = (to?: string, state?: { note: boolean }) => {
     onClose()
     if (params.has('creer')) { for (const k of ['creer', 'groupe', 'jour']) params.delete(k); nav({ pathname: loc.pathname, search: params.toString() }, { replace: true }) }
-    if (to) nav(to)
+    if (to) nav(to, { state })
   }
   const expense = (g: string) => leave(`/g/${g}/comptes?ajouter=1`)
   const choose = (k: Kind) => { if (k === 'depense' && group) expense(group.id); else setKind(k) }
@@ -43,7 +43,7 @@ function Flow({ onClose }: { onClose: () => void }) {
         {me.groups.length > 1 && <div className="ligne"><GroupDot group={group} /><strong className="pousse coupe">{group.name}</strong><Button look="creux" short onClick={() => setGroupId(null)}>Changer</Button></div>}
         {kind === 'evenement' ? <EventForm group={group} day={day} onDone={(e) => leave(`/g/${group.id}/e/${e.id}`)} />
           : kind === 'sondage' ? <PollForm group={group} onDone={(p) => leave(`/g/${group.id}/sondages/${p.id}`)} />
-            : <ListForm key={group.id} groupId={group.id} onDone={(l) => leave(`/g/${group.id}/listes/${l.id}`)} />}
+            : <ListForm key={group.id} groupId={group.id} onDone={(l, note) => leave(`/g/${group.id}/listes/${l.id}`, { note })} />}
       </div>
     </Sheet>
   )

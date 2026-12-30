@@ -5,13 +5,14 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
-import { merge, overlay, type ListOp } from '../../client/src/lib/attente-regles.ts'
+import { merge, nextBatch, overlay, type ListOp } from '../../client/src/lib/attente-regles.ts'
 
 const dir = mkdtempSync(join(tmpdir(), 'attroupe-l-'))
 process.env.ATTROUPE_DATA_DIR = dir
 delete process.env.ATTROUPE_DB
 const { app } = await import('../app.ts')
-const { insert, now, uid } = await import('../lib/db.ts')
+const { all, insert, now, run, uid } = await import('../lib/db.ts')
+const { flushAll } = await import('../lib/lots.ts')
 const { hash, newToken } = await import('../lib/crypto.ts')
 const server = app.listen(0)
 await new Promise((ok) => server.once('listening', ok))
@@ -63,14 +64,35 @@ test('un ajout renvoyé après une coupure ne fait pas de doublon', async () => 
   assert.equal((await call(zoe, 'POST', `/api/groupes/${other.id}/listes/${l2.id}/articles`, { id, label: 'Vin' })).status, 409)
   assert.equal((await call(marie, 'POST', url, { id: 'nimporte', label: 'Vin' })).status, 400)
 })
+test('note collée : un lot, une fois, une notification', async () => {
+  const l = (await call(marie, 'POST', `${G}/listes`, { title: 'Note' })).body, url = `${G}/listes/${l.id}/articles/lot`
+  flushAll(); run('DELETE FROM notifications')
+  const items = Array.from({ length: 12 }, (_, i) => ({ id: crypto.randomUUID(), label: `Article ${i + 1}`, ...(i ? {} : { quantity: '2 kg' }) }))
+  assert.equal((await call(marie, 'POST', url, { items })).status, 201); const again = await call(marie, 'POST', url, { items })
+  assert.deepEqual(again.body.items.map((i: any) => i.label), items.map((i) => i.label)); assert.equal(again.body.items[0].quantity, '2 kg')
+  flushAll(); assert.deepEqual(all('SELECT title FROM notifications WHERE user_id = ?', paul.id).map((n) => n.title), ['marie a ajouté 12 articles'])
+  const many = () => Array.from({ length: 100 }, () => ({ id: crypto.randomUUID(), label: 'x' }))
+  for (let i = 0; i < 4; i++) assert.equal((await call(marie, 'POST', url, { items: many() })).status, 201)
+  assert.equal((await call(marie, 'POST', url, { items: many() })).status, 409); assert.equal((await call(marie, 'GET', `${G}/listes/${l.id}`)).body.total, 412)
+  assert.equal((await call(zoe, 'POST', url, { items: many() })).status, 404); assert.equal((await call(marie, 'POST', url, { items: [] })).status, 400)
+})
+test('articles connus : ceux du groupe seulement, les plus utilisés d\'abord', async () => {
+  const l = (await call(paul, 'POST', `${G}/listes`, { title: 'Habitudes' })).body
+  for (const label of ['Tofu fumé', 'tofu fumé', 'Kombucha']) await call(paul, 'POST', `${G}/listes/${l.id}/articles`, { label })
+  const known = (await call(marie, 'GET', `${G}/articles-connus`)).body as { label: string; uses: number }[]
+  assert.equal(known.find((k) => k.label.toLowerCase() === 'tofu fumé')!.uses, 2); assert.ok(known.some((k) => k.label === 'Kombucha'))
+  assert.equal((await call(zoe, 'GET', `${G}/articles-connus`)).status, 404); assert.ok(!(await call(zoe, 'GET', `/api/groupes/${other.id}/articles-connus`)).body.some((k: any) => k.label === 'Kombucha'))
+})
 test('file d\'attente : fusion et affichage', () => {
   const me = { id: 'm' } as any; let n = 0
   const op = (kind: ListOp['kind'], item: string, value?: boolean, more: Partial<ListOp> = {}): ListOp => ({ id: `o${++n}`, user: 'u', group: 'g', list: 'l', item, label: item, me, kind, value, ...more })
   const kinds = (o: ListOp[]) => o.map((x) => `${x.kind}:${x.item}:${x.value}`)
   assert.deepEqual(kinds(merge(merge([], op('done', 'a', true)), op('done', 'a', false))), ['done:a:false'])
-  const flying = op('done', 'a', true); assert.equal(merge([flying], op('done', 'a', false), flying.id).length, 2)
+  const flying = op('done', 'a', true); assert.equal(merge([flying], op('done', 'a', false), new Set([flying.id])).length, 2)
   assert.deepEqual(merge(merge([op('add', 'x')], op('done', 'x', true)), op('remove', 'x')), [])
   assert.deepEqual(kinds(merge([op('add', 'x', undefined, { tried: true }), op('done', 'x', true)], op('remove', 'x'))), ['add:x:undefined', 'remove:x:undefined'])
+  const queue = [op('add', 'a'), op('add', 'b'), op('add', 'c', undefined, { list: 'autre' }), op('done', 'a', true)]
+  assert.deepEqual([nextBatch(queue, 'u').length, nextBatch(queue.slice(2), 'u').length, nextBatch(queue.slice(3), 'u').length, nextBatch(queue, 'autre').length], [2, 1, 1, 0])
   const list = { id: 'l', items: [{ id: 'a', label: 'a', quantity: null, takenBy: null, done: false, position: 1 }, { id: 'b', label: 'b', quantity: null, takenBy: null, done: false, position: 2 }] } as any
   const seen = overlay(list, [op('done', 'a', true), op('remove', 'b'), op('add', 'c'), op('take', 'c', true), op('done', 'z', true, { list: 'autre' })])
   assert.deepEqual([seen.items.map((i: any) => i.id), seen.total, seen.done, seen.untaken], [['a', 'c'], 2, 1, 0])

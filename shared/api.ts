@@ -129,6 +129,8 @@ export type ListKind = 'courses' | 'affaires' | 'taches'
 export interface ListItem { id: Id; label: string; quantity: string | null; takenBy: MemberRef | null; done: boolean; position: number }
 /** `over` : tout est fait, ou l'événement est passé ou annulé. */
 export interface ListSummary { id: Id; groupId: Id; eventId: Id | null; eventTitle: string | null; eventStartsAt: string | null; over: boolean; title: string; kind: ListKind; total: number; done: number; untaken: number }
+/** Article déjà utilisé dans le groupe, et combien de fois. */
+export interface KnownItem { label: string; uses: number }
 export interface List extends ListSummary { items: ListItem[] }
 export interface Task {
   id: Id; groupId: Id; eventId: Id | null; eventTitle: string | null; title: string; details: string | null

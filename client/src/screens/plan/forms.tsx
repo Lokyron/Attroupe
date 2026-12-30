@@ -101,12 +101,12 @@ export function EventChoice({ groupId, value, current, onChange }: { groupId: st
   const events = (useGet<EventSummary[]>(`/groupes/${groupId}/evenements?du=${today()}`).data ?? []).filter((e) => e.status !== 'cancelled' && e.id !== current?.id)
   return <Select label="Pour une soirée ?" value={value} onChange={onChange} options={[{ value: '', label: 'Non, liste indépendante' }, ...(current ? [{ value: current.id, label: current.title }] : []), ...events.map((e) => ({ value: e.id, label: `${e.title}, ${dayLabel(e.startsAt, true).toLowerCase()}` }))]} />
 }
-export function ListForm({ groupId, eventId, onDone }: { groupId: string; /** Créée depuis une soirée : le lien est déjà choisi. */ eventId?: string; onDone: (l: List) => void }) {
+export function ListForm({ groupId, eventId, onDone }: { groupId: string; /** Créée depuis une soirée : le lien est déjà choisi. */ eventId?: string; /** `note` : ouvrir ensuite la liste pour y coller une note. */ onDone: (l: List, note: boolean) => void }) {
   const [title, setTitle] = useState(''); const [kind, setKind] = useState<ListKind>('courses'); const [template, setTemplate] = useState(''); const [event, setEvent] = useState(eventId ?? '')
-  const save = useSend(() => api<List>('POST', `/groupes/${groupId}/listes`, { title: title.trim(), kind, eventId: event || null, ...(template ? { template } : {}) }), { done: 'Liste créée', refreshes: [`/groupes/${groupId}/listes`, `/groupes/${groupId}/evenements`, '/moi/listes'], onSuccess: onDone })
+  const save = useSend((_note: boolean) => api<List>('POST', `/groupes/${groupId}/listes`, { title: title.trim(), kind, eventId: event || null, ...(template ? { template } : {}) }), { done: 'Liste créée', refreshes: [`/groupes/${groupId}/listes`, `/groupes/${groupId}/evenements`, '/moi/listes'], onSuccess: onDone })
   const pick = (t: (typeof TEMPLATES)[number]) => { if (!title.trim() || TEMPLATES.some((x) => x.title === title)) setTitle(t.title); setTemplate(t.value); setKind(t.kind) }
   return (
-    <form className="plan-form" onSubmit={submit(() => save.mutate())}>
+    <form className="plan-form" onSubmit={submit(() => save.mutate(false))}>
       <Field label="Nom de la liste" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Courses de samedi" maxLength={120} required autoComplete="off" enterKeyHint="done" />
       {!eventId && <EventChoice groupId={groupId} value={event} onChange={setEvent} />}
       <More label="Modèle et type de liste">
@@ -114,6 +114,7 @@ export function ListForm({ groupId, eventId, onDone }: { groupId: string; /** Cr
         <Segmented label="Type de liste" value={kind} onChange={setKind} options={KINDS} />
       </More>
       <Button type="submit" wide busy={save.isPending} disabled={!title.trim()}>Créer la liste</Button>
+      <Button wide look="creux" disabled={!title.trim() || save.isPending} onClick={() => save.mutate(true)}>Créer et coller une note</Button>
     </form>
   )
 }
