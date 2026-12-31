@@ -1,6 +1,6 @@
 import { Check, Minus, Plus } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
-import type { Currency, EventDetail, EventSummary, Expense, ExpenseInput, Group, SplitMode } from '../../../../shared/api.ts'
+import type { Currency, EventDetail, EventSummary, Expense, ExpenseInput, Group, OfficialRate, SplitMode } from '../../../../shared/api.ts'
 import { api, buzz, useGet, useGroup, useSend } from '../../lib/api.ts'
 import { exponentOf, money, parseMoney, plural, today } from '../../lib/format.ts'
 import { Button, Failed, Field, Area, Loading, Segmented, Select, Sheet } from '../../ui/kit.tsx'
@@ -27,6 +27,7 @@ const parseRate = (t: string) => {
   const m = /^(\d{1,6})(?:[.,](\d{0,6}))?$/.exec(t.replace(/\s/g, ''))
   return m ? Number(m[1]) * 1_000_000 + Number((m[2] ?? '').padEnd(6, '0')) : 0
 }
+const rateText = (ppm: number) => (ppm / 1e6).toFixed(6).replace(/\.?0+$/, '').replace('.', ',')
 const plain = (minor: number, currency: string) => { const x = exponentOf(currency); return (minor / 10 ** x).toFixed(x).replace('.', ',') }
 
 export function ExpenseSheet({ open, onClose, groupId, eventId, expense }: { open: boolean; onClose: () => void; groupId: string; eventId?: string; expense?: Expense }) {
@@ -52,7 +53,8 @@ function Form({ group, eventId, expense, onClose }: { group: Group; eventId?: st
   const [weights, setWeights] = useState<Record<string, number>>(() => Object.fromEntries(expense?.shares.map((s) => [s.member.id, s.weight]) ?? []))
   const [exact, setExact] = useState<Record<string, string>>(() => Object.fromEntries(expense?.splitMode === 'exact' ? expense.shares.map((s) => [s.member.id, plain(s.shareMinor, expense.currency)]) : []))
   const [currency, setCurrency] = useState(expense?.currency ?? '')
-  const [rate, setRate] = useState(expense && expense.currency !== expense.targetCurrency ? String(expense.ratePpm / 1e6).replace('.', ',') : '')
+  /* Taux tapé à la main ou déjà enregistré : il ne vaut que pour ces deux devises. Sinon, le taux officiel. */
+  const [typed, setTyped] = useState(expense && expense.currency !== expense.targetCurrency ? { pair: `${expense.currency}>${expense.targetCurrency}`, text: rateText(expense.ratePpm) } : null)
   const [date, setDate] = useState(expense?.spentOn ?? today())
   const [event, setEvent] = useState(expense ? expense.eventId ?? '' : eventId ?? '')
   const [note, setNote] = useState(expense?.note ?? '')
@@ -68,7 +70,18 @@ function Form({ group, eventId, expense, onClose }: { group: Group; eventId?: st
   const cur = currency || target
   const total = parseMoney(amount, cur)
   const foreign = cur !== target
+  const pair = `${cur}>${target}`
+  const official = useGet<OfficialRate>(foreign && date ? `/taux?de=${cur}&vers=${target}&jour=${date}` : null)
+  const officialPpm = foreign ? official.data?.ratePpm ?? 0 : 0
+  const mine = typed?.pair === pair ? typed.text : null
+  const rate = mine ?? (officialPpm ? rateText(officialPpm) : '')
   const ppm = foreign ? parseRate(rate) : 1_000_000
+  const rateHint = [
+    official.isLoading ? 'Recherche du taux officiel.'
+      : !officialPpm ? 'Pas de taux officiel pour cette devise ou cette date. Indique-le.'
+        : ppm === officialPpm ? `Taux officiel de la Banque centrale européenne du ${new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' }).format(new Date(`${official.data!.day}T12:00:00`))}.` : 'Taux personnalisé.',
+    total && ppm ? `Soit ${money(convert(total, cur, target, ppm), target)}.` : '',
+  ].filter(Boolean).join(' ')
 
   const ids = [...chosen].sort((a, b) => a.localeCompare(b))
   const own = total === null ? ids.map(() => 0)
@@ -82,7 +95,7 @@ function Form({ group, eventId, expense, onClose }: { group: Group; eventId?: st
       : !ids.length ? 'Choisis au moins une personne.'
         : unreadable ? 'Un montant est illisible.'
           : rest !== 0 ? (rest > 0 ? `Reste ${money(rest, cur)} à répartir.` : `${money(-rest, cur)} en trop.`)
-            : foreign && !ppm ? 'Indique le taux de change.'
+            : foreign && !ppm ? (official.isLoading ? 'Recherche du taux officiel.' : 'Indique le taux de change.')
               : !date ? 'Choisis la date.'
                 : null
 
@@ -105,14 +118,14 @@ function Form({ group, eventId, expense, onClose }: { group: Group; eventId?: st
         <label className="sh-montant">
           <span className="sr">Montant</span>
           <input inputMode="decimal" autoComplete="off" enterKeyHint="next" placeholder="0" ref={first} value={amount} onChange={(e) => setAmount(e.target.value)} size={Math.max(1, amount.length)} />
-          <select aria-label="Devise" value={cur} onChange={(e) => { setCurrency(e.target.value); setRate('') }}>
+          <select aria-label="Devise" value={cur} onChange={(e) => setCurrency(e.target.value)}>
             {(currencies.data?.map((c) => c.code) ?? [cur]).map((c) => <option key={c}>{c}</option>)}
           </select>
         </label>
         {foreign && (
-          <Field label={`1 ${cur} vaut combien de ${target}`} inputMode="decimal" autoComplete="off" value={rate} onChange={(e) => setRate(e.target.value)}
-            hint={total && ppm ? `Soit ${money(convert(total, cur, target, ppm), target)}` : undefined} />
+          <Field label={`1 ${cur} vaut combien de ${target}`} inputMode="decimal" autoComplete="off" value={rate} onChange={(e) => setTyped({ pair, text: e.target.value })} hint={rateHint} />
         )}
+        {officialPpm > 0 && ppm !== officialPpm && <div className="sh-choix"><button type="button" className="pastille" onClick={() => setTyped(null)}>Utiliser le taux officiel</button></div>}
         <Field label="Pour quoi" value={label} maxLength={160} enterKeyHint="done" placeholder="Courses, essence, pizzas" onChange={(e) => setLabel(e.target.value)} />
       </div>
 

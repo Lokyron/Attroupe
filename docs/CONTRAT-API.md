@@ -76,6 +76,7 @@ Orga = auteur, co-organisateur ou admin du groupe. Création : 201.
 | PATCH, DELETE …/messages/:m | body ; auteur (ou admin pour supprimer) | Message |
 | PUT …/messages/:m/reaction | emoji (bascule) | Message |
 | GET /devises | | Currency[] |
+| GET /taux?de&vers&jour | codes de devise, jour ; taux de référence de la BCE (90 derniers jours, dernier jour publié si week-end) | OfficialRate, champs null si indisponible |
 | GET, POST /groupes/:g/depenses?evenement= ; GET, PATCH, DELETE …/:d | ExpenseInput ; auteur, payeur ou admin ; 409 `comptes.clos` | Expense[] ; Expense |
 | GET /groupes/:g/soldes?evenement= | | Balances |
 | GET, POST /groupes/:g/remboursements?evenement= | toMembershipId, fromMembershipId? (moi), amountMinor, currency, settledOn?, eventId?, note? | Settlement[] ; Settlement |

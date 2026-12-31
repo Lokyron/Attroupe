@@ -162,6 +162,8 @@ export interface Contact { userId: Id; displayName: string; avatarUrl: string | 
 
 // ---------- Dépenses
 export interface Currency { code: string; name: string; symbol: string; exponent: number }
+/** Taux de référence de la BCE. `day` : jour de publication. Null si aucun taux officiel n'est disponible. */
+export interface OfficialRate { ratePpm: number | null; day: string | null }
 export type SplitMode = 'equal' | 'weights' | 'exact'
 export interface Expense {
   id: Id; groupId: Id; eventId: Id | null; eventTitle: string | null; label: string; spentOn: string
