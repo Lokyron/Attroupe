@@ -1,5 +1,5 @@
 #!/bin/bash
-# Voie de secours, sans passer par GitHub (la voie normale est dans README.md, « Mettre à jour le serveur »).
+# Voie de secours, sans passer par GitHub.
 # Met la version de ce dossier en production sur le serveur, à lancer depuis le Mac relié au réseau de la maison.
 # L'image est construite avant : docker buildx build --platform linux/amd64 -t attroupe-mobile:prod --load . && docker save attroupe-mobile:prod | gzip -1 > <archive>
 # Usage : ATTROUPE_HOTE=utilisateur@adresse ATTROUPE_CLE=~/.ssh/ma_cle docs/mise-a-jour.sh <archive.tgz>
