@@ -1,4 +1,6 @@
 // Suspendre, supprimer et rétablir un compte. Rien n'est effacé pour de bon avant la fin de la corbeille.
+import { syncList } from '../lib/brevo.ts'
+import { config } from '../lib/config.ts'
 import { hashPassword, newToken } from '../lib/crypto.ts'
 import { all, get, insert, now, run, tx, update, type Row } from '../lib/db.ts'
 import { emit, journal, myGroups } from '../lib/domain.ts'
@@ -91,3 +93,15 @@ export async function purgeAccounts(): Promise<void> {
   for (const f of files) await removeFile(f)
 }
 addJob({ name: 'purge-comptes', everyMs: 3_600_000, run: purgeAccounts })
+
+/** Inscrits à qui on peut écrire : adresse confirmée, compte ni suspendu ni supprimé. */
+export const contactEmails = (): string[] =>
+  all('SELECT email FROM users WHERE email_verified_at IS NOT NULL AND deleted_at IS NULL AND suspended_at IS NULL').map((u) => u.email as string)
+/** Sans ATTROUPE_BREVO_LISTE, rien ne part. Une base vide ne vide pas la liste. */
+export async function syncContacts(): Promise<void> {
+  const emails = contactEmails()
+  if (!config.brevoKey || !config.brevoList || !emails.length) return
+  const r = await syncList(config.brevoKey, config.brevoList, emails)
+  if (r.added || r.removed) console.log(`[liste Brevo] ${r.added} ajout(s), ${r.removed} retrait(s), ${r.total} contact(s)`)
+}
+addJob({ name: 'liste-brevo', everyMs: 3_600_000, run: syncContacts })

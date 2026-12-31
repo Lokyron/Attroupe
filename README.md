@@ -7,7 +7,7 @@ Dates, courses, comptes et photos de la bande. Réécriture complète à partir 
     docker compose --profile demo up -d demo   # compte « theo » et faux amis actifs pendant 4 h
     docker compose down              # arrêter ; ajouter -v efface aussi les données
 
-Réglages (`.env`) : `ATTROUPE_PORT`, `ATTROUPE_BASE_URL` (adresse publique, sert aux liens d'invitation et d'agenda), `ATTROUPE_TRUST_PROXY=1` derrière un proxy, `ATTROUPE_BREVO_API_KEY` et `ATTROUPE_MAIL_FROM` pour les e-mails (sinon écrits dans les journaux), `ATTROUPE_IMMICH_ALLOW_PRIVATE=1` pour un Immich du réseau local. Installation sur l'écran d'accueil, hors-ligne et notifications push demandent HTTPS hors de localhost.
+Réglages (`.env`) : `ATTROUPE_PORT`, `ATTROUPE_BASE_URL` (adresse publique, sert aux liens d'invitation et d'agenda), `ATTROUPE_TRUST_PROXY=1` derrière un proxy, `ATTROUPE_BREVO_API_KEY` et `ATTROUPE_MAIL_FROM` pour les e-mails (sinon écrits dans les journaux), `ATTROUPE_BREVO_LISTE` (nom d'une liste de contacts Brevo tenue à jour toutes les heures avec les adresses confirmées ; à ne régler que sur un seul serveur, car les adresses absentes de sa base sortent de la liste), `ATTROUPE_IMMICH_ALLOW_PRIVATE=1` pour un Immich du réseau local. Installation sur l'écran d'accueil, hors-ligne et notifications push demandent HTTPS hors de localhost.
 
 - `client/` React et Vite ; `server/` Node 24, Express, SQLite ; `shared/api.ts` contrat commun
 - `docs/IDENTITE.md` charte, `docs/FRONT.md` règles d'interface, `docs/CONTRAT-API.md` API, `brand/` logos

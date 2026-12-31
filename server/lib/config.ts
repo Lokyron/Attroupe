@@ -21,6 +21,7 @@ export const config = {
   secret: secret(),
   brevoKey: process.env.ATTROUPE_BREVO_API_KEY || null,
   mailFrom: process.env.ATTROUPE_MAIL_FROM || null,
+  brevoList: process.env.ATTROUPE_BREVO_LISTE?.trim() || null,
   googleId: (process.env.GOOGLE_CLIENT_SECRET && process.env.GOOGLE_CLIENT_ID) || null,
   googleSecret: process.env.GOOGLE_CLIENT_SECRET || null,
   trustProxy: process.env.ATTROUPE_TRUST_PROXY === '1',
