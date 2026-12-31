@@ -13,6 +13,8 @@ RUN npm ci --omit=dev --no-audit --no-fund
 
 FROM node:24-alpine
 WORKDIR /app
+# Lit les photos que sharp ne décode pas (HEIC des téléphones, JPEG XL…) : server/lib/files.ts
+RUN apk add --no-cache imagemagick imagemagick-heic imagemagick-jxl imagemagick-jp2
 ENV NODE_ENV=production ATTROUPE_DATA_DIR=/data PORT=3000
 RUN mkdir /data && chown node:node /data
 COPY --from=deps /app/node_modules ./node_modules

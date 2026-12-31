@@ -172,7 +172,7 @@ export function groupResourceRoutes(group: Router): void {
     void removeFile(req.group.cover_file)
     changed(req.group.id)
   }
-  group.put('/couverture', requireAdmin, upload(15, 1).single('file'), async (req, res) => {
+  group.put('/couverture', requireAdmin, upload(40, 1).single('file'), async (req, res) => {
     if (!req.file) throw new HttpError(400, 'fichier.manquant', 'Choisis une image à envoyer.')
     const image = await saveImage(req.file.path, 1600).finally(() => removeFile(req.file!.filename))
     setCover(req, image.file)

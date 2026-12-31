@@ -1,6 +1,8 @@
 # Règles de l'interface
 
-Une app de téléphone, tenue d'une main, 360 à 430 px de large. Aucune media query de mise en page : sur ordinateur elle reste dans son cadre.
+Une app de téléphone, tenue d'une main, 360 à 430 px de large. Aucune media query de mise en page dans les écrans.
+
+**Sur ordinateur**, une interface à part : menu à gauche, agenda du mois en grand, messages en deux volets, colonnes. Elle vit dans `client/src/bureau/` et n'est chargée que si `lib/ordi.ts` reconnaît un ordinateur (fenêtre d'au moins 1024 px, souris, ni téléphone ni tablette). Une fenêtre plus étroite montre l'app du téléphone dans son cadre. Tout style d'ordinateur commence par `.ordi` ou `.or-` : il ne doit jamais changer le téléphone. Un nouvel écran marche sur les deux sans rien faire, dans une colonne centrée ; on n'ajoute une mise en page d'ordinateur que si elle sert.
 
 - Lis `docs/IDENTITE.md`, `client/src/styles.css`, `client/src/ui/*.tsx`, `client/src/lib/*.ts`, `client/src/App.tsx`, `shared/api.ts`, `docs/CONTRAT-API.md`.
 - Chaque écran est un `<Screen>` ; `back` donne le repli ; `tabs` pour Accueil, Agenda, Messages, Groupes. L'action principale est en bas, dans `footer`, sous le pouce. Pas de menu burger, pas de modale centrée, pas de tableau : tout formulaire ou menu est une `<Sheet>`.

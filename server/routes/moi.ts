@@ -79,7 +79,7 @@ export function accountRoutes(app: Express): void {
     closeSession(req, res)
     res.json({ ok: true })
   })
-  app.put('/api/moi/avatar', upload(10, 1).single('file'), async (req, res) => {
+  app.put('/api/moi/avatar', upload(40, 1).single('file'), async (req, res) => {
     if (!req.file) throw new HttpError(400, 'fichier.manquant', 'Choisis une image à envoyer.')
     const image = await saveImage(req.file.path, 512, true).finally(() => removeFile(req.file!.filename))
     update('users', { avatar_file: image.file }, 'id = ?', req.user.id)

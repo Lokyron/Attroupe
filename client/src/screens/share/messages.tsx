@@ -1,6 +1,6 @@
 import { NotePencil, PencilSimple, Trash } from '@phosphor-icons/react'
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, NavLink, useNavigate, useParams } from 'react-router-dom'
 import type { Contact, Conversation, GroupSummary } from '../../../../shared/api.ts'
 import { api, useGet, useMyself, useSend } from '../../lib/api.ts'
 import { ago } from '../../lib/format.ts'
@@ -36,7 +36,7 @@ export function MessagesPage() {
                     const group = me.groups.find((g) => g.id === c.groupId)
                     return (
                       <li key={`${c.type}${c.id}`}>
-                        <Link to={pathOf(c)} className={`sh-conv${c.unread ? ' sh-nonlu' : ''}`}>
+                        <NavLink to={pathOf(c)} className={`sh-conv${c.unread ? ' sh-nonlu' : ''}`}>
                           {c.type === 'direct' ? <Avatar person={{ displayName: c.title, avatarUrl: c.avatarUrl }} size={52} /> : <GroupMark group={group} />}
                           <span className="pousse">
                             <span className="ligne"><strong className="coupe pousse">{c.title}</strong><time className="petit" dateTime={c.activityAt}>{ago(c.activityAt)}</time></span>
@@ -46,7 +46,7 @@ export function MessagesPage() {
                             </span>
                             {group && <span className="petit doux coupe sh-groupe-nom">{group.name}</span>}
                           </span>
-                        </Link>
+                        </NavLink>
                       </li>
                     )
                   })}

@@ -243,7 +243,7 @@ function Bubble({ m, first, last, group, onMenu, onReply, onReact, onJump }: {
   }
   useEffect(() => () => clearTimeout(g.current?.timer), [])
   const down = (e: RPointerEvent<HTMLDivElement>) => {
-    if (m.deleted || e.button !== 0) return
+    if (m.deleted || e.button !== 0 || e.pointerType === 'mouse') return // à la souris : clic droit ou bouton au survol
     eaten.current = false
     g.current = { x: e.clientX, y: e.clientY, dx: 0, axis: '', timer: setTimeout(() => { eaten.current = true; g.current = null; buzz(); onMenu() }, 450) }
   }

@@ -77,17 +77,18 @@ export function GroupScreen() {
     <Screen title={group.name} back="/groupes" header={
       <header className="tete sirop gr-tete" style={sirop(group.color)}><Back to="/groupes" /><span className="pousse" />
         <Link className="rond" to={`/g/${g}/reglages`} aria-label="Réglages du groupe"><GearSix size={24} weight="bold" /></Link></header>}>
-      <div className="pile-l">
+      <div className="pile-l gr-groupe">
         <div className="sirop gr-hero" style={sirop(group.color)}>
           {group.coverUrl && <img className="gr-couverture" src={group.coverUrl} alt="" />}
           <div className="ligne marge"><h1 className="pousse">{group.name}</h1>{group.emoji && <span className="gr-emoji" aria-hidden="true">{group.emoji}</span>}</div>
           <Link className="gr-bande marge" to={`/g/${g}/membres`} aria-label={`Voir les ${members.length} membres`}>
-            <Crowd people={members} avoid={group.color} size={38} max={7} />
+            <Crowd people={members.slice(0, 6)} avoid={group.color} size={38} />
             <strong>{plural(members.length, 'membre')}</strong>
           </Link>
         </div>
-        {members.length === 1 && group.myRole === 'admin' && <div className="marge"><Link className="btn large" to={`/g/${g}/membres?inviter`}><UserPlus size={22} weight="bold" />Faire venir la bande</Link></div>}
-        {next && <div className="marge"><h2 className="sr">Prochain événement</h2><EventTicket event={next} hero /></div>}
+        {members.length === 1 && group.myRole === 'admin' && <div className="marge gr-inviter"><Link className="btn large" to={`/g/${g}/membres?inviter`}><UserPlus size={22} weight="bold" />Faire venir la bande</Link></div>}
+        {next && <div className="marge gr-prochain"><h2 className="sr">Prochain événement</h2><EventTicket event={next} hero /></div>}
+        <div className="pile-l gr-annexe">
         <nav className="marge gr-tuiles" aria-label="Dans ce groupe">
           <Link className="gr-tuile gr-large gr-comptes" to={`/g/${g}/comptes`}><Wallet size={28} weight="fill" /><span><strong>Comptes</strong>
             <span className="num">{balance > 0 ? `On te doit ${money(balance, group.currency)}` : balance < 0 ? `Tu dois ${money(-balance, group.currency)}` : 'Qui a payé quoi'}</span></span></Link>
@@ -101,6 +102,7 @@ export function GroupScreen() {
           <Row onClick={() => setThreads(true)} chevron icon={<ChatsCircle size={26} weight="fill" />} title="Discussions" detail={unread ? plural(unread, 'message non lu', 'messages non lus') : 'Parler de tout et du reste'} />
           <Row to={`/g/${g}/disponibilites`} icon={<CalendarCheck size={26} weight="fill" />} title="Trouver une date" detail="Voir qui est libre et quand" />
         </Block></div>
+        </div>
         <Events g={g} />
       </div>
       <Threads g={g} open={threads} onClose={() => setThreads(false)} />

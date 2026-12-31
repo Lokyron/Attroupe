@@ -17,7 +17,7 @@ export function AvailabilityScreen() {
   const slots = day && q.data ? q.data.slots.filter((s) => dayOf(s.startsAt) <= day.day && dayOf(new Date(Date.parse(s.endsAt) - 1)) >= day.day) : []
   const keep = (d: string) => setKept(kept.includes(d) ? kept.filter((x) => x !== d) : [...kept, d].sort())
   const chosen = kept.length === 1 ? kept[0]! : focus
-  const footer = !known ? undefined : kept.length > 1 ? <Button wide onClick={() => setSheet('poll')}>Lancer un sondage avec {kept.length} jours</Button> : chosen ? <Button wide onClick={() => setSheet('event')}>Créer une soirée, {dayLabel(chosen, true).toLowerCase()}</Button> : <p className="doux">Touche un jour pour voir qui est libre.</p>
+  const footer = !known ? undefined : kept.length > 1 ? <Button wide onClick={() => setSheet('poll')}>Lancer un sondage avec {kept.length} jours</Button> : chosen ? <Button wide onClick={() => setSheet('event')}>Créer une soirée, {dayLabel(chosen, true).toLowerCase()}</Button> : <p className="doux">Choisis un jour pour voir qui est libre.</p>
   return (
     <GroupScreen title="Qui est libre" footer={footer}>
       {(group) => <div className="plan-corps pile-l" style={sirop(group.color)}>

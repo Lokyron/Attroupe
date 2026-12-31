@@ -13,7 +13,7 @@ function Plate({ group }: { group: GroupSummary }) {
     <Link className="sirop gr-aplat" style={sirop(group.color)} to={`/g/${group.id}`}>
       <span className="ligne"><h2 className="pousse">{group.name}</h2>{group.emoji && <span className="gr-emoji" aria-hidden="true">{group.emoji}</span>}</span>
       <span>{plural(group.memberCount, 'membre')}{group.myRole === 'admin' && ', tu es admin'}</span>
-      <Crowd people={members} avoid={group.color} size={36} label={members.length ? undefined : plural(group.memberCount, 'membre')} />
+      <Crowd people={members.slice(0, 8)} avoid={group.color} size={36} label={members.length ? undefined : plural(group.memberCount, 'membre')} />
     </Link>
   )
 }

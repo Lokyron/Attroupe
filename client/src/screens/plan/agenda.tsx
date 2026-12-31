@@ -8,15 +8,15 @@ import { Block, Button, Empty, Failed, IconButton, Loading, Row, Screen, Segment
 import { sirop } from '../../ui/people.tsx'
 import { daysOf, mondayOf, useSwipe, WeekHead } from './bits.tsx'
 
-interface Entry { id: string; to: string; title: string; detail: string; hour: string; first: string; last: string; at: string; group?: GroupSummary; event?: EventSummary }
+export interface Entry { id: string; to: string; title: string; detail: string; hour: string; first: string; last: string; at: string; group?: GroupSummary; event?: EventSummary }
 type View = 'mois' | 'semaine' | 'liste'
 // Se souvient de la vue et du jour quand on revient d'une soirée.
-const memory = { view: 'mois' as View, day: '', filter: '' }
-const monthStart = (day: string) => `${day.slice(0, 7)}-01`
-const shiftMonth = (day: string, n: number) => { const d = new Date(`${monthStart(day)}T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 10) }
-const monthName = (day: string) => { const s = new Intl.DateTimeFormat('fr-FR', { month: 'long', ...(day.slice(0, 4) === today().slice(0, 4) ? {} : { year: 'numeric' }), timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`)); return s.charAt(0).toUpperCase() + s.slice(1) }
+export const memory = { view: 'mois' as View, day: '', filter: '' }
+export const monthStart = (day: string) => `${day.slice(0, 7)}-01`
+export const shiftMonth = (day: string, n: number) => { const d = new Date(`${monthStart(day)}T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 10) }
+export const monthName = (day: string) => { const s = new Intl.DateTimeFormat('fr-FR', { month: 'long', ...(day.slice(0, 4) === today().slice(0, 4) ? {} : { year: 'numeric' }), timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`)); return s.charAt(0).toUpperCase() + s.slice(1) }
 
-function useEntries(from: string, to: string, filter: string) {
+export function useEntries(from: string, to: string, filter: string) {
   const me = useMyself(); const events = useGet<EventSummary[]>(`/moi/evenements?du=${from}&au=${to}`); const slots = useGet<PersonalEvent[]>(`/moi/agenda?du=${from}&au=${to}`)
   const list: Entry[] = []
   for (const e of events.data ?? []) {
@@ -70,23 +70,27 @@ function Week({ day, setDay, filter }: { day: string; setDay: (d: string) => voi
     </div>
   )
 }
-function Upcoming({ filter }: { filter: string }) {
+export function Upcoming({ filter }: { filter: string }) {
   const [span, setSpan] = useState(90); const from = today(); const x = useEntries(from, addDays(from, span), filter)
   const days = [...new Set(x.list.map((e) => (e.first < from ? from : e.first)))].sort()
   if (x.failed) return <Failed error={x.failed.error!} retry={() => void x.failed!.refetch()} />
   if (x.pending) return <Loading rows={5} />
-  return <>{days.length ? days.map((d) => <DayBlock key={d} day={d} entries={x.list.filter((e) => (e.first < from ? from : e.first) === d)} />) : <Empty title="Rien à venir" text="Touche le + pour proposer une soirée." />}{span < 360 && <div className="marge"><Button wide look="creux" onClick={() => setSpan(span + 90)}>Voir plus loin</Button></div>}</>
+  return <>{days.length ? days.map((d) => <DayBlock key={d} day={d} entries={x.list.filter((e) => (e.first < from ? from : e.first) === d)} />) : <Empty title="Rien à venir" text="Propose une soirée avec le bouton +." />}{span < 360 && <div className="marge"><Button wide look="creux" onClick={() => setSpan(span + 90)}>Voir plus loin</Button></div>}</>
+}
+/** Un seul filtre à la fois : tout, un groupe, ou l'agenda perso. */
+export function AgendaPills({ filter, onChange }: { filter: string; onChange: (f: string) => void }) {
+  const me = useMyself(); const pill = (id: string, label: string, dot?: React.ReactNode) => <button type="button" key={id} className="pastille" aria-pressed={filter === id} onClick={() => onChange(filter === id ? '' : id)}>{dot}{label}</button>
+  return <div className="glisse" role="group" aria-label="Filtrer">{pill('', 'Tout')}{me.groups.map((g) => pill(g.id, g.name, <span className="plan-point" style={sirop(g.color)} />))}{pill('perso', 'Perso', <span className="plan-point" />)}</div>
 }
 export function AgendaScreen() {
   const me = useMyself(); const nav = useNavigate(); const [s, set] = useState({ ...memory, day: memory.day || today() })
   const patch = (p: Partial<typeof memory>) => { Object.assign(memory, s, p); set({ ...memory }) }
   const filter = s.filter === 'perso' || me.groups.some((g) => g.id === s.filter) ? s.filter : ''
-  const pill = (id: string, label: string, dot?: React.ReactNode) => <button type="button" key={id} className="pastille" aria-pressed={filter === id} onClick={() => patch({ filter: filter === id ? '' : id })}>{dot}{label}</button>
   return (
     <Screen title="Agenda" big tabs actions={<IconButton label="Mon agenda perso" onClick={() => nav('/moi/agenda-perso')}><UserCircleGear size={28} /></IconButton>}>
       <div className="pile">
         <div className="marge"><Segmented label="Affichage" value={s.view} onChange={(view) => patch({ view })} options={[{ value: 'mois', label: 'Mois' }, { value: 'semaine', label: 'Semaine' }, { value: 'liste', label: 'Liste' }]} /></div>
-        <div className="glisse" role="group" aria-label="Filtrer">{pill('', 'Tout')}{me.groups.map((g) => pill(g.id, g.name, <span className="plan-point" style={sirop(g.color)} />))}{pill('perso', 'Perso', <span className="plan-point" />)}</div>
+        <AgendaPills filter={filter} onChange={(f) => patch({ filter: f })} />
         <div className="pile-l">{s.view === 'mois' ? <Month day={s.day} setDay={(day) => patch({ day })} filter={filter} /> : s.view === 'semaine' ? <Week day={s.day} setDay={(day) => patch({ day })} filter={filter} /> : <Upcoming filter={filter} />}</div>
       </div>
     </Screen>

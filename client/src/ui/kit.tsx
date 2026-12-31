@@ -1,8 +1,9 @@
-import { CaretLeft, CaretRight } from '@phosphor-icons/react'
+import { CaretLeft, CaretRight, X } from '@phosphor-icons/react'
 import { createContext, useContext, useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import type { ApiFailure } from '../lib/api.ts'
+import { useDesktop } from '../lib/ordi.ts'
 import { Crowd, type Person } from './people.tsx'
 
 export const Direction = createContext<'avant' | 'arriere' | 'aucun'>('aucun')
@@ -50,9 +51,9 @@ export function Row({ to, onClick, icon, title, detail, end, chevron = !!to }: {
 export const Block = ({ children }: { children: ReactNode }) => <div className="bloc">{children}</div>
 export const Section = ({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) => <section className="section marge"><header><h2>{title}</h2>{action}</header>{children}</section>
 
-/** Feuille montante, tirée vers le bas pour fermer. Tous les formulaires et menus passent par elle. */
+/** Feuille montante, tirée vers le bas pour fermer ; fenêtre centrée sur ordinateur. Tous les formulaires et menus passent par elle. */
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null); const from = useRef<number | null>(null); const close = useRef(onClose); close.current = onClose
+  const desk = useDesktop(); const ref = useRef<HTMLDivElement>(null); const from = useRef<number | null>(null); const close = useRef(onClose); close.current = onClose
   useEffect(() => {
     if (!open) return
     const before = document.activeElement as HTMLElement | null
@@ -74,7 +75,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
     <div ref={ref} className="feuille" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} style={{ outline: 0 }}>
       <div className="poignee" onPointerDown={(e) => { from.current = e.clientY; e.currentTarget.setPointerCapture(e.pointerId) }} onPointerMove={(e) => move(e.clientY)}
         onPointerUp={(e) => { const d = e.clientY - (from.current ?? e.clientY); from.current = null; if (d > 90) onClose(); else if (ref.current) ref.current.style.transform = '' }} />
-      <header><h2>{title}</h2></header><div className="contenu">{children}</div>
+      <header><h2>{title}</h2>{desk && <IconButton label="Fermer" onClick={onClose}><X size={22} weight="bold" /></IconButton>}</header><div className="contenu">{children}</div>
     </div>
   </>, document.getElementById('telephone')!)
 }

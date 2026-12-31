@@ -84,7 +84,7 @@ export function EventScreen() {
           {!off && <Crowd people={e.going} size={46} max={6} more={guests} avoid={group.color} label={e.going.length ? `${e.expected} attendus : ${e.going.map((p) => p.displayName).join(', ')}${guests ? ` et ${plural(guests, 'invité')}` : ''}` : 'Personne pour le moment'} />}
         </div>}
         <nav ref={centerCurrent} className="glisse plan-onglets" aria-label="Rubriques de la soirée">{tabs.map(([v, label, n]) => <button type="button" key={v} className="pastille" aria-current={view === v ? 'page' : undefined} onClick={(ev) => { ev.currentTarget.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); show(v) }}>{label}{n}</button>)}</nav>
-        {infos && <div className="pile-l" style={{ paddingTop: 10 }}>
+        {infos && <div className="pile-l plan-infos" style={{ paddingTop: 10 }}>
           <section className="marge pile">
             <h2>{off ? "Cette soirée n'aura pas lieu" : e.expected ? `${plural(e.expected, 'personne attendue', 'personnes attendues')}${e.capacity ? ` pour ${e.capacity} places` : ''}` : 'Personne pour le moment'}</h2>
             {!off && e.capacity !== null && e.expected >= e.capacity && <p className="plan-note">{e.expected > e.capacity ? "Il y a plus de monde que de places. Vois avec l'organisation." : "C'est complet. Tu peux quand même répondre."}</p>}

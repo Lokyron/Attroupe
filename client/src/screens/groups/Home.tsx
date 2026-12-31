@@ -65,9 +65,12 @@ export function HomeScreen() {
             <Link to="/groupes?nouveau"><span className="gr-rond gr-plus"><Plus size={26} weight="bold" /></span><span>Nouveau</span></Link>
           </nav>
           {home.isPending ? <Loading rows={3} height={110} /> : home.isError && !h ? <Failed error={home.error} retry={() => void home.refetch()} /> : h && <>
+            <div className="pile-l gr-principal">
             {next && <div className="marge"><h2 className="sr">Prochain événement</h2><EventTicket event={next} hero /></div>}
             {later.length > 0 && <section><h2 className="marge gr-titre">Ensuite</h2><div className="glisse">{later.map((e) => <div key={e.id} className="gr-suivant"><EventTicket event={e} /></div>)}</div></section>}
             {calm && <Empty title="Rien à l'horizon" text="Propose une date, la bande suivra." action={<Button onClick={() => nav(`/?creer=${Date.now()}`, { replace: true })}>Proposer quelque chose</Button>} />}
+            </div>
+            <div className="pile-l gr-annexe">
             <OpenLists nameOf={nameOf} dot={(id) => groupOf(id) && <GroupDot group={groupOf(id)!} size={40} />} />
             {h.toBring.length > 0 && <Section title="Tu apportes"><Block>{h.toBring.map((b) => <Row key={b.item.id} to={`/g/${b.groupId}/listes/${b.listId}`} title={b.item.quantity ? `${b.item.label}, ${b.item.quantity}` : b.item.label} detail={b.eventTitle ?? b.listTitle} />)}</Block></Section>}
             {h.myTasks.length > 0 && <Section title="À faire"><Block>{h.myTasks.map((t) => <TaskRow key={t.id} task={t} group={nameOf(t.groupId)} />)}</Block></Section>}
@@ -87,6 +90,7 @@ export function HomeScreen() {
                 {m.album.coverUrl && <img src={m.album.coverUrl} alt="" />}
                 <span><strong>{m.album.title}</strong>Il y a {plural(m.yearsAgo, 'an')}</span>
               </Link>))}</div></section>}
+            </div>
           </>}
         </>}
       </div>

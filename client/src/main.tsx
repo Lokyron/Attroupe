@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { App } from './App.tsx'
 import { queryClient } from './lib/api.ts'
+import { useDesktop } from './lib/ordi.ts'
 
 // Liens de l'ancienne version (e-mails, notifications, raccourcis) : /#/groupe/<g>/evenement/<e> devient /g/<g>/e/<e>.
 const old = /^#\/(?:groupe\/([\w-]+)(?:\/(evenement|fil|liste|albums|depenses)(?:\/([\w-]+))?)?)?/.exec(location.hash)
@@ -17,4 +18,5 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) void navigator.service
 // L'administration est une page d'ordinateur à part : l'application du téléphone ne la télécharge jamais.
 const Admin = lazy(() => import('./admin/Admin.tsx'))
 const admin = /^\/admin(\/|$)/.test(location.pathname)
-createRoot(document.getElementById('root')!).render(<QueryClientProvider client={queryClient}><BrowserRouter>{admin ? <Suspense><Admin /></Suspense> : <div id="telephone"><App /></div>}</BrowserRouter></QueryClientProvider>)
+const Frame = () => <div id="telephone" className={useDesktop() ? 'ordi' : undefined}><App /></div>
+createRoot(document.getElementById('root')!).render(<QueryClientProvider client={queryClient}><BrowserRouter>{admin ? <Suspense><Admin /></Suspense> : <Frame />}</BrowserRouter></QueryClientProvider>)

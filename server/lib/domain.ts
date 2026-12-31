@@ -6,7 +6,9 @@ import { deliver } from './deliver.ts'
 import { recordPresence } from './mesures.ts'
 
 // ---------- Projections communes
-export const avatarUrl = (u: Row) => (u.avatar_file ? mediaUrl('avatar', u.id, 'thumb') : null)
+/** L'adresse change avec le fichier : sinon le navigateur garde l'ancienne photo jusqu'à 12 h. */
+const fresh = (url: string, file: string) => `${url}&v=${file.slice(0, 8)}`
+export const avatarUrl = (u: Row) => (u.avatar_file ? fresh(mediaUrl('avatar', u.id, 'thumb'), u.avatar_file) : null)
 const REF = `SELECT m.id, m.user_id, m.status, u.display_name, u.avatar_file FROM memberships m JOIN users u ON u.id = m.user_id`
 const toRef = (r: Row): MemberRef => ({ id: r.id, userId: r.user_id, displayName: r.display_name, avatarUrl: avatarUrl({ id: r.user_id, avatar_file: r.avatar_file }), former: r.status !== 'active' })
 /** Référence d'un membre ; la portée du groupe est obligatoire. */
@@ -20,7 +22,7 @@ export const memberRefs = (groupId: string) => new Map(all(`${REF} WHERE m.group
 export const activeMembers = (groupId: string) => all("SELECT * FROM memberships WHERE group_id = ? AND status = 'active'", groupId)
 export function groupSummary(g: Row, m: Row): GroupSummary {
   return {
-    id: g.id, name: g.name, emoji: g.emoji, color: g.color, coverUrl: g.cover_file ? mediaUrl('cover', g.id) : null,
+    id: g.id, name: g.name, emoji: g.emoji, color: g.color, coverUrl: g.cover_file ? fresh(mediaUrl('cover', g.id), g.cover_file) : null,
     currency: g.currency, timeZone: g.time_zone, myRole: m.role, myMembershipId: m.id,
     memberCount: get("SELECT count(*) n FROM memberships WHERE group_id = ? AND status = 'active'", g.id)!.n,
   }
