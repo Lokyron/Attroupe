@@ -256,3 +256,6 @@ export interface AdminTicket {
 }
 export interface AdminTicketDetail extends AdminTicket { body: string; context: string | null; files: TicketFile[]; thread: TicketPost[]; linked: { id: Id; number: number; title: string }[]; history: { id: Id; who: string; text: string; createdAt: string }[] }
 export interface AdminLogEntry { id: Id; login: string; text: string; createdAt: string }
+export interface AdminAnnouncementPreset { id: string; label: string; subject: string; text: string; html: string }
+export interface AdminAnnouncementInfo { recipients: number; configured: boolean; adminEmail: string; presets: AdminAnnouncementPreset[] }
+export interface AdminAnnouncementResult { mode: 'test' | 'all'; total: number; sent: number; failed: number }

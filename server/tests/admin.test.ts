@@ -45,7 +45,7 @@ const active = (m: string) => get('SELECT status, role FROM memberships WHERE id
 
 test('cloison : un compte n’administre pas, un administrateur n’entre dans aucun groupe', async () => {
   assert.equal(entry.status, 200); assert.match(entry.cookie, /Path=\/api\/admin/); assert.match(entry.cookie, /HttpOnly/); assert.match(entry.cookie, /SameSite=Strict/)
-  for (const [m, u] of [['GET', 'session'], ['GET', 'stats'], ['GET', 'direct'], ['GET', 'comptes'], ['GET', 'groupes'], ['GET', 'corbeille'], ['GET', 'demandes'], ['GET', 'historique'], ['GET', 'admins'], ['POST', 'admins'], ['POST', '2fa'], ['POST', 'email'], ['DELETE', `comptes/${paul.id}`], ['PUT', `comptes/${paul.id}/suspension`], ['POST', `groupes/${g.id}/restauration`]] as const)
+  for (const [m, u] of [['GET', 'session'], ['GET', 'stats'], ['GET', 'direct'], ['GET', 'annonces'], ['POST', 'annonces'], ['GET', 'comptes'], ['GET', 'groupes'], ['GET', 'corbeille'], ['GET', 'demandes'], ['GET', 'historique'], ['GET', 'admins'], ['POST', 'admins'], ['POST', '2fa'], ['POST', 'email'], ['DELETE', `comptes/${paul.id}`], ['PUT', `comptes/${paul.id}/suspension`], ['POST', `groupes/${g.id}/restauration`]] as const)
     for (const who of [nobody, marie, { cookie: marie.cookie.replace('attroupe=', 'attroupe_admin=') }]) assert.equal((await call(who, m, `/api/admin/${u}`)).status, 401, `${m} ${u}`)
   for (const u of ['/api/moi', `/api/groupes/${g.id}`, `/api/groupes/${g.id}/fils`, `/api/groupes/${g.id}/listes`]) for (const who of [chef, { cookie: chef.cookie.replace('attroupe_admin', 'attroupe') }]) assert.equal((await call(who, 'GET', u)).status, 401, u)
   assert.equal((await call(nobody, 'POST', '/api/admin/connexion', { email: 'marie@exemple.test', password: PASS })).status, 401)
@@ -108,6 +108,21 @@ test('statistiques justes, sans contenu ; personnes en ligne', async () => {
   const list = (await call(chef, 'GET', '/api/admin/groupes?tri=activite')).body; assert.deepEqual([list.rows[0].name, list.rows[0].members], ['Copains', 3]); assert.deepEqual(Object.keys(list.rows[0]).sort(), ['createdAt', 'id', 'lastActivityAt', 'members', 'name'])
   assert.equal((await call(chef, 'GET', '/api/admin/comptes?q=%25')).body.total, 0); assert.equal((await call(chef, 'GET', '/api/admin/comptes?q=mari&tri=vu')).body.total, 1)
   assert.ok((await call(chef, 'GET', '/api/admin/historique')).body.length >= 6)
+})
+test('annonces : lecture, envoi de test et envoi à tous', async () => {
+  run('UPDATE users SET email_verified_at = ? WHERE id IN (?, ?)', now(), marie.id, paul.id)
+  const info = await call(chef, 'GET', '/api/admin/annonces')
+  assert.equal(info.status, 200)
+  assert.equal(info.body.recipients, 2)
+  assert.equal(info.body.adminEmail, 'chef@exemple.test')
+  assert.equal(info.body.presets[0].id, 'annonce-v2')
+  assert.ok(!/\{\{\s*(unsubscribe|mirror)\s*\}\}/.test(info.body.presets[0].html))
+
+  const testSend = await call(chef, 'POST', '/api/admin/annonces', { mode: 'test', subject: 'Test', text: 'Bonjour' })
+  assert.deepEqual([testSend.status, testSend.body], [200, { mode: 'test', total: 1, sent: 1, failed: 0 }])
+
+  const allSend = await call(chef, 'POST', '/api/admin/annonces', { mode: 'all', subject: 'Nouvelle version', text: 'Salut', html: '<p>Salut</p>' })
+  assert.deepEqual([allSend.status, allSend.body], [200, { mode: 'all', total: 2, sent: 2, failed: 0 }])
 })
 test('mot de passe administrateur et déconnexion', async () => {
   assert.equal((await call(chef, 'POST', '/api/admin/mot-de-passe', { current: 'faux', password: 'un-nouveau-secret' })).status, 403)

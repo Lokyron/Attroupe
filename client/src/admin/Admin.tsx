@@ -1,5 +1,5 @@
 import './admin.css'
-import { ChartBar, ClockCounterClockwise, EnvelopeSimple, ShieldCheck, Trash as Bin, User, UsersThree } from '@phosphor-icons/react'
+import { ChartBar, ClockCounterClockwise, EnvelopeSimple, Megaphone, ShieldCheck, Trash as Bin, User, UsersThree } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Navigate, NavLink, Route, Routes } from 'react-router-dom'
@@ -9,6 +9,7 @@ import { Button } from '../ui/kit.tsx'
 import { Wordmark } from '../ui/logo.tsx'
 import { Toaster } from '../ui/toast.tsx'
 import { Admins, Invitation, Login } from './Access.tsx'
+import { Announcements } from './Announcements.tsx'
 import { Dashboard } from './Dashboard.tsx'
 import { Accounts, Groups, History, Trash } from './People.tsx'
 import { Tickets } from './Tickets.tsx'
@@ -18,9 +19,9 @@ function Space({ me }: { me: AdminMe }) {
   const leave = useSend(() => api('POST', '/admin/deconnexion'), { refreshes: ['/rien'], onSuccess: () => { queryClient.removeQueries({ queryKey: ['admin'] }); queryClient.setQueryData(['admin', 'session'], null) } })
   const tab = (to: string, label: string, Icon: typeof User, badge = 0) => <NavLink to={to} end={to === '/admin'}><Icon size={22} weight="bold" />{label}{badge > 0 && <span className="adm-badge" aria-label={`${badge} nouvelles`}>{badge}</span>}</NavLink>
   return <div className="adm">
-    <aside><Wordmark size={24} /><nav aria-label="Administration">{tab('/admin', 'Tableau de bord', ChartBar)}{tab('/admin/demandes', 'Demandes', EnvelopeSimple, live?.newTickets)}{tab('/admin/comptes', 'Comptes', User)}{tab('/admin/groupes', 'Groupes', UsersThree)}{tab('/admin/corbeille', 'Corbeille', Bin)}{tab('/admin/historique', 'Historique', ClockCounterClockwise)}{tab('/admin/administrateurs', 'Administrateurs', ShieldCheck)}</nav>
+    <aside><Wordmark size={24} /><nav aria-label="Administration">{tab('/admin', 'Tableau de bord', ChartBar)}{tab('/admin/demandes', 'Demandes', EnvelopeSimple, live?.newTickets)}{tab('/admin/annonces', 'Annonces', Megaphone)}{tab('/admin/comptes', 'Comptes', User)}{tab('/admin/groupes', 'Groupes', UsersThree)}{tab('/admin/corbeille', 'Corbeille', Bin)}{tab('/admin/historique', 'Historique', ClockCounterClockwise)}{tab('/admin/administrateurs', 'Administrateurs', ShieldCheck)}</nav>
       <footer><p>{me.email}</p><button type="button" onClick={() => leave.mutate()}>Me déconnecter</button></footer></aside>
-    <div className="adm-corps"><Routes><Route path="/admin" element={<Dashboard live={live} />} /><Route path="/admin/demandes" element={<Tickets me={me} />} /><Route path="/admin/demandes/:id" element={<Tickets me={me} />} /><Route path="/admin/comptes" element={<Accounts />} /><Route path="/admin/groupes" element={<Groups />} /><Route path="/admin/corbeille" element={<Trash />} /><Route path="/admin/historique" element={<History />} /><Route path="/admin/administrateurs" element={<Admins me={me} />} /><Route path="*" element={<Navigate to="/admin" replace />} /></Routes></div>
+    <div className="adm-corps"><Routes><Route path="/admin" element={<Dashboard live={live} />} /><Route path="/admin/demandes" element={<Tickets me={me} />} /><Route path="/admin/demandes/:id" element={<Tickets me={me} />} /><Route path="/admin/annonces" element={<Announcements />} /><Route path="/admin/comptes" element={<Accounts />} /><Route path="/admin/groupes" element={<Groups />} /><Route path="/admin/corbeille" element={<Trash />} /><Route path="/admin/historique" element={<History />} /><Route path="/admin/administrateurs" element={<Admins me={me} />} /><Route path="*" element={<Navigate to="/admin" replace />} /></Routes></div>
   </div>
 }
 export default function Admin() {

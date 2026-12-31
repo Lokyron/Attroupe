@@ -16,13 +16,14 @@ export function deliver(d: Delivery): void {
   if (u) void sendMail(u.email, d.title, `${d.title}\n${d.body}\n\n${config.baseUrl}${d.link}`)
 }
 /** Sans clé Brevo, l'e-mail est écrit dans les journaux du conteneur (pratique en local). */
-export async function sendMail(to: string, subject: string, text: string): Promise<void> {
-  if (!config.brevoKey || !config.mailFrom) { console.log(`[e-mail non envoyé, Brevo absent] à ${to} : ${subject}\n${text}`); return }
+export async function sendMail(to: string, subject: string, text: string, html?: string): Promise<boolean> {
+  if (!config.brevoKey || !config.mailFrom) { console.log(`[e-mail non envoyé, Brevo absent] à ${to} : ${subject}\n${text}`); return true }
   try {
     const r = await fetch('https://api.brevo.com/v3/smtp/email', {
       method: 'POST', headers: { 'api-key': config.brevoKey, 'content-type': 'application/json' }, signal: AbortSignal.timeout(10_000),
-      body: JSON.stringify({ sender: { name: 'Attroupe', email: config.mailFrom }, to: [{ email: to }], subject, textContent: text }),
+      body: JSON.stringify({ sender: { name: 'Attroupe', email: config.mailFrom }, to: [{ email: to }], subject, textContent: text, ...(html ? { htmlContent: html } : {}) }),
     })
-    if (!r.ok) console.error('[e-mail] Brevo a répondu', r.status)
-  } catch (e) { console.error('[e-mail]', (e as Error).message) }
+    if (!r.ok) { console.error('[e-mail] Brevo a répondu', r.status); return false }
+    return true
+  } catch (e) { console.error('[e-mail]', (e as Error).message); return false }
 }

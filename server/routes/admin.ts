@@ -10,6 +10,7 @@ import { addJob } from '../lib/jobs.ts'
 import { recordPresence } from '../lib/mesures.ts'
 import { platformStats } from '../lib/statistiques.ts'
 import { quote } from '../lib/textes.ts'
+import { adminAnnouncementRoutes } from './admin-annonces.ts'
 import { adminTicketRoutes } from './admin-demandes.ts'
 import { adminEntry, adminPeople, log, requirePlatformAdmin } from './admins.ts'
 import { deleteAccount, identityOf, restoreAccount, setSuspended } from './comptes.ts'
@@ -88,5 +89,6 @@ export function adminRoutes(app: Express): void {
   app.get('/api/admin/historique', (_req, res) => res.json(all('SELECT id, admin_login login, text, created_at createdAt FROM admin_log ORDER BY created_at DESC, rowid DESC LIMIT 200')))
 
   adminTicketRoutes(app)
+  adminAnnouncementRoutes(app)
 }
 addJob({ name: 'presence', everyMs: 60_000, run: () => { recordPresence(online().users); run('DELETE FROM presence WHERE at < ?', new Date(Date.now() - 800 * 864e5).toISOString()) } })
