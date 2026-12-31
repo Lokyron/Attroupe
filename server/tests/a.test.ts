@@ -117,6 +117,8 @@ test('événement, présence, sondage converti, accueil', async () => {
 
   const home = await ok(bob.c, 'GET', '/api/moi/accueil')
   assert.equal(home.nextEvents.length, 2)
+  // « Mon anniv » vu par un autre : la carte doit dire de qui.
+  assert.ok(home.nextEvents.every((x: any) => x.author.userId === alice.me.id && x.author.displayName))
   await ok(alice.c, 'DELETE', `/api/groupes/${g}/evenements/${e.id}`)
   assert.equal((await bob.c('PUT', `/api/groupes/${g}/evenements/${e.id}/ma-presence`, { status: 'no' })).body.error.code, 'evenement.annule')
   await ok(bob.c, 'GET', '/api/moi/export')

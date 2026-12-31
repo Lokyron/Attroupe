@@ -5,7 +5,7 @@ import type { EventSummary, ListSummary, PollSummary } from '../../../../shared/
 import { useGet, useMyself } from '../../lib/api.ts'
 import { countdown, dayLabel, eventWhen, plural } from '../../lib/format.ts'
 import { Block, Button, Empty, Failed, Loading, Row, Sheet } from '../../ui/kit.tsx'
-import { Crowd, sirop } from '../../ui/people.tsx'
+import { Avatar, Crowd, sirop } from '../../ui/people.tsx'
 import { isPast, More, useGroupSummary } from './bits.tsx'
 import { ListForm, PollForm } from './forms.tsx'
 import { ListCard, Progress } from './list-items.tsx'
@@ -18,6 +18,8 @@ export function EventTicket({ event: e, hero }: { event: EventSummary; hero?: bo
   return (
     <Link to={`/g/${e.groupId}/e/${e.id}`} className={`billet plan-billet${hero ? ' hero' : ''}${off ? ' annule' : ' sirop'}`} style={group && sirop(group.color)}>
       <h2>{e.title}</h2>
+      {/* Absent des réponses gardées hors réseau par une version précédente. */}
+      {e.author && <p className="plan-auteur"><Avatar person={e.author} size={hero ? 30 : 26} avoid={group?.color} /><span>Créé par <strong>{e.author.userId === me.id ? 'toi' : e.author.displayName}</strong></span></p>}
       <p className="quand">{eventWhen(e)}</p>
       {place && <p>{place}</p>}
       {!off && e.myPresence === null && !isPast(e) && <p><strong>À toi de répondre</strong></p>}

@@ -16,6 +16,7 @@ function summary(row: Row, me: Row, refs = memberRefs(row.group_id), answers = a
   return {
     id: row.id, groupId: row.group_id, title: row.title, startsAt: row.starts_at, endsAt: row.ends_at, allDay: !!row.all_day,
     timeZone: row.time_zone, locationName: row.location_name, status: row.status,
+    author: refs.get(row.created_by)!,
     going: by('yes').map((a) => refs.get(a.membership_id)!), maybeCount: by('maybe').length, noCount: by('no').length,
     expected: by('yes').reduce((n, a) => n + 1 + a.guests, 0),
     myPresence: answers.find((a) => a.membership_id === me.id)?.status ?? null,
@@ -35,7 +36,7 @@ export function eventDetail(row: Row, me: Row): EventDetail {
     ...summary(row, me, refs, answers),
     description: row.description, locationAddress: row.location_address, arrivalNote: row.arrival_note, capacity: row.capacity,
     currency: row.currency ?? get('SELECT currency FROM groups WHERE id = ?', row.group_id)!.currency,
-    host: row.host_id ? refs.get(row.host_id)! : null, author: refs.get(row.created_by)!,
+    host: row.host_id ? refs.get(row.host_id)! : null,
     organizers: all('SELECT membership_id FROM event_organizers WHERE event_id = ? AND group_id = ?', row.id, row.group_id).map((o) => refs.get(o.membership_id)!),
     attendances: answers.map((a): Attendance => ({ member: refs.get(a.membership_id)!, status: a.status, guests: a.guests, comment: a.comment })),
     noAnswer: [...refs.values()].filter((r) => !r.former && !answered.has(r.id)),

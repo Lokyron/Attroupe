@@ -71,6 +71,7 @@ export interface EventSummary {
   id: Id; groupId: Id; title: string; startsAt: string; endsAt: string | null
   allDay: boolean; timeZone: string; locationName: string | null
   status: 'published' | 'cancelled'
+  author: MemberRef // qui l'a créé : « Mon anniv » ne dit pas de qui
   going: MemberRef[]; maybeCount: number; noCount: number; expected: number // oui + invités
   myPresence: Presence | null
 }
@@ -78,7 +79,7 @@ export interface Attendance { member: MemberRef; status: Presence; guests: numbe
 export interface EventDetail extends EventSummary {
   description: string | null; locationAddress: string | null; arrivalNote: string | null
   capacity: number | null; currency: string
-  host: MemberRef | null; author: MemberRef; organizers: MemberRef[]
+  host: MemberRef | null; organizers: MemberRef[]
   attendances: Attendance[]; noAnswer: MemberRef[]
   canEdit: boolean; threadId: Id; closed: boolean
   counts: { lists: number; itemsTotal: number; itemsDone: number; tasksOpen: number; expenses: number; albums: number; unread: number }
