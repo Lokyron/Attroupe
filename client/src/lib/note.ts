@@ -43,12 +43,12 @@ export function splitQuantity(text: string): { label: string; quantity: string |
 const MARK = /^(?:[-–—•*·◦▪▫‣○●►➢]+\s+|[•◦▪‣●►➢]|(\[[xX✓✔]\]|[☑✓✔✅])\s*|\[\s?\]\s*|[☐⬜□]\s*|\d{1,3}[.)]\s+)/u
 export function parseNote(text: string): NoteLine[] {
   return text.split(/\r\n|[\r\n\u2028\u2029]/).flatMap((line) => {
-    let s = line.replace(/[\u200B-\u200D\uFEFF\uFE0F]/g, '').replace(/[\s\u00A0]+/g, ' ').trim(); let checked = false
+    let s = line.replace(/\u200B|\u200C|\u200D|\uFEFF|\uFE0F/g, '').replace(/[\s\u00A0]+/g, ' ').trim(); let checked = false
     const title = /^#{1,6}\s+/.exec(s); if (title) s = s.slice(title[0].length)
     for (let m = MARK.exec(s); m; m = MARK.exec(s)) { if (m[1]) checked = true; s = s.slice(m[0].length) }
     s = s.replace(/^~~(.*)~~$/, (_, x: string) => { checked = true; return x }).replace(/^\*\*(.*)\*\*$/, '$1').trim()
     if (!/[\p{L}\p{N}]/u.test(s)) return []
-    const heading = !!title || /:$/.test(s)
+    const heading = !!title || s.endsWith(':')
     return [{ raw: s, ...(heading ? { label: capital(s.replace(/\s*:$/, '')).slice(0, 200), quantity: null } : (({ label, quantity }) => ({ label: label.slice(0, 200), quantity }))(splitQuantity(s))), checked, heading }]
   })
 }

@@ -1,7 +1,7 @@
 import { useParams } from 'react-router-dom'
 import type { GroupStats, JournalEntry, MemberRef, TrashItem } from '../../../../shared/api.ts'
 import { api, useGet, useGroup, useSend } from '../../lib/api.ts'
-import { ago, dayLabel, dayOf, money, plural, time } from '../../lib/format.ts'
+import { dayLabel, dayOf, money, plural, time } from '../../lib/format.ts'
 import { Block, Button, Empty, Failed, Loading, Row, Screen, Section } from '../../ui/kit.tsx'
 import { Avatar, colorOf, sirop } from '../../ui/people.tsx'
 import './groups.css'

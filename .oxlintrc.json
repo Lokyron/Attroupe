@@ -1,0 +1,20 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "react"],
+  "categories": { "correctness": "error" },
+  "env": { "builtin": true, "browser": true, "node": true },
+  "ignorePatterns": ["node_modules", "client/dist", "data"],
+  "rules": {
+    "no-var": "error",
+    "prefer-const": "error",
+    "react/rules-of-hooks": "error",
+    // Écriture compacte du projet : « test ? a() : b() » comme instruction.
+    "no-unused-expressions": ["error", { "allowShortCircuit": true, "allowTernary": true }],
+    // Effets volontairement joués une seule fois.
+    "react/exhaustive-deps": "off",
+    // Règles du compilateur React, que le projet n'utilise pas.
+    "react/purity": "off",
+    "react/refs": "off",
+    "react/set-state-in-effect": "off"
+  }
+}

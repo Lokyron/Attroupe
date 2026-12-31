@@ -13,6 +13,7 @@
     "build": "vite build client",
     "start": "node server/index.ts",
     "seed": "node server/seed.ts",
+    "lint": "oxlint --deny-warnings",
     "typecheck": "tsc --noEmit",
     "test": "node --test 'server/tests/**/*.test.ts'"
   },
@@ -37,6 +38,7 @@
     "@types/react-dom": "^19.3.0",
     "@types/web-push": "^3.6.4",
     "@vitejs/plugin-react": "^6.4.0",
+    "oxlint": "^1.100.0",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

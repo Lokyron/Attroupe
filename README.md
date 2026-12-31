@@ -11,7 +11,7 @@ Réglages (`.env`) : `ATTROUPE_PORT`, `ATTROUPE_BASE_URL` (adresse publique, ser
 
 - `client/` React et Vite ; `server/` Node 24, Express, SQLite ; `shared/api.ts` contrat commun
 - `docs/IDENTITE.md` charte, `docs/FRONT.md` règles d'interface, `docs/CONTRAT-API.md` API, `brand/` logos
-- `npm test`, `npm run typecheck`
+- `npm run lint`, `npm run typecheck`, `npm test` : lancés par GitHub à chaque envoi sur `V2` et sur chaque pull request
 
 ## Mettre à jour le serveur
 
