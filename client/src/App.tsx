@@ -15,14 +15,16 @@ import { Toaster } from './ui/toast.tsx'
 
 /** [chemin, écran]. Les écrans des onglets passent `tabs` à <Screen>. */
 export type RouteList = [path: string, screen: ComponentType][]
-/** Interface d'ordinateur : le téléphone ne la télécharge jamais. */
-const Bureau = lazy(() => import('./bureau/Bureau.tsx').catch((e: unknown) => {
-  // Page restée ouverte pendant une mise à jour : ce fichier a changé de nom, on recharge une seule fois.
+/** Page restée ouverte pendant une mise à jour : ce fichier a changé de nom, on recharge une seule fois. */
+const stale = (e: unknown) => {
   const last = Number(sessionStorage.getItem('attroupe-recharge') ?? 0)
   if (Date.now() - last < 60_000) throw e
   sessionStorage.setItem('attroupe-recharge', String(Date.now())); location.reload()
   return new Promise<never>(() => {})
-}))
+}
+/** Interface d'ordinateur et page de présentation : le téléphone ne les télécharge jamais. */
+const Bureau = lazy(() => import('./bureau/Bureau.tsx').catch(stale))
+const Vitrine = lazy(() => import('./bureau/Vitrine.tsx').catch(stale))
 const TABS = ['/', '/agenda', '/messages', '/groupes']
 
 function TabBar({ onPlus }: { onPlus: () => void }) {
@@ -50,6 +52,7 @@ export function App() {
     <Suspense fallback={splash}><Bureau me={me.data} list={list} onCreate={() => setCreating(true)} /></Suspense>
     <CreateSheet open={creating} onClose={() => setCreating(false)} /><Toaster />
   </Direction.Provider>
+  if (desk && !me.data && loc.pathname === '/bienvenue') return <Suspense fallback={splash}><Vitrine /></Suspense>
   return (
     <Direction.Provider value={sens}>
       <Routes location={loc} key={loc.pathname}>{list.map(([path, C]) => <Route key={path} path={path} element={<C />} />)}<Route path="*" element={<Navigate to={me.data ? '/' : '/bienvenue'} replace />} /></Routes>
