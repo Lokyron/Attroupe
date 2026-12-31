@@ -1,7 +1,7 @@
 import { CaretLeft, CaretRight, X } from '@phosphor-icons/react'
 import { createContext, useContext, useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
 import { createPortal } from 'react-dom'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import type { ApiFailure } from '../lib/api.ts'
 import { useDesktop } from '../lib/ordi.ts'
 import { Crowd, type Person } from './people.tsx'
@@ -12,13 +12,13 @@ export const Direction = createContext<'avant' | 'arriere' | 'aucun'>('aucun')
 export function Screen({ title, back, big, actions, footer, children, tabs, header, className }: {
   title?: ReactNode; back?: string; big?: boolean; actions?: ReactNode; footer?: ReactNode; children: ReactNode; tabs?: boolean; header?: ReactNode; className?: string
 }) {
-  const sens = useContext(Direction); const nav = useNavigate(); const { key } = useLocation()
+  const sens = useContext(Direction); const nav = useNavigate()
   useEffect(() => { if (typeof title === 'string') document.title = `${title} · Attroupe`.replace(' · ', ' | ') }, [title])
   return (
     <div className={`ecran${tabs ? ' avec-onglets' : ''} ${className ?? ''}`} data-sens={sens}>
       {header ?? (
         <header className={`tete${big ? ' grande' : ''}`}>
-          {back && <button className="rond" aria-label="Retour" onClick={() => (key === 'default' ? nav(back, { replace: true }) : nav(-1))}><CaretLeft size={24} weight="bold" /></button>}
+          {back && <button className="rond" aria-label="Retour" onClick={() => (window.history.state?.idx > 0 ? nav(-1) : nav(back, { replace: true }))}><CaretLeft size={24} weight="bold" /></button>}
           <h1 className={big ? undefined : 'coupe'}>{title}</h1>{actions}
         </header>
       )}

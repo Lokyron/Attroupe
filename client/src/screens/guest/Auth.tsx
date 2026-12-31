@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import type { Me } from '../../../../shared/api.ts'
 import { api, useSend } from '../../lib/api.ts'
 import { Button, Field } from '../../ui/kit.tsx'
-import { enter, GoogleButton, GuestScreen, pendingInvite, useHashToken } from './common.tsx'
+import { enter, GoogleButton, GuestScreen, pendingInvite, Switch, useHashToken } from './common.tsx'
 
 const values = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); return Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string> }
 
@@ -14,7 +14,8 @@ export function Login() {
   const failed = GOOGLE_ERRORS[useSearchParams()[0].get('google') ?? '']
   const send = useSend((v: Record<string, string>) => api<Me>('POST', '/auth/connexion', v), { onSuccess: enter })
   return (
-    <GuestScreen title="Connexion" back="/bienvenue" footer={<Button wide type="submit" form="gst-connexion" busy={send.isPending}>Me connecter</Button>}>
+    <GuestScreen title="Connexion" back="/bienvenue" footer={<><Button wide type="submit" form="gst-connexion" busy={send.isPending}>Me connecter</Button><GoogleButton /></>}
+      aside={<Switch ask="Pas encore de compte ?" to="/inscription">Créer mon compte</Switch>}>
       <h2>Te revoilà</h2>
       {failed && <p role="alert">{failed}</p>}
       {pendingInvite() && <p className="doux">Ton invitation t'attend juste après.</p>}
@@ -23,14 +24,14 @@ export function Login() {
         <Field label="Mot de passe" name="password" type="password" required autoComplete="current-password" enterKeyHint="go" />
       </form>
       <Link className="gst-lien" to="/oubli">Mot de passe oublié</Link>
-      <GoogleButton />
     </GuestScreen>
   )
 }
 export function Signup() {
   const send = useSend((v: Record<string, string>) => api<Me>('POST', '/auth/inscription', v), { onSuccess: enter })
   return (
-    <GuestScreen title="Inscription" back="/bienvenue" footer={<Button wide type="submit" form="gst-inscription" busy={send.isPending}>Créer mon compte</Button>}>
+    <GuestScreen title="Inscription" back="/bienvenue" footer={<><Button wide type="submit" form="gst-inscription" busy={send.isPending}>Créer mon compte</Button><GoogleButton /></>}
+      aside={<Switch ask="Déjà un compte ?" to="/connexion">Me connecter</Switch>}>
       <h2>Fais-toi une place</h2>
       {pendingInvite() && <p className="doux">Ton invitation t'attend juste après.</p>}
       <form id="gst-inscription" className="pile" onSubmit={(e) => send.mutate(values(e))}>

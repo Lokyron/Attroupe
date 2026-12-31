@@ -9,3 +9,11 @@ const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(agent) || touchMac || (na
 const wide = matchMedia('(min-width: 1024px) and (any-hover: hover) and (any-pointer: fine)')
 const listen = (f: () => void) => { wide.addEventListener('change', f); return () => wide.removeEventListener('change', f) }
 export const useDesktop = () => useSyncExternalStore(listen, () => !mobile && wide.matches)
+
+/** Page restée ouverte pendant une mise à jour : ce fichier a changé de nom, on recharge une seule fois. */
+export const stale = (e: unknown) => {
+  const last = Number(sessionStorage.getItem('attroupe-recharge') ?? 0)
+  if (Date.now() - last < 60_000) throw e
+  sessionStorage.setItem('attroupe-recharge', String(Date.now())); location.reload()
+  return new Promise<never>(() => {})
+}

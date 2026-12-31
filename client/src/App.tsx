@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
 import { openLive, useMe } from './lib/api.ts'
 import { startQueue } from './lib/attente.ts'
-import { useDesktop } from './lib/ordi.ts'
+import { stale, useDesktop } from './lib/ordi.ts'
 import { CreateSheet } from './screens/CreateSheet.tsx'
 import { groupRoutes } from './screens/groups.routes.tsx'
 import { planRoutes } from './screens/plan.routes.tsx'
@@ -15,13 +15,6 @@ import { Toaster } from './ui/toast.tsx'
 
 /** [chemin, écran]. Les écrans des onglets passent `tabs` à <Screen>. */
 export type RouteList = [path: string, screen: ComponentType][]
-/** Page restée ouverte pendant une mise à jour : ce fichier a changé de nom, on recharge une seule fois. */
-const stale = (e: unknown) => {
-  const last = Number(sessionStorage.getItem('attroupe-recharge') ?? 0)
-  if (Date.now() - last < 60_000) throw e
-  sessionStorage.setItem('attroupe-recharge', String(Date.now())); location.reload()
-  return new Promise<never>(() => {})
-}
 /** Interface d'ordinateur et page de présentation : le téléphone ne les télécharge jamais. */
 const Bureau = lazy(() => import('./bureau/Bureau.tsx').catch(stale))
 const Vitrine = lazy(() => import('./bureau/Vitrine.tsx').catch(stale))

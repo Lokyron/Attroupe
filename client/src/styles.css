@@ -41,7 +41,6 @@ h1 { font-size: 34px; } h2 { font-size: 23px; } h3 { font-size: 19px; line-heigh
 }
 /* Sur ordinateur (lib/ordi.ts) : toute la fenêtre. La suite est dans bureau/bureau.css, chargé à part. */
 #telephone.ordi { width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
-.ordi .gst .defile > *, .ordi .gst > .pied > *, .ordi .gst > .tete { width: 100%; max-width: 480px; margin-inline: auto; } .ordi .gst-bande strong { display: none; } .ordi .gst-accueil .gst-actions { margin-top: 0; } .ordi .gst-haut { padding-top: 12vh; } .ordi .gst-haut p { font-size: 40px; } .ordi .defile > .gst-bande { margin-top: auto; }
 /* Écrans empilés */
 .ecran { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--fond); }
 .ecran[data-sens='avant'] { animation: avant .3s var(--elan); } .ecran[data-sens='arriere'] { animation: arriere .26s var(--elan); }

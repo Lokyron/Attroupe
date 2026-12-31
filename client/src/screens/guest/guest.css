@@ -20,3 +20,9 @@
 .gst-invite { border-radius: 28px; padding: 22px 20px 24px; display: flex; flex-direction: column; gap: 8px; }
 .gst-invite .gst-emoji { font-size: 56px; line-height: 1; }
 .gst .pied { background: var(--bouteille); }
+
+.gst-autre { text-align: center; } .gst-attente { position: absolute; inset: 0; background: var(--bouteille); }
+.gst .btn.gst-google { background: #fff; color: var(--encre); gap: 12px; } .gst .btn.gst-google:active { background: var(--gst-clair); }
+.gst-ou { display: flex; align-items: center; gap: 14px; color: var(--gst-doux); font-weight: 600; line-height: 1; } .gst-ou::before, .gst-ou::after { content: ''; flex: 1; height: 2px; border-radius: 1px; background: color-mix(in srgb, var(--menthe) 28%, transparent); } .gst .pied .gst-ou { margin: 12px 0; }
+/* Clavier ouvert (Android réduit la page) : la place va au champ. */
+@media (max-height: 480px) { .ecran.gst .gst-ou, .ecran.gst .gst-google { display: none; } }
