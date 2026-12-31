@@ -84,3 +84,8 @@
 .gr-reponse { padding: 12px 16px; border-radius: 18px; background: var(--creux); } .gr-reponse.admin { background: var(--surface); }
 /* Regroupés pour l'ordinateur, invisibles au téléphone. */
 .gr-principal:empty, .gr-annexe:empty { display: none; }
+/* Demandes */
+.gr-captures { display: flex; flex-wrap: wrap; gap: 8px; } .gr-captures img { width: 84px; height: 84px; object-fit: cover; border-radius: 16px; background: var(--creux); } .gr-captures li { position: relative; } .gr-captures li > span { width: 84px; height: 84px; padding: 8px; display: grid; place-items: center; overflow: hidden; border-radius: 16px; background: var(--creux); overflow-wrap: anywhere; }
+.gr-captures button { position: absolute; top: -6px; right: -6px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--texte); color: var(--fond); } .gr-captures button::after { content: ''; position: absolute; inset: -7px; }
+.gr-parcours { display: grid; gap: 8px; } .gr-parcours ol { display: flex; gap: 4px; } .gr-parcours li { flex: 1; height: 8px; border-radius: 4px; background: var(--creux); } .gr-parcours li[data-fait] { background: var(--ok); } .gr-reponse .gr-captures { margin-top: 10px; }
+.gr-creux .btn.creux { background: var(--surface); }

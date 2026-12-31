@@ -2,8 +2,11 @@
 // Instants : ISO 8601 UTC ("2026-12-31T19:00:00.000Z"). Jours : "AAAA-MM-JJ".
 // Montants : entiers en unités mineures (centimes), toujours avec leur devise.
 
+import type { Priority, TicketKind } from './demandes.ts'
+
 export type Id = string
 export type Presence = 'yes' | 'maybe' | 'no'
+
 export type Role = 'admin' | 'member'
 export type Visibility = 'none' | 'busy' | 'details'
 export type Sirop = 'menthe' | 'grenadine' | 'pastis' | 'curacao' | 'peche' | 'cassis'
@@ -217,12 +220,16 @@ export interface Acquaintances {
 export interface LiveSignal { topic: 'event' | 'poll' | 'list' | 'task' | 'thread' | 'expense' | 'album' | 'group'; id: Id; parentId?: Id; groupId?: Id } // groupId : présent sur /moi/temps-reel
 
 // ---------- Suggestions à l'administrateur
-export type TicketKind = 'idea' | 'change' | 'bug'
-export type TicketStatus = 'new' | 'doing' | 'done' | 'declined'
-export interface Ticket { id: Id; kind: TicketKind; title: string; status: TicketStatus; replies: number; createdAt: string; updatedAt: string }
-export interface TicketDetail extends Ticket { body: string; thread: { id: Id; fromAdmin: boolean; body: string; createdAt: string }[] }
+export interface TicketFile { id: Id; url: string }
+export interface TicketPost { id: Id; fromAdmin: boolean; /** Note vue seulement par les administrateurs. */ private: boolean; by: string | null; body: string; files: TicketFile[]; createdAt: string }
+/** Vue par la personne : ni priorité, ni notes, ni responsable. */
+export interface Ticket { id: Id; number: number; kind: TicketKind; title: string; state: string; closed: boolean; /** On attend sa réponse. */ waiting: boolean; createdAt: string; updatedAt: string }
+export interface TicketDetail extends Ticket { body: string; context: string | null; files: TicketFile[]; thread: TicketPost[]; /** Chemin à montrer ; vide si la demande finit autrement. */ steps: string[]; at: number; toCheck: boolean; merged: boolean }
+export interface TicketHome { left: number; perDay: number; rows: Ticket[] }
 
 // ---------- Administration de la plateforme : des totaux, jamais l'intérieur d'un groupe
+export interface AdminMe { id: Id; email: string; twoFactor: boolean; recoveryLeft: number }
+export interface AdminPerson { id: Id; email: string; twoFactor: boolean; createdAt: string; /** Lien d'accès pas encore utilisé. */ invited: 'pending' | 'expired' | null; me: boolean }
 export interface AdminLive { users: number; screens: number; newTickets: number }
 export interface StatSeries { key: string; label: string; total: number; period: number; previous: number; values: number[] }
 export interface AdminStats {
@@ -239,9 +246,13 @@ export interface AdminPage<T> { total: number; pageSize: number; rows: T[] }
 export interface AdminAccount { id: Id; name: string; username: string; email: string; createdAt: string; lastSeenAt: string | null; suspendedAt: string | null; google: boolean; verified: boolean; groups: number }
 export interface AdminGroup { id: Id; name: string; members: number; createdAt: string; lastActivityAt: string | null }
 export interface AdminTrash {
+  tickets: { id: Id; number: number; title: string; deletedAt: string; daysLeft: number }[]
   accounts: { id: Id; name: string; email: string; by: 'user' | 'admin'; deletedAt: string; daysLeft: number }[]
   groups: { id: Id; name: string; members: number; deletedAt: string; daysLeft: number }[]
 }
-export interface AdminTicket extends Ticket { author: string; /** La personne attend une réponse. */ waiting: boolean }
-export interface AdminTicketDetail extends AdminTicket, TicketDetail { note: string | null }
+export interface AdminTicket {
+  id: Id; number: number; kind: TicketKind; step: string; priority: Priority; title: string; /** null : ouverte par un administrateur. */ author: string | null; openedBy: string | null
+  assignee: { id: Id; email: string } | null; waiting: boolean; /** La personne attend une réponse. */ unanswered: boolean; closed: boolean; archived: boolean; duplicates: number; duplicateOf: number | null; createdAt: string; updatedAt: string
+}
+export interface AdminTicketDetail extends AdminTicket { body: string; context: string | null; files: TicketFile[]; thread: TicketPost[]; linked: { id: Id; number: number; title: string }[]; history: { id: Id; who: string; text: string; createdAt: string }[] }
 export interface AdminLogEntry { id: Id; login: string; text: string; createdAt: string }

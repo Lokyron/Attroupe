@@ -57,7 +57,7 @@ export function ProfileScreen() {
           <Row to="/connaissances" title="Mes connaissances" />
           <CrossLinksSwitch />
         </Block></div>
-        <div className="marge"><Block><Row to="/moi/suggestions" title="Suggestions" detail="Une idée, un changement, un problème" /></Block></div>
+        <div className="marge"><Block><Row to="/moi/suggestions" title="Suggestions et problèmes" detail="Écris-nous, et suis où ça en est" /></Block></div>
         <Section title="Mes données"><Block>
           <a className="rang" href="/api/moi/export" download><span className="pousse"><strong>Exporter mes données</strong><span className="detail">Un fichier avec tout ce qui te concerne</span></span></a>
           <button type="button" className="rang alerte" onClick={() => setDeleting(true)}><strong>Supprimer mon compte</strong></button>

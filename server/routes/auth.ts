@@ -8,7 +8,7 @@ import { clearThrottle, closeSession, conflict, HttpError, openSession, parse, s
 import { meView } from './moi.ts'
 
 export const zPassword = z.string().min(10).max(200)
-const zEmail = z.string().trim().toLowerCase().pipe(z.email().max(200))
+export const zEmail = z.string().trim().toLowerCase().pipe(z.email().max(200))
 const dummy = await hashPassword(newToken()) // vérifié quand le compte n'existe pas : temps constant
 
 export function sendVerification(user: Row): void {

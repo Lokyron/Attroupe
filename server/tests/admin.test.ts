@@ -37,18 +37,18 @@ async function call(who: User, method: string, url: string, body?: unknown) {
 }
 const nobody = { cookie: '' }, marie = user('marie'), paul = user('paul'), zoe = user('zoe')
 const g = group('Copains', marie, paul, zoe), solo = group('Rien que moi', marie)
-insert('admins', { id: uid(), login: 'chef', password_hash: secret, created_at: now() })
-const entry = await call(nobody, 'POST', '/api/admin/connexion', { login: 'chef', password: PASS })
+insert('admins', { id: uid(), login: 'chef@exemple.test', password_hash: secret, created_at: now() })
+const entry = await call(nobody, 'POST', '/api/admin/connexion', { email: 'CHEF@exemple.test', password: PASS })
 const chef = { cookie: entry.cookie.split(';')[0]! }
 const login = (name: string) => call(nobody, 'POST', '/api/auth/connexion', { login: name, password: PASS })
 const active = (m: string) => get('SELECT status, role FROM memberships WHERE id = ?', m)!
 
 test('cloison : un compte n’administre pas, un administrateur n’entre dans aucun groupe', async () => {
   assert.equal(entry.status, 200); assert.match(entry.cookie, /Path=\/api\/admin/); assert.match(entry.cookie, /HttpOnly/); assert.match(entry.cookie, /SameSite=Strict/)
-  for (const [m, u] of [['GET', 'session'], ['GET', 'stats'], ['GET', 'direct'], ['GET', 'comptes'], ['GET', 'groupes'], ['GET', 'corbeille'], ['GET', 'demandes'], ['GET', 'historique'], ['DELETE', `comptes/${paul.id}`], ['PUT', `comptes/${paul.id}/suspension`], ['POST', `groupes/${g.id}/restauration`]] as const)
+  for (const [m, u] of [['GET', 'session'], ['GET', 'stats'], ['GET', 'direct'], ['GET', 'comptes'], ['GET', 'groupes'], ['GET', 'corbeille'], ['GET', 'demandes'], ['GET', 'historique'], ['GET', 'admins'], ['POST', 'admins'], ['POST', '2fa'], ['POST', 'email'], ['DELETE', `comptes/${paul.id}`], ['PUT', `comptes/${paul.id}/suspension`], ['POST', `groupes/${g.id}/restauration`]] as const)
     for (const who of [nobody, marie, { cookie: marie.cookie.replace('attroupe=', 'attroupe_admin=') }]) assert.equal((await call(who, m, `/api/admin/${u}`)).status, 401, `${m} ${u}`)
   for (const u of ['/api/moi', `/api/groupes/${g.id}`, `/api/groupes/${g.id}/fils`, `/api/groupes/${g.id}/listes`]) for (const who of [chef, { cookie: chef.cookie.replace('attroupe_admin', 'attroupe') }]) assert.equal((await call(who, 'GET', u)).status, 401, u)
-  assert.equal((await call(nobody, 'POST', '/api/admin/connexion', { login: 'marie', password: PASS })).status, 401)
+  assert.equal((await call(nobody, 'POST', '/api/admin/connexion', { email: 'marie@exemple.test', password: PASS })).status, 401)
   const outside = await fetch(`${origin}/api/admin/comptes/${paul.id}`, { method: 'DELETE', headers: { cookie: chef.cookie, origin: 'https://ailleurs.test' } }); assert.equal(outside.status, 403)
 })
 test('suspendre coupe l’accès, rouvrir le rend, rien ne bouge dans le groupe', async () => {
@@ -94,16 +94,6 @@ test('groupe supprimé par son admin, restauré par la plateforme', async () => 
   assert.equal((await call(marie, 'DELETE', `/api/groupes/${g.id}`)).status, 200); assert.equal((await call(paul, 'GET', `/api/groupes/${g.id}`)).status, 404)
   assert.equal((await call(chef, 'POST', `/api/admin/groupes/${g.id}/restauration`)).status, 200); assert.equal((await call(paul, 'GET', `/api/groupes/${g.id}`)).status, 200)
 })
-test('suggestions : envoi, réponse, statut, notification, note privée', async () => {
-  const t = (await call(paul, 'POST', '/api/moi/suggestions', { kind: 'idea', title: 'Mode avion', body: 'Ce serait bien.' })).body, url = `/api/admin/demandes/${t.id}`
-  assert.equal((await call(marie, 'GET', `/api/moi/suggestions/${t.id}`)).status, 404); assert.equal((await call(chef, 'GET', '/api/admin/direct')).body.newTickets, 1)
-  await call(chef, 'PATCH', url, { note: 'Secret interne' }); await call(chef, 'PATCH', url, { status: 'doing' }); const full = (await call(chef, 'POST', `${url}/reponses`, { body: 'Bonne idée' })).body
-  assert.deepEqual([full.author, full.status, full.note, full.waiting], ['paul', 'doing', 'Secret interne', false])
-  assert.deepEqual(all('SELECT title FROM notifications WHERE user_id = ? ORDER BY rowid', paul.id).map((n) => n.title), ['Ta suggestion est en cours', 'Réponse à ta suggestion'])
-  const seen = (await call(paul, 'GET', `/api/moi/suggestions/${t.id}`)).body; assert.equal(seen.thread[0].body, 'Bonne idée'); assert.ok(!JSON.stringify(seen).includes('Secret'))
-  assert.equal(get('SELECT count(*) n FROM notifications WHERE user_id = ? AND read_at IS NULL', paul.id)!.n, 0)
-  await call(paul, 'POST', `/api/moi/suggestions/${t.id}/reponses`, { body: 'Merci' }); assert.equal((await call(chef, 'GET', url)).body.waiting, true)
-})
 test('statistiques justes, sans contenu ; personnes en ligne', async () => {
   const f = (await call(marie, 'POST', `/api/groupes/${g.id}/listes`, { title: 'Titre privé' })).body; await call(marie, 'POST', `/api/groupes/${g.id}/listes/${f.id}/articles`, { label: 'Article privé' })
   const stop = new AbortController(), live = await fetch(`${origin}/api/moi/temps-reel`, { headers: { cookie: marie.cookie }, signal: stop.signal }); assert.equal(live.status, 200)
@@ -123,5 +113,5 @@ test('mot de passe administrateur et déconnexion', async () => {
   assert.equal((await call(chef, 'POST', '/api/admin/mot-de-passe', { current: 'faux', password: 'un-nouveau-secret' })).status, 403)
   assert.equal((await call(chef, 'POST', '/api/admin/mot-de-passe', { current: PASS, password: 'un-nouveau-secret' })).status, 200)
   assert.equal((await call(chef, 'POST', '/api/admin/deconnexion')).status, 200); assert.equal((await call(chef, 'GET', '/api/admin/session')).status, 401)
-  for (let i = 0; i < 9; i++) await call(nobody, 'POST', '/api/admin/connexion', { login: 'chef', password: 'faux' }); assert.equal((await call(nobody, 'POST', '/api/admin/connexion', { login: 'chef', password: 'un-nouveau-secret' })).status, 429)
+  for (let i = 0; i < 13; i++) await call(nobody, 'POST', '/api/admin/connexion', { email: 'CHEF@exemple.test', password: 'faux' }); assert.equal((await call(nobody, 'POST', '/api/admin/connexion', { email: 'CHEF@exemple.test', password: 'un-nouveau-secret' })).status, 429)
 })

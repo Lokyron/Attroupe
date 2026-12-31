@@ -17,7 +17,7 @@ const COUNTED: { key: string; label: string; table: string; at?: string; where?:
   { key: 'prives', label: 'Messages privés', table: 'messages', where: 'direct_id IS NOT NULL' },
   { key: 'depenses', label: 'Dépenses', table: 'expenses', group: true }, { key: 'remboursements', label: 'Remboursements', table: 'settlements', group: true },
   { key: 'photos', label: 'Photos et vidéos', table: 'photos', group: true }, { key: 'invitations', label: 'Invitations', table: 'invitations', group: true },
-  { key: 'notifications', label: 'Notifications envoyées', table: 'notifications' }, { key: 'suggestions', label: 'Suggestions', table: 'tickets' },
+  { key: 'notifications', label: 'Notifications envoyées', table: 'notifications' }, { key: 'suggestions', label: 'Demandes', table: 'requests' },
 ]
 
 const n = (sql: string, ...p: (string | number)[]) => Number(get(sql, ...p)!.n ?? 0)

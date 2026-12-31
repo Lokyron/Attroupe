@@ -13,7 +13,7 @@ const KINDS: Record<NotificationKind, string> = {
   invitation_received: 'Invitations', member_joined: 'Arrivées dans le groupe', event_created: 'Nouveaux événements', event_updated: 'Événements modifiés', event_cancelled: 'Événements annulés',
   attendance_changed: 'Réponses de présence', poll_created: 'Nouveaux sondages', poll_converted: 'Dates retenues', list_changed: 'Listes modifiées',
   task_assigned: 'Tâches confiées ou terminées', message_posted: 'Messages de groupe', direct_message_posted: 'Messages privés', reaction_added: 'Réactions',
-  expense_created: 'Dépenses', settlement_created: 'Remboursements', photos_added: 'Photos ajoutées', ticket_updated: 'Réponses à tes suggestions',
+  expense_created: 'Dépenses', settlement_created: 'Remboursements', photos_added: 'Photos ajoutées', ticket_updated: 'Suivi de tes demandes',
 }
 function Choices({ mode, muted, change }: { mode: Mode; muted: NotificationKind[]; change: (p: { emailMode?: Mode; mutedKinds?: NotificationKind[] }) => void }) {
   return <div className="pile">

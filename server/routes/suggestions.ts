@@ -1,39 +1,62 @@
-// Suggestions des utilisateurs à l'administrateur de la plateforme : leur côté.
-import type { Express, Request } from 'express'
+// Demandes à la personne qui gère Attroupe, côté utilisateur : écrire, joindre des captures, répondre, dire si c'est réglé.
+import type { Express, NextFunction, Request, Response } from 'express'
 import { z } from 'zod'
-import type { Ticket, TicketDetail } from '../../shared/api.ts'
-import { all, get, insert, now, tx, uid, update, type Row } from '../lib/db.ts'
+import type { TicketHome } from '../../shared/api.ts'
+import { config } from '../lib/config.ts'
+import { all, get, type Row } from '../lib/db.ts'
+import { addPost, byId, checkQuota, create, left, moveTo, spend, ticketDetail, ticketView } from '../lib/demandes.ts'
 import { markSubjectRead } from '../lib/domain.ts'
-import { notFound, parse, throttle, zText } from '../lib/http.ts'
+import { removeFile, saveImage, upload } from '../lib/files.ts'
+import { conflict, notFound, parse, zText } from '../lib/http.ts'
 
-export const ticketView = (t: Row): Ticket => ({ id: t.id, kind: t.kind, title: t.title, status: t.status, createdAt: t.created_at, updatedAt: t.updated_at, replies: get('SELECT count(*) n FROM ticket_replies WHERE ticket_id = ?', t.id)!.n })
-export const ticketDetail = (t: Row): TicketDetail => ({
-  ...ticketView(t), body: t.body,
-  thread: all('SELECT * FROM ticket_replies WHERE ticket_id = ? ORDER BY created_at, rowid', t.id).map((r) => ({ id: r.id, fromAdmin: !!r.from_admin, body: r.body, createdAt: r.created_at })),
-})
-export function reply(ticketId: string, fromAdmin: boolean, body: string): void {
-  tx(() => { const t = now(); insert('ticket_replies', { id: uid(), ticket_id: ticketId, from_admin: Number(fromAdmin), body, created_at: t }); update('tickets', { updated_at: t }, 'id = ?', ticketId) })
-}
-export const zReply = z.strictObject({ body: zText(4000) })
-const mine = (req: Request) => {
-  const t = get('SELECT * FROM tickets WHERE id = ? AND user_id = ?', String(req.params.id), req.user.id)
-  if (!t) throw notFound('suggestion.introuvable', 'Cette suggestion est introuvable.')
+const REPLIES = 50, SHOTS = 4
+const mine = (req: Request): Row => {
+  const t = get('SELECT * FROM requests WHERE id = ? AND user_id = ? AND deleted_at IS NULL', String(req.params.id), req.user.id)
+  if (!t) throw notFound('suggestion.introuvable', 'Cette demande est introuvable.')
   return t
 }
+/** Captures jointes, converties. Ce qui n'a pas servi est effacé, même en cas d'erreur. */
+async function withShots(req: Request, save: (files: string[]) => void): Promise<void> {
+  const sent = (req.files ?? []) as Express.Multer.File[], kept: string[] = []; let done = false
+  try {
+    for (const f of sent) kept.push((await saveImage(f.path, 2000)).file)
+    save(kept); done = true
+  } finally { await Promise.all([...sent.map((f) => f.filename), ...(done ? [] : kept)].map(removeFile)) }
+}
 export function suggestionRoutes(app: Express): void {
-  app.get('/api/moi/suggestions', (req, res) => res.json(all('SELECT * FROM tickets WHERE user_id = ? ORDER BY updated_at DESC', req.user.id).map(ticketView)))
-  app.post('/api/moi/suggestions', (req, res) => {
-    const b = parse(z.strictObject({ kind: z.enum(['idea', 'change', 'bug']), title: zText(120), body: zText(4000) }), req.body)
-    throttle(`suggestion:${req.user.id}`, 10)
-    const id = uid(), t = now()
-    insert('tickets', { id, user_id: req.user.id, ...b, created_at: t, updated_at: t })
-    res.status(201).json(ticketDetail(get('SELECT * FROM tickets WHERE id = ?', id)!))
+  const shots = upload(15, SHOTS).array('files', SHOTS)
+  /** Refusé avant d'écrire quoi que ce soit sur le disque. */
+  const limit = (what: 'new' | 'reply', max: number) => (req: Request, _res: Response, next: NextFunction) => { if (req.params.id) mine(req); checkQuota(req.user.id, what, max); next() }
+
+  app.get('/api/moi/suggestions', (req, res) => {
+    const home: TicketHome = { left: left(req.user.id, 'new', config.ticketsPerDay), perDay: config.ticketsPerDay, rows: all('SELECT * FROM requests WHERE user_id = ? AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 500', req.user.id).map(ticketView) }
+    res.json(home)
+  })
+  app.post('/api/moi/suggestions', limit('new', config.ticketsPerDay), shots, async (req, res) => {
+    let id = ''
+    await withShots(req, (files) => {
+      const b = parse(z.strictObject({ kind: z.enum(['suggestion', 'bug']), title: zText(120), body: zText(4000), context: z.string().trim().max(300).optional() }), req.body)
+      id = create({ userId: req.user.id, openedBy: null, who: req.user.display_name, kind: b.kind, title: b.title, body: b.body, context: (b.kind === 'bug' && b.context) || null, files })
+    })
+    res.status(201).json(ticketDetail(byId(id)!))
   })
   app.get('/api/moi/suggestions/:id', (req, res) => { const t = mine(req); markSubjectRead(req.user.id, `ticket:${t.id}`); res.json(ticketDetail(t)) })
-  app.post('/api/moi/suggestions/:id/reponses', (req, res) => {
-    const t = mine(req), b = parse(zReply, req.body)
-    throttle(`suggestion-reponse:${req.user.id}`, 30)
-    reply(t.id, false, b.body)
-    res.status(201).json(ticketDetail(get('SELECT * FROM tickets WHERE id = ?', t.id)!))
+  app.post('/api/moi/suggestions/:id/reponses', limit('reply', REPLIES), shots, async (req, res) => {
+    const t = mine(req)
+    await withShots(req, (files) => {
+      const b = parse(z.strictObject({ body: zText(4000) }), req.body)
+      spend(req.user.id, 'reply', REPLIES)
+      addPost(t, { author: req.user.display_name, fromAdmin: false, body: b.body, files })
+    })
+    res.status(201).json(ticketDetail(byId(t.id)!))
+  })
+  /** Problème « à vérifier » : la personne confirme, ou renvoie en correction. */
+  app.post('/api/moi/suggestions/:id/verification', (req, res) => {
+    const t = mine(req), { fixed } = parse(z.strictObject({ fixed: z.boolean() }), req.body)
+    if (t.kind !== 'bug' || t.step !== 'check' || t.duplicate_of) throw conflict('demande.etape', 'Cette demande a changé d’étape entre-temps.')
+    spend(req.user.id, 'reply', REPLIES)
+    moveTo(t, fixed ? 'fixed' : 'fixing', req.user.display_name, false)
+    if (!fixed) addPost(t, { author: req.user.display_name, fromAdmin: false, body: 'Le problème est toujours là.' })
+    res.json(ticketDetail(byId(t.id)!))
   })
 }

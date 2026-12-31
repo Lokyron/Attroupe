@@ -89,3 +89,14 @@ Orga = auteur, co-organisateur ou admin du groupe. Création : 201.
 | POST /moi/notifications/lecture | id? (sinon tout) | ok |
 | GET, PUT /moi/preferences-notifications ; DELETE …/:g | groupId ('*' = global), emailMode?, mutedKinds? ; DELETE = suivre le global | NotificationPrefs |
 | GET /moi/push/cle ; POST, DELETE /moi/push/abonnement ; POST /moi/push/test | PushSubscription JSON ; endpoint https public uniquement | {key, devices} ; ok |
+
+## Demandes
+
+| Route | Corps, règles | Réponse |
+|---|---|---|
+| GET, POST /moi/suggestions | multipart kind suggestion/bug, title, body, context?, files[] (≤4, 15 Mo) ; 429 `demande.limite` au-delà de 10 par jour | TicketHome ; TicketDetail |
+| GET /moi/suggestions/:id ; POST …/reponses | multipart body, files[] ; 50 par jour ; sort la demande des archives | TicketDetail |
+| POST /moi/suggestions/:id/verification | fixed ; problème à l'étape « À vérifier » | TicketDetail |
+| GET /admin/demandes?archives=0/1 ; POST | kind, title, body, priority | AdminTicket[] ; AdminTicketDetail |
+| GET, PATCH, DELETE /admin/demandes/:id | kind, step, priority, assigneeId, waiting ; DELETE : corbeille 30 j | AdminTicketDetail ; ok |
+| POST …/reponses ; PUT …/doublon ; PUT …/archive ; POST …/restauration | body, private, waiting ; number ou null ; on | AdminTicketDetail |

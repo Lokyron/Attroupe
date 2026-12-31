@@ -9,9 +9,27 @@ db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeou
 db.exec(readFileSync(new URL('../schema.sql', import.meta.url), 'utf8'))
 
 // Colonnes ajoutées après la première version : CREATE TABLE IF NOT EXISTS ne les pose pas sur une base existante.
-for (const [table, column] of [['users', 'google_sub'], ['users', 'suspended_at'], ['personal_events', 'details_enc']] as const)
+for (const [table, column] of [['users', 'google_sub'], ['users', 'suspended_at'], ['personal_events', 'details_enc'],
+  ['admins', 'totp_enc'], ['admins', 'totp_pending_enc'], ['admins', 'totp_step'], ['admins', 'recovery_json'], ['admins', 'invite_hash'], ['admins', 'invite_until']] as const)
   if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT`)
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS uq_users_google ON users(google_sub) WHERE google_sub IS NOT NULL')
+
+// Première version des demandes (tables tickets et ticket_replies) : reprise une seule fois, puis retirée.
+if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'tickets'").get()) {
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    db.exec(`
+      INSERT INTO requests (id, user_id, kind, step, title, body, created_at, updated_at) SELECT id, user_id,
+        CASE WHEN kind = 'bug' THEN 'bug' WHEN status IN ('doing','done') THEN 'evolution' ELSE 'suggestion' END,
+        CASE WHEN kind = 'bug' THEN CASE status WHEN 'new' THEN 'reported' WHEN 'doing' THEN 'fixing' WHEN 'done' THEN 'fixed' ELSE 'notbug' END
+          ELSE CASE status WHEN 'new' THEN 'unread' WHEN 'doing' THEN 'dev' WHEN 'done' THEN 'live' ELSE 'refused' END END,
+        title, body, created_at, updated_at FROM tickets ORDER BY created_at, rowid;
+      INSERT INTO request_posts (id, request_id, author, from_admin, body, created_at) SELECT r.id, r.ticket_id, CASE WHEN r.from_admin THEN NULL ELSE u.display_name END, r.from_admin, r.body, r.created_at FROM ticket_replies r JOIN tickets t ON t.id = r.ticket_id JOIN users u ON u.id = t.user_id ORDER BY r.created_at, r.rowid;
+      INSERT INTO request_posts (id, request_id, from_admin, private, body, created_at) SELECT 'note-' || id, id, 1, 1, admin_note, updated_at FROM tickets WHERE admin_note IS NOT NULL;
+      INSERT INTO request_log (id, request_id, who, text, created_at) SELECT 'ouverture-' || t.id, t.id, u.display_name, 'Demande ouverte', t.created_at FROM tickets t JOIN users u ON u.id = t.user_id;
+      DROP TABLE ticket_replies; DROP TABLE tickets; COMMIT`)
+  } catch (e) { db.exec('ROLLBACK'); throw e }
+}
 
 export type Row = Record<string, any>
 type Params = SQLInputValue[]

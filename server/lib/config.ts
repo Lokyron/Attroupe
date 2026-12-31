@@ -24,5 +24,6 @@ export const config = {
   googleId: (process.env.GOOGLE_CLIENT_SECRET && process.env.GOOGLE_CLIENT_ID) || null,
   googleSecret: process.env.GOOGLE_CLIENT_SECRET || null,
   trustProxy: process.env.ATTROUPE_TRUST_PROXY === '1',
+  ticketsPerDay: Math.max(1, Number(process.env.ATTROUPE_DEMANDES_PAR_JOUR) || 10),
   immichAllowPrivate: process.env.ATTROUPE_IMMICH_ALLOW_PRIVATE === '1',
 }

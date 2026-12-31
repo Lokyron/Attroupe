@@ -30,7 +30,11 @@ Pour revenir en arrière, remplacer `v2` dans cette ligne par l'étiquette d'un 
 À l'adresse `/admin`, pensé pour un écran d'ordinateur. Un administrateur n'est pas un compte utilisateur : sa session n'ouvre aucun groupe. Pour en créer un, ou lui redonner un mot de passe :
 
 ```
-docker exec -it attroupe-mobile node server/admin.ts <identifiant>
+docker exec -it attroupe-mobile node server/admin.ts <e-mail>
 ```
 
-Les comptes et les groupes supprimés restent 30 jours dans la corbeille, puis sont effacés pour de bon.
+Ajouter `--email <nouvel e-mail>` pour changer son adresse, ou `--sans-2fa` s'il a perdu son téléphone et ses codes de secours. La double authentification et les autres administrateurs se gèrent dans la page « Administrateurs ».
+
+Demandes : suggestions, évolutions et problèmes ont chacun leur parcours, décrit dans `shared/demandes.ts`. Une personne peut en envoyer 10 par jour ; `ATTROUPE_DEMANDES_PAR_JOUR` dans `.env` change ce nombre.
+
+Les comptes, les groupes et les demandes supprimés restent 30 jours dans la corbeille, puis sont effacés pour de bon.

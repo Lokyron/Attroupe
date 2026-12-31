@@ -36,7 +36,7 @@ export async function verifyPassword(password: string, stored: string): Promise<
 }
 
 /** URL de média signée. L'échéance est arrondie à l'heure pour que le cache du téléphone serve. */
-export type MediaKind = 'avatar' | 'cover' | 'photo' | 'file'
+export type MediaKind = 'avatar' | 'cover' | 'photo' | 'file' | 'demande'
 const sign = (path: string, exp: number) => createHmac('sha256', urlKey).update(`${path}|${exp}`).digest('base64url')
 export function mediaUrl(kind: MediaKind, id: string, size: 'thumb' | 'full' = 'full'): string {
   const path = `/media/${kind}/${id}/${size}`

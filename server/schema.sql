@@ -159,17 +159,27 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (id TEXT PRIMARY KEY, user_id TEXT
 CREATE TABLE IF NOT EXISTS journal (id TEXT PRIMARY KEY, group_id TEXT NOT NULL REFERENCES groups(id), actor_id TEXT, text TEXT NOT NULL, created_at TEXT NOT NULL);
 
 -- ---------- Administration de la plateforme. Un administrateur n'est PAS un compte utilisateur : sa session n'ouvre aucun groupe.
+-- login = adresse e-mail. Double authentification et invitation : colonnes ajoutées par lib/db.ts.
 CREATE TABLE IF NOT EXISTS admins (id TEXT PRIMARY KEY, login TEXT NOT NULL UNIQUE COLLATE NOCASE, password_hash TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS admin_sessions (token_hash TEXT PRIMARY KEY, admin_id TEXT NOT NULL REFERENCES admins(id) ON DELETE CASCADE, created_at TEXT NOT NULL, expires_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS admin_log (id TEXT PRIMARY KEY, admin_login TEXT NOT NULL, text TEXT NOT NULL, created_at TEXT NOT NULL);
 -- Comptes supprimés, gardés de côté le temps de pouvoir les rétablir. La ligne de users est anonymisée tout de suite.
 CREATE TABLE IF NOT EXISTS deleted_users (user_id TEXT PRIMARY KEY REFERENCES users(id), data_json TEXT NOT NULL, deleted_by TEXT NOT NULL CHECK (deleted_by IN ('user','admin')), deleted_at TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS tickets (
-  id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), kind TEXT NOT NULL CHECK (kind IN ('idea','change','bug')),
-  title TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','doing','done','declined')),
-  admin_note TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
-CREATE INDEX IF NOT EXISTS idx_tickets_user ON tickets(user_id, updated_at);
-CREATE TABLE IF NOT EXISTS ticket_replies (id TEXT PRIMARY KEY, ticket_id TEXT NOT NULL REFERENCES tickets(id), from_admin INTEGER NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL);
+-- Demandes : parcours dans shared/demandes.ts. L'étape n'a pas de CHECK, elle dépend du type.
+CREATE TABLE IF NOT EXISTS requests (
+  number INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, user_id TEXT REFERENCES users(id), opened_by TEXT,
+  kind TEXT NOT NULL CHECK (kind IN ('suggestion','evolution','bug')), step TEXT NOT NULL, priority TEXT NOT NULL DEFAULT 'normal' CHECK (priority IN ('low','normal','high','urgent')),
+  assignee_id TEXT REFERENCES admins(id) ON DELETE SET NULL, title TEXT NOT NULL, body TEXT NOT NULL, context TEXT, waiting INTEGER NOT NULL DEFAULT 0,
+  duplicate_of TEXT REFERENCES requests(id), archived_at TEXT, deleted_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_requests_user ON requests(user_id, updated_at);
+CREATE INDEX IF NOT EXISTS idx_requests_duplicate ON requests(duplicate_of);
+CREATE TABLE IF NOT EXISTS request_posts (id TEXT PRIMARY KEY, request_id TEXT NOT NULL REFERENCES requests(id) ON DELETE CASCADE, author TEXT, from_admin INTEGER NOT NULL, private INTEGER NOT NULL DEFAULT 0, body TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_request_posts ON request_posts(request_id, created_at);
+CREATE TABLE IF NOT EXISTS request_files (id TEXT PRIMARY KEY, request_id TEXT NOT NULL REFERENCES requests(id) ON DELETE CASCADE, post_id TEXT REFERENCES request_posts(id) ON DELETE CASCADE, file TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_request_files ON request_files(request_id);
+CREATE TABLE IF NOT EXISTS request_log (id TEXT PRIMARY KEY, request_id TEXT NOT NULL REFERENCES requests(id) ON DELETE CASCADE, who TEXT NOT NULL, text TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_request_log ON request_log(request_id, created_at);
+CREATE TABLE IF NOT EXISTS request_quota (user_id TEXT NOT NULL REFERENCES users(id), day TEXT NOT NULL, what TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (user_id, day, what));
 -- Mesures d'usage : jours où un compte est venu, et plus grand nombre de personnes en ligne par tranche de dix minutes.
 CREATE TABLE IF NOT EXISTS active_days (day TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES users(id), PRIMARY KEY (day, user_id));
 CREATE TABLE IF NOT EXISTS presence (at TEXT PRIMARY KEY, users INTEGER NOT NULL);

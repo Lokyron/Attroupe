@@ -98,7 +98,8 @@ export function accountRoutes(app: Express): void {
       messages: mine('SELECT body, created_at FROM messages WHERE author_id = ? AND deleted_at IS NULL'),
       votes: mine('SELECT p.title, o.label, o.starts_at, v.value FROM poll_votes v JOIN poll_options o ON o.id = v.option_id JOIN polls p ON p.id = o.poll_id JOIN memberships m ON m.id = v.membership_id WHERE m.user_id = ?'),
       depensesPayees: mine('SELECT x.label, x.spent_on, x.amount_minor, x.currency FROM expenses x JOIN memberships m ON m.id = x.payer_id WHERE m.user_id = ? AND x.deleted_at IS NULL'),
-      suggestions: mine('SELECT kind, title, body, status, created_at FROM tickets WHERE user_id = ?'),
+      demandes: mine('SELECT number, kind, title, body, context, step, created_at FROM requests WHERE user_id = ? AND deleted_at IS NULL'),
+      reponsesAuxDemandes: mine('SELECT r.number, p.body, p.created_at FROM request_posts p JOIN requests r ON r.id = p.request_id WHERE r.user_id = ? AND p.private = 0 AND p.from_admin = 0 AND r.deleted_at IS NULL'),
       taches: mine('SELECT t.title, t.status, t.due_at FROM tasks t JOIN memberships m ON m.id = t.assignee_id WHERE m.user_id = ? AND t.deleted_at IS NULL'),
     })
   })

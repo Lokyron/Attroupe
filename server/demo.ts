@@ -42,10 +42,10 @@ const groups = async (u: string): Promise<any[]> => (await c[u]!('GET', '/moi'))
 
 // ---------- Espace administrateur : compte « admin », quelques suggestions et une fréquentation inventée
 if (!get("SELECT 1 FROM admins WHERE login = 'admin'")) insert('admins', { id: uid(), login: 'admin', password_hash: await hashPassword(DEMO), created_at: now() })
-if (!get('SELECT 1 FROM tickets')) {
-  await c.lou!('POST', '/moi/suggestions', { kind: 'idea', title: 'Un compte à rebours avant les soirées', body: 'Ce serait sympa de voir les jours restants sur la page du groupe, surtout pour les week-ends.' })
-  await c.sam!('POST', '/moi/suggestions', { kind: 'bug', title: 'Photo de profil à l’envers', body: 'J’ai pris la photo avec le téléphone couché et elle s’affiche tournée.' })
-  await c.jade!('POST', '/moi/suggestions', { kind: 'change', title: 'Trier les dépenses par personne', body: 'Pour l’instant c’est par date. Par personne, on s’y retrouverait mieux à la fin du séjour.' })
+if (!get('SELECT 1 FROM requests')) {
+  await c.lou!('POST', '/moi/suggestions', { kind: 'suggestion', title: 'Un compte à rebours avant les soirées', body: 'Ce serait sympa de voir les jours restants sur la page du groupe, surtout pour les week-ends.' })
+  await c.sam!('POST', '/moi/suggestions', { kind: 'bug', context: 'iPhone, Safari, écran 390 × 844', title: 'Photo de profil à l’envers', body: 'J’ai pris la photo avec le téléphone couché et elle s’affiche tournée.' })
+  await c.jade!('POST', '/moi/suggestions', { kind: 'suggestion', title: 'Trier les dépenses par personne', body: 'Pour l’instant c’est par date. Par personne, on s’y retrouverait mieux à la fin du séjour.' })
 }
 if (get('SELECT count(*) n FROM active_days')!.n < 50) {
   const users = all('SELECT id FROM users WHERE deleted_at IS NULL').map((u) => u.id as string)

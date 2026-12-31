@@ -10,7 +10,7 @@ import { Choice, Dialog, Page, Pager, Problem, stamp, Wait } from './parts.tsx'
 
 const usePage = <T,>(path: string, params: Record<string, string>) => useQuery<AdminPage<T>, ApiFailure>({ queryKey: ['admin', path, params], queryFn: () => api('GET', `/admin/${path}?${new URLSearchParams(params)}`), placeholderData: keepPreviousData })
 const Search = ({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) => <input type="search" className="saisie" aria-label={label} placeholder={label} value={value} onChange={(e) => onChange(e.target.value)} />
-const restore = (what: 'comptes' | 'groupes', id: string) => api('POST', `/admin/${what}/${id}/restauration`)
+const restore = (what: 'comptes' | 'groupes' | 'demandes', id: string) => api('POST', `/admin/${what}/${id}/restauration`)
 
 export function Accounts() {
   const [q, setQ] = useState(''); const [state, setState] = useState<'tous' | 'actifs' | 'inactifs' | 'suspendus'>('tous'); const [sort, setSort] = useState<'recent' | 'vu' | 'nom'>('recent'); const [page, setPage] = useState(0)
@@ -58,17 +58,19 @@ export function Groups() {
 }
 export function Trash() {
   const q = useGet<AdminTrash>('/admin/corbeille'), t = q.data
-  const back = useSend((v: { what: 'comptes' | 'groupes'; id: string }) => restore(v.what, v.id), { refreshes: ['/admin'], done: 'Rétabli' })
+  const back = useSend((v: { what: 'comptes' | 'groupes' | 'demandes'; id: string }) => restore(v.what, v.id), { refreshes: ['/admin'], done: 'Rétabli' })
   const left = (n: number) => `${plural(n, 'jour')}`
-  const button = (what: 'comptes' | 'groupes', id: string) => <td className="adm-actions"><Button short look="creux" disabled={back.isPending} onClick={() => back.mutate({ what, id })}>Rétablir</Button></td>
+  const button = (what: 'comptes' | 'groupes' | 'demandes', id: string) => <td className="adm-actions"><Button short look="creux" disabled={back.isPending} onClick={() => back.mutate({ what, id })}>Rétablir</Button></td>
   return (
     <Page title="Corbeille">
       <p className="doux">Ce qui est supprimé reste ici 30 jours, puis disparaît pour de bon.</p>
       {q.isPending ? <Wait /> : !t ? <Problem error={q.error!} retry={() => void q.refetch()} /> : <>
         <section><h2>Comptes</h2>{!t.accounts.length ? <p className="doux">Aucun compte supprimé.</p> : <div className="adm-table"><table><thead><tr><th>Nom</th><th>E-mail</th><th>Supprimé par</th><th>Le</th><th>Reste</th><th><span className="sr">Actions</span></th></tr></thead>
-          <tbody>{t.accounts.map((a) => <tr key={a.id}><td><strong>{a.name}</strong></td><td>{a.email}</td><td>{a.by === 'user' ? 'La personne' : 'Toi'}</td><td>{stamp(a.deletedAt)}</td><td>{left(a.daysLeft)}</td>{button('comptes', a.id)}</tr>)}</tbody></table></div>}</section>
+          <tbody>{t.accounts.map((a) => <tr key={a.id}><td><strong>{a.name}</strong></td><td>{a.email}</td><td>{a.by === 'user' ? 'La personne' : 'Un administrateur'}</td><td>{stamp(a.deletedAt)}</td><td>{left(a.daysLeft)}</td>{button('comptes', a.id)}</tr>)}</tbody></table></div>}</section>
         <section><h2>Groupes</h2>{!t.groups.length ? <p className="doux">Aucun groupe supprimé.</p> : <div className="adm-table"><table><thead><tr><th>Nom</th><th className="n">Membres</th><th>Supprimé le</th><th>Reste</th><th><span className="sr">Actions</span></th></tr></thead>
           <tbody>{t.groups.map((g) => <tr key={g.id}><td><strong>{g.name}</strong></td><td className="n">{nb(g.members)}</td><td>{stamp(g.deletedAt)}</td><td>{left(g.daysLeft)}</td>{g.members ? button('groupes', g.id) : <td className="doux">Revient avec le compte de son membre</td>}</tr>)}</tbody></table></div>}</section>
+        <section><h2>Demandes</h2>{!t.tickets.length ? <p className="doux">Aucune demande supprimée.</p> : <div className="adm-table"><table><thead><tr><th>N°</th><th>Demande</th><th>Supprimée le</th><th>Reste</th><th><span className="sr">Actions</span></th></tr></thead>
+          <tbody>{t.tickets.map((d) => <tr key={d.id}><td className="num">{d.number}</td><td><strong>{d.title}</strong></td><td>{stamp(d.deletedAt)}</td><td>{left(d.daysLeft)}</td>{button('demandes', d.id)}</tr>)}</tbody></table></div>}</section>
       </>}
     </Page>
   )

@@ -3,9 +3,9 @@ import type { ApiFailure } from '../lib/api.ts'
 import { Button } from '../ui/kit.tsx'
 
 export const stamp = (iso: string, hour = true) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', ...(hour ? { hour: '2-digit', minute: '2-digit' } : {}) }).format(new Date(iso.length === 10 ? `${iso}T12:00:00` : iso))
-export function Page({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
+export function Page({ title, actions, className = '', children }: { title: string; className?: string; actions?: ReactNode; children: ReactNode }) {
   useEffect(() => { document.title = `${title} | Administration Attroupe` }, [title])
-  return <main className="adm-page"><header><h1>{title}</h1>{actions}</header>{children}</main>
+  return <main className={`adm-page ${className}`}><header><h1>{title}</h1>{actions}</header>{children}</main>
 }
 export const Wait = () => <p className="doux" role="status">Chargement</p>
 export const Problem = ({ error, retry }: { error: ApiFailure; retry: () => void }) => <div className="pile" role="alert"><p>{error.message}</p><div><Button short look="creux" onClick={retry}>Réessayer</Button></div></div>

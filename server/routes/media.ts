@@ -54,6 +54,11 @@ export function mediaRoutes(app: Express): void {
       res.attachment(f.name)
       return send(res, f.file, f.mime)
     }
+    if (kind === 'demande') {
+      const f = get('SELECT f.file FROM request_files f JOIN requests r ON r.id = f.request_id WHERE f.id = ? AND r.deleted_at IS NULL', id!)
+      if (!f) throw missing()
+      return send(res, f.file, 'image/webp')
+    }
     if (kind !== 'photo') throw missing()
     const p = get('SELECT * FROM photos WHERE id = ? AND deleted_at IS NULL', id!)
     if (!p) throw missing()
