@@ -156,7 +156,7 @@ export interface Conversation {
   id: Id // fil ou conversation directe
   groupId: Id | null; eventId: Id | null; title: string; avatarUrl: string | null
   lastMessage: { authorName: string; excerpt: string; createdAt: string } | null
-  unread: number; activityAt: string
+  unread: number; archived: boolean; activityAt: string
 }
 export interface Contact { userId: Id; displayName: string; avatarUrl: string | null; groupNames: string[] }
 

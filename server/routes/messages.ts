@@ -66,14 +66,22 @@ function conversation(userId: string, b: Box, joinedAt = ''): Conversation {
   const last = get(`SELECT * FROM messages WHERE ${column(b)} = ? AND deleted_at IS NULL ORDER BY created_at DESC, id DESC LIMIT 1`, b.id)
   const read = get('SELECT last_read_at FROM reads WHERE user_id = ? AND target_type = ? AND target_id = ?', userId, b.type, b.id)?.last_read_at ?? joinedAt
   const unread = get(`SELECT count(*) n FROM messages WHERE ${column(b)} = ? AND deleted_at IS NULL AND author_id <> ? AND created_at > ?`, b.id, userId, read)!.n
+  const archived = !!get('SELECT 1 FROM conversation_archives WHERE user_id = ? AND target_type = ? AND target_id = ?', userId, b.type, b.id)
   const event = b.row.event_id ? get('SELECT title FROM events WHERE group_id = ? AND id = ?', b.groupId!, b.row.event_id) : undefined
   const other = b.type === 'direct' ? userRow(otherUser(b.row, userId)) : null
   return {
     type: other ? 'direct' : b.row.event_id ? 'event' : 'free', id: b.id, groupId: b.groupId, eventId: b.row.event_id ?? null,
     title: other ? other.display_name : (event?.title ?? b.row.title ?? 'Discussion'), avatarUrl: other ? avatarUrl(other) : null,
     lastMessage: last ? { authorName: ref(last.author_id).displayName, excerpt: excerpt(last.body || 'Pièce jointe'), createdAt: last.created_at } : null,
-    unread, activityAt: b.row.last_message_at ?? b.row.created_at,
+    unread, archived, activityAt: b.row.last_message_at ?? b.row.created_at,
   }
+}
+
+function setArchived(req: Request, b: Box): { ok: true; archived: boolean } {
+  const { archived } = parse(z.strictObject({ archived: z.boolean() }), req.body)
+  if (archived) run('INSERT OR REPLACE INTO conversation_archives (user_id, target_type, target_id, archived_at) VALUES (?, ?, ?, ?)', req.user.id, b.type, b.id, now())
+  else run('DELETE FROM conversation_archives WHERE user_id = ? AND target_type = ? AND target_id = ?', req.user.id, b.type, b.id)
+  return { ok: true, archived }
 }
 
 // ---------- Envoi
@@ -108,6 +116,7 @@ async function post(req: Request, res: Response, box: (req: Request) => Box): Pr
       insert('messages', { id, thread_id: b.type === 'thread' ? b.id : null, group_id: b.groupId, direct_id: b.type === 'direct' ? b.id : null, author_id: req.user.id, body: input.body, reply_to: input.replyTo || null, created_at: t })
       for (const s of stored) insert('message_files', { id: uid(), message_id: id, ...s })
       update(b.type === 'thread' ? 'threads' : 'direct_conversations', { last_message_at: t }, 'id = ?', b.id)
+      run('DELETE FROM conversation_archives WHERE target_type = ? AND target_id = ?', b.type, b.id)
     })
     saved = true
     changed(b)
@@ -220,6 +229,7 @@ export function meMessageRoutes(app: Express): void {
     if (!row) { insert('direct_conversations', { id: uid(), user_a: a, user_b: b, created_at: now() }); row = find()! }
     res.status(created ? 201 : 200).json(conversation(req.user.id, { type: 'direct', id: row.id, groupId: null, row }))
   })
+  app.put('/api/moi/conversations/direct/:c/archive', (req, res) => void res.json(setArchived(req, directBox(req))))
   messageRoutes(app as unknown as Router, '/api/moi/conversations/direct/:c', directBox)
 }
 
@@ -253,5 +263,6 @@ export function filRoutes(g: Router): void {
     changed(b)
     res.json(out)
   })
+  g.put('/fils/:f/archive', (req, res) => void res.json(setArchived(req, threadBox(req))))
   messageRoutes(g, '/fils/:f', threadBox)
 }

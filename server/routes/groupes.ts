@@ -99,6 +99,7 @@ function purgeRows(table: (typeof TRASH)[keyof typeof TRASH]['table'], where: st
     run(`UPDATE messages SET reply_to = NULL WHERE thread_id IN (${ids})`, p)
     run(`DELETE FROM messages WHERE thread_id IN (${ids})`, p)
     run(`DELETE FROM reads WHERE target_type = 'thread' AND target_id IN (${ids})`, p)
+    run(`DELETE FROM conversation_archives WHERE target_type = 'thread' AND target_id IN (${ids})`, p)
   }
   run(`DELETE FROM ${table} WHERE ${where}`, p)
   return files

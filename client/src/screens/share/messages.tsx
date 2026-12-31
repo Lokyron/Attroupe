@@ -1,10 +1,10 @@
-import { NotePencil, PencilSimple, Trash } from '@phosphor-icons/react'
+import { Archive, ArrowCounterClockwise, NotePencil, PencilSimple, Trash } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { Link, NavLink, useNavigate, useParams } from 'react-router-dom'
 import type { Contact, Conversation, GroupSummary } from '../../../../shared/api.ts'
 import { api, useGet, useMyself, useSend } from '../../lib/api.ts'
-import { ago } from '../../lib/format.ts'
-import { Button, Confirm, Empty, Failed, Field, Loading, Screen, Segmented, Sheet } from '../../ui/kit.tsx'
+import { ago, plural } from '../../lib/format.ts'
+import { Block, Button, Confirm, Empty, Failed, Field, IconButton, Loading, Row, Screen, Segmented, Sheet } from '../../ui/kit.tsx'
 import { Avatar, sirop } from '../../ui/people.tsx'
 import { Thread } from './thread.tsx'
 
@@ -17,8 +17,11 @@ const GroupMark = ({ group }: { group?: GroupSummary }) =>
 export function MessagesPage() {
   const me = useMyself(); const q = useConversations()
   const [filtre, setFiltre] = useState<Filtre>(() => (sessionStorage.getItem('sh-filtre') as Filtre | null) ?? 'tout')
+  const [showArchived, setShowArchived] = useState(false)
   const [writing, setWriting] = useState(false)
-  const shown = (q.data ?? []).filter((c) => (filtre === 'tout' || c.type === filtre) && (c.type !== 'event' || c.lastMessage)) // une soirée muette n'encombre pas la liste
+  const visible = (q.data ?? []).filter((c) => (filtre === 'tout' || c.type === filtre) && (c.type !== 'event' || c.lastMessage)) // une soirée muette n'encombre pas la liste
+  const archivedCount = visible.filter((c) => c.archived).length
+  const shown = visible.filter((c) => (showArchived ? c.archived : !c.archived))
   return (
     <Screen title="Messages" big tabs className="sh-messages"
       footer={<Button onClick={() => setWriting(true)}><NotePencil size={22} weight="bold" />Écrire</Button>}>
@@ -27,30 +30,51 @@ export function MessagesPage() {
           <Segmented<Filtre> label="Filtrer les conversations" value={filtre} onChange={(v) => { setFiltre(v); sessionStorage.setItem('sh-filtre', v) }}
             options={[{ value: 'tout', label: 'Tout' }, { value: 'event', label: 'Soirées' }, { value: 'free', label: 'Groupes' }, { value: 'direct', label: 'Privés' }]} />
         </div>
+        {showArchived && (
+          <div className="marge ligne">
+            <Button short look="creux" onClick={() => setShowArchived(false)}>Retour aux discussions</Button>
+            <span className="petit doux">{plural(archivedCount, 'archivée')}</span>
+          </div>
+        )}
         {q.isError && !q.data ? <Failed error={q.error} retry={() => void q.refetch()} />
           : !q.data ? <Loading rows={6} height={68} />
-            : !shown.length ? <Empty title="Aucune conversation" text="Lance la discussion avec quelqu’un ou avec un groupe." action={<Button look="creux" onClick={() => setWriting(true)}>Écrire un message</Button>} />
+            : !shown.length ? (
+              showArchived
+                ? <Empty title="Aucune discussion archivée" text="Les discussions que tu archives apparaissent ici." action={<Button look="creux" onClick={() => setShowArchived(false)}>Retour aux discussions</Button>} />
+                : archivedCount > 0
+                  ? <Empty title="Tout est archivé" text="Aucune discussion active dans ce filtre." action={<Button look="creux" onClick={() => setShowArchived(true)}>Voir les archivées ({archivedCount})</Button>} />
+                  : <Empty title="Aucune conversation" text="Lance la discussion avec quelqu’un ou avec un groupe." action={<Button look="creux" onClick={() => setWriting(true)}>Écrire un message</Button>} />
+            )
               : (
-                <ul className="sh-convs">
-                  {shown.map((c) => {
-                    const group = me.groups.find((g) => g.id === c.groupId)
-                    return (
-                      <li key={`${c.type}${c.id}`}>
-                        <NavLink to={pathOf(c)} className={`sh-conv${c.unread ? ' sh-nonlu' : ''}`}>
-                          {c.type === 'direct' ? <Avatar person={{ displayName: c.title, avatarUrl: c.avatarUrl }} size={52} /> : <GroupMark group={group} />}
-                          <span className="pousse">
-                            <span className="ligne"><strong className="coupe pousse">{c.title}</strong><time className="petit" dateTime={c.activityAt}>{ago(c.activityAt)}</time></span>
-                            <span className="ligne">
-                              <span className="coupe pousse sh-extrait">{c.lastMessage ? (c.type === 'direct' ? c.lastMessage.excerpt : `${c.lastMessage.authorName} : ${c.lastMessage.excerpt}`) : 'Pas encore de message'}</span>
-                              {c.unread > 0 && <span className="sh-puce" aria-label={`${c.unread} non lus`}>{c.unread > 99 ? '99+' : c.unread}</span>}
+                <>
+                  <ul className="sh-convs">
+                    {shown.map((c) => {
+                      const group = me.groups.find((g) => g.id === c.groupId)
+                      return (
+                        <li key={`${c.type}${c.id}`}>
+                          <NavLink to={pathOf(c)} className={`sh-conv${c.unread ? ' sh-nonlu' : ''}`}>
+                            {c.type === 'direct' ? <Avatar person={{ displayName: c.title, avatarUrl: c.avatarUrl }} size={52} /> : <GroupMark group={group} />}
+                            <span className="pousse">
+                              <span className="ligne"><strong className="coupe pousse">{c.title}</strong><time className="petit" dateTime={c.activityAt}>{ago(c.activityAt)}</time></span>
+                              <span className="ligne">
+                                <span className="coupe pousse sh-extrait">{c.lastMessage ? (c.type === 'direct' ? c.lastMessage.excerpt : `${c.lastMessage.authorName} : ${c.lastMessage.excerpt}`) : 'Pas encore de message'}</span>
+                                {c.unread > 0 && <span className="sh-puce" aria-label={`${c.unread} non lus`}>{c.unread > 99 ? '99+' : c.unread}</span>}
+                              </span>
+                              {group && <span className="petit doux coupe sh-groupe-nom">{group.name}</span>}
                             </span>
-                            {group && <span className="petit doux coupe sh-groupe-nom">{group.name}</span>}
-                          </span>
-                        </NavLink>
-                      </li>
-                    )
-                  })}
-                </ul>
+                          </NavLink>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                  {!showArchived && archivedCount > 0 && (
+                    <div className="marge">
+                      <Block>
+                        <Row icon={<Archive size={20} weight="bold" className="doux" />} title="Discussions archivées" end={<span className="petit doux">{archivedCount}</span>} onClick={() => setShowArchived(true)} chevron />
+                      </Block>
+                    </div>
+                  )}
+                </>
               )}
       </div>
       <NewConversation open={writing} onClose={() => setWriting(false)} />
@@ -112,9 +136,14 @@ export function ThreadPage() {
   const [menu, setMenu] = useState(false); const [erase, setErase] = useState(false); const [name, setName] = useState('')
   const rename = useSend(() => api('PATCH', `/groupes/${g}/fils/${fil}`, { title: name.trim() }), { done: 'Fil renommé', refreshes: ['/moi/conversations'], onSuccess: () => setMenu(false) })
   const remove = useSend(() => api('DELETE', `/groupes/${g}/fils/${fil}`), { done: 'Fil supprimé', onSuccess: () => nav('/messages', { replace: true }) })
+  const archive = useSend((archived: boolean) => api('PUT', `/groupes/${g}/fils/${fil}/archive`, { archived }), {
+    done: c?.archived ? 'Discussion désarchivée' : 'Discussion archivée', refreshes: ['/moi/conversations'],
+    onSuccess: () => { setMenu(false); if (!c?.archived) nav('/messages', { replace: true }) },
+  })
   const label = <><strong className="coupe">{c?.title ?? 'Discussion'}</strong>{group && <span className="coupe">{group.emoji} {group.name}</span>}</>
   return (
     <Screen back="/messages" className={`sh-page sh-s-${group?.color ?? 'menthe'}`}
+      actions={c && <IconButton label={c.archived ? 'Désarchiver la discussion' : 'Archiver la discussion'} disabled={archive.isPending} onClick={() => archive.mutate(!c.archived)}>{c.archived ? <ArrowCounterClockwise size={22} weight="bold" /> : <Archive size={22} weight="bold" />}</IconButton>}
       title={c?.type === 'event' && c.eventId
         ? <Link className="sh-titre" to={`/g/${g}/e/${c.eventId}`} aria-label={`${c.title}, ouvrir la soirée`}>{label}</Link>
         : c?.type === 'free'
@@ -125,6 +154,7 @@ export function ThreadPage() {
         <form className="pile" onSubmit={(e) => { e.preventDefault(); if (name.trim()) rename.mutate() }}>
           <Field label="Sujet du fil" value={name} maxLength={120} enterKeyHint="done" onChange={(e) => setName(e.target.value)} />
           <Button type="submit" wide busy={rename.isPending} disabled={!name.trim()}><PencilSimple size={20} weight="bold" />Renommer</Button>
+          {c && <Button wide look="creux" busy={archive.isPending} onClick={() => archive.mutate(!c.archived)}>{c.archived ? <ArrowCounterClockwise size={20} weight="bold" /> : <Archive size={20} weight="bold" />}{c.archived ? 'Désarchiver le fil' : 'Archiver le fil'}</Button>}
           <Button wide look="danger" onClick={() => { setMenu(false); setErase(true) }}><Trash size={20} weight="bold" />Supprimer le fil</Button>
         </form>
       </Sheet>
@@ -135,10 +165,15 @@ export function ThreadPage() {
 }
 
 export function DirectPage() {
-  const { conv = '' } = useParams(); const q = useConversations()
+  const { conv = '' } = useParams(); const nav = useNavigate(); const q = useConversations()
   const c = q.data?.find((x) => x.id === conv)
+  const archive = useSend((archived: boolean) => api('PUT', `/moi/conversations/direct/${conv}/archive`, { archived }), {
+    done: c?.archived ? 'Discussion désarchivée' : 'Discussion archivée', refreshes: ['/moi/conversations'],
+    onSuccess: () => { if (!c?.archived) nav('/messages', { replace: true }) },
+  })
   return (
     <Screen back="/messages" className="sh-page"
+      actions={c && <IconButton label={c.archived ? 'Désarchiver la discussion' : 'Archiver la discussion'} disabled={archive.isPending} onClick={() => archive.mutate(!c.archived)}>{c.archived ? <ArrowCounterClockwise size={22} weight="bold" /> : <Archive size={22} weight="bold" />}</IconButton>}
       title={<span className="sh-titre sh-direct">{c && <Avatar person={{ displayName: c.title, avatarUrl: c.avatarUrl }} size={34} />}<strong className="coupe">{c?.title ?? 'Conversation'}</strong></span>}>
       <Thread key={conv} groupId={null} base={`/moi/conversations/direct/${conv}/messages`} />
     </Screen>

@@ -179,6 +179,17 @@ test('messages : fil, pièces jointes, réactions, pagination, conversation dire
     assert.equal(await status(who, 'POST', `/api/moi/conversations/direct/${directId}/messages`, { body: 'x' }), 404)
   }
   assert.equal((await ok(paul, 'GET', '/api/moi/conversations/contacts')).length, 2)
+
+  assert.deepEqual(await ok(marie, 'PUT', `${G}/fils/${threadId}/archive`, { archived: true }), { ok: true, archived: true })
+  assert.equal((await ok(marie, 'GET', '/api/moi/conversations')).find((c: any) => c.id === threadId).archived, true)
+  assert.equal((await ok(paul, 'GET', '/api/moi/conversations')).find((c: any) => c.id === threadId).archived, false)
+  assert.equal(await status(zoe, 'PUT', `${G}/fils/${threadId}/archive`, { archived: true }), 404)
+  await ok(paul, 'POST', `${G}/fils/${threadId}/messages`, { body: 'Relance' })
+  assert.equal((await ok(marie, 'GET', '/api/moi/conversations')).find((c: any) => c.id === threadId).archived, false)
+  assert.deepEqual(await ok(paul, 'PUT', `/api/moi/conversations/direct/${directId}/archive`, { archived: true }), { ok: true, archived: true })
+  assert.equal((await ok(paul, 'GET', '/api/moi/conversations')).find((c: any) => c.id === directId).archived, true)
+  assert.deepEqual(await ok(paul, 'PUT', `/api/moi/conversations/direct/${directId}/archive`, { archived: false }), { ok: true, archived: false })
+  assert.equal((await ok(paul, 'GET', '/api/moi/conversations')).find((c: any) => c.id === directId).archived, false)
 })
 
 test('photos : envoi réel, URL signée, vidéo avec Range, temporaires nettoyés', async () => {

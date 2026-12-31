@@ -114,6 +114,7 @@ CREATE INDEX IF NOT EXISTS idx_messages_direct ON messages(direct_id, created_at
 CREATE TABLE IF NOT EXISTS message_reactions (message_id TEXT NOT NULL REFERENCES messages(id), user_id TEXT NOT NULL REFERENCES users(id), emoji TEXT NOT NULL, PRIMARY KEY (message_id, user_id, emoji));
 CREATE TABLE IF NOT EXISTS message_files (id TEXT PRIMARY KEY, message_id TEXT NOT NULL REFERENCES messages(id), name TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, file TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS reads (user_id TEXT NOT NULL REFERENCES users(id), target_type TEXT NOT NULL CHECK (target_type IN ('thread','direct')), target_id TEXT NOT NULL, last_read_at TEXT NOT NULL, PRIMARY KEY (user_id, target_type, target_id));
+CREATE TABLE IF NOT EXISTS conversation_archives (user_id TEXT NOT NULL REFERENCES users(id), target_type TEXT NOT NULL CHECK (target_type IN ('thread','direct')), target_id TEXT NOT NULL, archived_at TEXT NOT NULL, PRIMARY KEY (user_id, target_type, target_id));
 
 CREATE TABLE IF NOT EXISTS expenses (
   id TEXT PRIMARY KEY, group_id TEXT NOT NULL REFERENCES groups(id), event_id TEXT, label TEXT NOT NULL, spent_on TEXT NOT NULL,

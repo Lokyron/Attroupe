@@ -86,7 +86,7 @@ export function setSuspended(id: string, on: boolean): string {
 
 export async function purgeAccounts(): Promise<void> {
   const files = tx(() => all('SELECT * FROM deleted_users WHERE deleted_at < ?', cutoff()).map((row) => {
-    for (const table of ['personal_events', 'calendar_sources', 'calendar_feeds', 'notification_prefs', 'notifications', 'active_days']) run(`DELETE FROM ${table} WHERE user_id = ?`, row.user_id)
+    for (const table of ['personal_events', 'calendar_sources', 'calendar_feeds', 'notification_prefs', 'notifications', 'active_days', 'conversation_archives']) run(`DELETE FROM ${table} WHERE user_id = ?`, row.user_id)
     run('DELETE FROM deleted_users WHERE user_id = ?', row.user_id)
     return identityOf(row).avatar_file
   }))
